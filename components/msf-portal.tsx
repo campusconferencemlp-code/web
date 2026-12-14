@@ -24,6 +24,7 @@ import {
   NEWS_ARTICLES,
   QUICK_STRIP_ITEMS,
 } from "@/data/msf-data";
+import type { AboutSettings, CmsSnapshot } from "@/lib/cms-db";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { JoinModal } from "@/components/join-modal";
@@ -36,7 +37,7 @@ const ARCHIVE_REEL_ITEMS: ReelItem[] = DISTRICT_ARCHIVE_LEADERS.map((leader) => 
   caption: leader.duration,
 }));
 
-export function MsfPortal() {
+export function MsfPortal({ initialCms }: { initialCms?: CmsSnapshot }) {
   const [modalOpen, setModalOpen] = React.useState(false);
   const [modalConstituency, setModalConstituency] = React.useState("Malappuram");
   const [modalWing, setModalWing] = React.useState("College Unit");
@@ -48,29 +49,38 @@ export function MsfPortal() {
   const trackRef = React.useRef<HTMLDivElement | null>(null);
   const progressBarRef = React.useRef<HTMLDivElement | null>(null);
 
-  const [aboutData, setAboutData] = React.useState({
+  const [aboutData, setAboutData] = React.useState<AboutSettings>(() => ({
     eyebrow: "About MSF Malappuram",
     headline:
       "Standing with every student across Malappuram's schools, colleges & universities.",
     summary:
       "Inspired by the educational renaissance championed by Prof. C.H. Muhammed Koya, MSF Malappuram works for Plus One seat parity, transparent Calicut University governance, Haritha women's empowerment, and grassroots student solidarity across 16 constituencies.",
+    unitCampaignTarget: 2000,
     heroImageSrc: "/images/hero-showcase.jpg",
     heroCtaLabel: "Join MSF Unit",
     heroCtaHref: "#join",
     campaignCtaLabel: "Explore Unit Tally",
     campaignCtaHref: "/units",
-    metrics: [...DISTRICT_METRICS] as Array<{
-      label: string;
-      value: string;
-      detail: string;
-    }>,
-  });
-  const [eventsList, setEventsList] = React.useState(EVENTS_DATA);
-  const [igPosts, setIgPosts] = React.useState(INSTAGRAM_POSTS);
+    metrics: [...DISTRICT_METRICS],
+    ...initialCms?.about,
+  }));
+  const [eventsList, setEventsList] = React.useState(
+    () => initialCms?.events ?? EVENTS_DATA,
+  );
+  const [igPosts, setIgPosts] = React.useState(
+    () => initialCms?.feedPosts ?? INSTAGRAM_POSTS,
+  );
   const igStageRef = React.useRef<HTMLDivElement | null>(null);
   const [igNudgePx, setIgNudgePx] = React.useState(0);
-  const [formedUnits, setFormedUnits] = React.useState(0);
-  const [unitTarget, setUnitTarget] = React.useState(2000);
+  const [formedUnits, setFormedUnits] = React.useState(() =>
+    (initialCms?.constituencies ?? []).reduce(
+      (sum, c) => sum + Number(c.charteredUnits ?? 0),
+      0,
+    ),
+  );
+  const [unitTarget, setUnitTarget] = React.useState(
+    () => Number(initialCms?.about?.unitCampaignTarget ?? 2000),
+  );
   const [tilt, setTilt] = React.useState({ rx: 0, ry: 0, active: false });
 
   const renderConfiguredCta = (
@@ -129,30 +139,32 @@ export function MsfPortal() {
 
   React.useEffect(() => {
     let active = true;
-    fetch("/api/cms", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((cms) => {
-        if (!active || !cms) return;
-        if (cms.about) {
-          setAboutData(cms.about);
-          if (cms.about.unitCampaignTarget) {
-            setUnitTarget(Number(cms.about.unitCampaignTarget));
+    if (!initialCms) {
+      fetch("/api/cms", { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((cms) => {
+          if (!active || !cms) return;
+          if (cms.about) {
+            setAboutData(cms.about);
+            if (cms.about.unitCampaignTarget) {
+              setUnitTarget(Number(cms.about.unitCampaignTarget));
+            }
           }
-        }
-        if (Array.isArray(cms.constituencies)) {
-          const total = (
-            cms.constituencies as Array<{ charteredUnits?: number }>
-          ).reduce((sum, c) => sum + Number(c.charteredUnits ?? 0), 0);
-          setFormedUnits(total);
-        }
-        if (Array.isArray(cms.events)) {
-          setEventsList(cms.events);
-        }
-        if (Array.isArray(cms.feedPosts)) {
-          setIgPosts(cms.feedPosts);
-        }
-      })
-      .catch(() => { });
+          if (Array.isArray(cms.constituencies)) {
+            const total = (
+              cms.constituencies as Array<{ charteredUnits?: number }>
+            ).reduce((sum, c) => sum + Number(c.charteredUnits ?? 0), 0);
+            setFormedUnits(total);
+          }
+          if (Array.isArray(cms.events)) {
+            setEventsList(cms.events);
+          }
+          if (Array.isArray(cms.feedPosts)) {
+            setIgPosts(cms.feedPosts);
+          }
+        })
+        .catch(() => { });
+    }
 
     fetch("/api/instagram")
       .then((res) => (res.ok ? res.json() : null))
@@ -166,7 +178,7 @@ export function MsfPortal() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [initialCms]);
 
   const scrollIgFeed = (dir: -1 | 1) => {
     setIgNudgePx((prev) => Math.max(-240, Math.min(240, prev + dir * 120)));
@@ -888,7 +900,7 @@ export function MsfPortal() {
                   <div
                     className={`${row.trackClass} flex w-max gap-5 will-change-transform`}
                   >
-                    {row.items.map(({ post, isClone, key }) => (
+                    {row.items.map(({ post, isClone, key }, idx) => (
                       <a
                         key={key}
                         href={post.url}
@@ -907,7 +919,8 @@ export function MsfPortal() {
                           <img
                             src={post.imageSrc}
                             alt={isClone ? "" : post.imageAlt}
-                            loading="lazy"
+                            loading={idx < 6 ? "eager" : "lazy"}
+                            decoding="async"
                             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                           />
                           <span

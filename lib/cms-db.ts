@@ -18,6 +18,7 @@ import {
 } from "@/data/msf-data";
 import {
   d1Batch,
+  d1BatchQuery,
   d1Query,
   isD1Configured,
   type D1Statement,
@@ -250,6 +251,17 @@ const DB_PATH = path.join(process.cwd(), "data", "msf-cms.db");
 
 let localDbSingleton: DatabaseSync | null = null;
 let initPromise: Promise<void> | null = null;
+let cachedSnapshot: CmsSnapshot | null = null;
+let cacheExpiresAt = 0;
+let inflightSnapshot: Promise<CmsSnapshot> | null = null;
+
+const SNAPSHOT_TTL_MS = 30_000;
+
+export function invalidateCmsCache(): void {
+  cachedSnapshot = null;
+  cacheExpiresAt = 0;
+  inflightSnapshot = null;
+}
 
 function computeStatus(
   formed: number,
@@ -318,6 +330,16 @@ async function ensureInitialized(): Promise<void> {
   if (!initPromise) {
     initPromise = (async () => {
       if (isD1Configured()) {
+        // Fast check: 1 query instead of running full DDL + 7 count queries on warm DBs
+        try {
+          const check = await d1Query<{ k: string }>(
+            "SELECT key as k FROM site_settings WHERE key = ? LIMIT 1",
+            ["about"],
+          );
+          if (check.length > 0) return;
+        } catch {
+          // Table does not exist yet — fall through to schema creation & seed
+        }
         await d1Query(SCHEMA_SQL);
       } else {
         getLocalDb().exec(SCHEMA_SQL);
@@ -445,12 +467,32 @@ async function dbQuery<T = Record<string, unknown>>(
   params: Array<string | number | null> = [],
 ): Promise<T[]> {
   await ensureInitialized();
+  if (!/^\s*select\b/i.test(sql)) {
+    invalidateCmsCache();
+  }
   return rawQuery<T>(sql, params);
 }
 
 async function dbBatch(statements: D1Statement[]): Promise<void> {
   await ensureInitialized();
+  invalidateCmsCache();
   await rawBatch(statements);
+}
+
+async function dbReadBatch(
+  statements: D1Statement[],
+): Promise<Array<Array<Record<string, unknown>>>> {
+  await ensureInitialized();
+  if (isD1Configured()) {
+    return d1BatchQuery(statements);
+  }
+  const db = getLocalDb();
+  return statements.map(
+    (s) =>
+      db.prepare(s.sql).all(...(s.params ?? [])) as Array<
+        Record<string, unknown>
+      >,
+  );
 }
 
 export async function writeAuditLog(
@@ -466,105 +508,102 @@ export async function writeAuditLog(
 }
 
 export async function getCmsSnapshot(): Promise<CmsSnapshot> {
-  const [
-    aboutRows,
-    eventRows,
-    feedRows,
-    galleryRows,
-    constRows,
-    panchayathRows,
-    ucRows,
-    committeeRows,
-    auditRows,
-  ] = await Promise.all([
-    dbQuery<{ value: string }>("SELECT value FROM site_settings WHERE key = ?", [
-      "about",
-    ]),
-    dbQuery<{ payload: string }>(
-      "SELECT payload FROM events ORDER BY sort_order ASC",
-    ),
-    dbQuery<{ payload: string }>(
-      "SELECT payload FROM feed_posts ORDER BY sort_order ASC",
-    ),
-    dbQuery<{ payload: string }>(
-      "SELECT payload FROM gallery_photos ORDER BY sort_order ASC",
-    ),
-    dbQuery<{
-      id: string;
-      name: string;
-      zone: ConstituencyRecord["zone"];
-      chartered_units: number | string;
-      target_units: number | string;
-    }>("SELECT * FROM constituencies ORDER BY name ASC"),
-    dbQuery<{
-      id: string;
-      constituency_id: string;
-      constituency_name: string;
-      name: string;
-      kind: PanchayathRecord["kind"];
-      formed_units: number | string;
-      target_units: number | string;
-      active_campuses: number | string;
-      status: PanchayathRecord["status"];
-    }>("SELECT * FROM panchayaths ORDER BY constituency_name ASC, name ASC"),
-    dbQuery<{ payload: string }>(
-      "SELECT payload FROM unit_conferences ORDER BY sort_order ASC",
-    ),
-    dbQuery<{ payload: string }>(
-      "SELECT payload FROM committee_members ORDER BY sort_order ASC",
-    ),
-    dbQuery<{
-      id: number | string;
-      actor: string;
-      action: string;
-      entity: string;
-      detail: string;
-      created_at: string;
-    }>("SELECT * FROM audit_logs ORDER BY id DESC LIMIT 25"),
-  ]);
+  if (cachedSnapshot && Date.now() < cacheExpiresAt) {
+    return cachedSnapshot;
+  }
+  if (inflightSnapshot) {
+    return inflightSnapshot;
+  }
 
-  const about: AboutSettings = aboutRows[0]
-    ? (JSON.parse(aboutRows[0].value) as AboutSettings)
-    : DEFAULT_ABOUT;
+  inflightSnapshot = (async () => {
+    const [
+      aboutRows,
+      eventRows,
+      feedRows,
+      galleryRows,
+      constRows,
+      panchayathRows,
+      ucRows,
+      committeeRows,
+      auditRows,
+    ] = await dbReadBatch([
+      {
+        sql: "SELECT value FROM site_settings WHERE key = ?",
+        params: ["about"],
+      },
+      { sql: "SELECT payload FROM events ORDER BY sort_order ASC" },
+      { sql: "SELECT payload FROM feed_posts ORDER BY sort_order ASC" },
+      { sql: "SELECT payload FROM gallery_photos ORDER BY sort_order ASC" },
+      { sql: "SELECT * FROM constituencies ORDER BY name ASC" },
+      {
+        sql: "SELECT * FROM panchayaths ORDER BY constituency_name ASC, name ASC",
+      },
+      { sql: "SELECT payload FROM unit_conferences ORDER BY sort_order ASC" },
+      { sql: "SELECT payload FROM committee_members ORDER BY sort_order ASC" },
+      { sql: "SELECT * FROM audit_logs ORDER BY id DESC LIMIT 25" },
+    ]);
 
-  return {
-    about,
-    events: eventRows.map((r) => JSON.parse(r.payload) as EventItem),
-    feedPosts: feedRows.map((r) => JSON.parse(r.payload) as InstagramPost),
-    gallery: galleryRows.map((r) => JSON.parse(r.payload) as GalleryPhoto),
-    constituencies: constRows.map((r) => ({
-      id: r.id,
-      name: r.name,
-      zone: r.zone,
-      charteredUnits: Number(r.chartered_units),
-      targetUnits: Number(r.target_units),
-    })),
-    panchayaths: panchayathRows.map((r) => ({
-      id: r.id,
-      constituencyId: r.constituency_id,
-      constituencyName: r.constituency_name,
-      name: r.name,
-      kind: r.kind,
-      formedUnits: Number(r.formed_units),
-      targetUnits: Number(r.target_units),
-      activeCampuses: Number(r.active_campuses),
-      status: r.status,
-    })),
-    unitConferences: ucRows.map(
-      (r) => JSON.parse(r.payload) as UnitConferenceItem,
-    ),
-    committeeMembers: committeeRows.map(
-      (r) => JSON.parse(r.payload) as CommitteeMemberRecord,
-    ),
-    auditLogs: auditRows.map((r) => ({
-      id: Number(r.id),
-      actor: r.actor,
-      action: r.action,
-      entity: r.entity,
-      detail: r.detail,
-      createdAt: r.created_at,
-    })),
-  };
+    const aboutRow = aboutRows[0] as { value?: string } | undefined;
+    const about: AboutSettings = aboutRow?.value
+      ? (JSON.parse(aboutRow.value) as AboutSettings)
+      : DEFAULT_ABOUT;
+
+    const snapshot: CmsSnapshot = {
+      about,
+      events: eventRows.map((r) => JSON.parse(String(r.payload)) as EventItem),
+      feedPosts: feedRows.map(
+        (r) => JSON.parse(String(r.payload)) as InstagramPost,
+      ),
+      gallery: galleryRows.map(
+        (r) => JSON.parse(String(r.payload)) as GalleryPhoto,
+      ),
+      constituencies: constRows.map((r) => ({
+        id: String(r.id),
+        name: String(r.name),
+        zone: r.zone as ConstituencyRecord["zone"],
+        charteredUnits: Number(r.chartered_units),
+        targetUnits: Number(r.target_units),
+      })),
+      panchayaths: panchayathRows.map((r) => ({
+        id: String(r.id),
+        constituencyId: String(r.constituency_id),
+        constituencyName: String(r.constituency_name),
+        name: String(r.name),
+        kind: r.kind as PanchayathRecord["kind"],
+        formedUnits: Number(r.formed_units),
+        targetUnits: Number(r.target_units),
+        activeCampuses: Number(r.active_campuses),
+        status: r.status as PanchayathRecord["status"],
+      })),
+      unitConferences: ucRows.map(
+        (r) => JSON.parse(String(r.payload)) as UnitConferenceItem,
+      ),
+      committeeMembers: committeeRows.map(
+        (r) => JSON.parse(String(r.payload)) as CommitteeMemberRecord,
+      ),
+      auditLogs: auditRows.map((r) => ({
+        id: Number(r.id),
+        actor: String(r.actor),
+        action: String(r.action),
+        entity: String(r.entity),
+        detail: String(r.detail),
+        createdAt: String(r.created_at),
+      })),
+    };
+
+    cachedSnapshot = snapshot;
+    cacheExpiresAt = Date.now() + SNAPSHOT_TTL_MS;
+    return snapshot;
+  })().finally(() => {
+    inflightSnapshot = null;
+  });
+
+  return inflightSnapshot;
+}
+
+export async function getPublicCmsSnapshot(): Promise<CmsSnapshot> {
+  const snap = await getCmsSnapshot();
+  return { ...snap, auditLogs: [] };
 }
 
 export async function updateAboutSettings(

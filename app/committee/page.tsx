@@ -103,7 +103,7 @@ export default function CommitteePage() {
           setMembers(data.members);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
     return () => {
       active = false;
     };
@@ -216,73 +216,73 @@ export default function CommitteePage() {
               </div>
             ) : (
               <>
-            <div className="flex items-center justify-center gap-6 sm:gap-10">
-              {bannerImages[0] && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedMember(bannerImages[0])}
-                  style={
-                    {
-                      "--stamp-color": "#ffffff",
-                      "--stamp-cut": "#faf7ec",
-                    } as React.CSSProperties
-                  }
-                  className="stamp-perforated w-36 -rotate-6 text-left shadow-xl transition hover:scale-105 sm:w-44"
-                >
-                  <div className="aspect-[4/4.3] w-full overflow-hidden bg-slate-200">
-                    <MemberPortrait member={bannerImages[0]} />
-                  </div>
-                </button>
-              )}
+                <div className="flex items-center justify-center gap-6 sm:gap-10">
+                  {bannerImages[0] && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedMember(bannerImages[0])}
+                      style={
+                        {
+                          "--stamp-color": "#ffffff",
+                          "--stamp-cut": "#faf7ec",
+                        } as React.CSSProperties
+                      }
+                      className="stamp-perforated w-36 -rotate-6 text-left shadow-xl transition hover:scale-105 sm:w-44"
+                    >
+                      <div className="aspect-[4/4.3] w-full overflow-hidden bg-slate-200">
+                        <MemberPortrait member={bannerImages[0]} />
+                      </div>
+                    </button>
+                  )}
 
-              {bannerImages[1] && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedMember(bannerImages[1])}
-                  style={
-                    {
-                      "--stamp-color": "#ffffff",
-                      "--stamp-cut": "#faf7ec",
-                    } as React.CSSProperties
-                  }
-                  className="stamp-perforated w-36 translate-y-4 rotate-6 text-left shadow-xl transition hover:scale-105 sm:w-44"
-                >
-                  <div className="aspect-[4/4.3] w-full overflow-hidden bg-slate-200">
-                    <MemberPortrait member={bannerImages[1]} />
-                  </div>
-                </button>
-              )}
-            </div>
+                  {bannerImages[1] && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedMember(bannerImages[1])}
+                      style={
+                        {
+                          "--stamp-color": "#ffffff",
+                          "--stamp-cut": "#faf7ec",
+                        } as React.CSSProperties
+                      }
+                      className="stamp-perforated w-36 translate-y-4 rotate-6 text-left shadow-xl transition hover:scale-105 sm:w-44"
+                    >
+                      <div className="aspect-[4/4.3] w-full overflow-hidden bg-slate-200">
+                        <MemberPortrait member={bannerImages[1]} />
+                      </div>
+                    </button>
+                  )}
+                </div>
 
-            {bannerImages[2] && (
-              <div className="-mt-4">
-                <button
-                  type="button"
-                  onClick={() => setSelectedMember(bannerImages[2])}
-                  style={
-                    {
-                      "--stamp-color": "#ffffff",
-                      "--stamp-cut": "#faf7ec",
-                    } as React.CSSProperties
-                  }
-                  className="stamp-perforated w-36 -rotate-2 text-left shadow-2xl transition hover:scale-105 sm:w-44"
-                >
-                  <div className="aspect-[4/4.3] w-full overflow-hidden bg-slate-200">
-                    <MemberPortrait member={bannerImages[2]} />
+                {bannerImages[2] && (
+                  <div className="-mt-4">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedMember(bannerImages[2])}
+                      style={
+                        {
+                          "--stamp-color": "#ffffff",
+                          "--stamp-cut": "#faf7ec",
+                        } as React.CSSProperties
+                      }
+                      className="stamp-perforated w-36 -rotate-2 text-left shadow-2xl transition hover:scale-105 sm:w-44"
+                    >
+                      <div className="aspect-[4/4.3] w-full overflow-hidden bg-slate-200">
+                        <MemberPortrait member={bannerImages[2]} />
+                      </div>
+                    </button>
                   </div>
-                </button>
-              </div>
-            )}
+                )}
 
-            {/* Postmark Stamp Overlay Seal */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute top-[46%] left-1/2 flex h-24 w-24 -translate-x-1/2 -translate-y-1/2 -rotate-12 flex-col items-center justify-center rounded-full border-2 border-dashed border-[#141414]/45 bg-[#faf7ec]/80 text-center font-mono text-[9px] font-bold uppercase tracking-widest text-[#141414]/75 backdrop-blur-[1px]"
-            >
-              <span>MSF MLP</span>
-              <span className="my-0.5 h-px w-12 bg-[#141414]/35" />
-              <span>16 BLOCKS</span>
-            </div>
+                {/* Postmark Stamp Overlay Seal */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-[46%] left-1/2 flex h-24 w-24 -translate-x-1/2 -translate-y-1/2 -rotate-12 flex-col items-center justify-center rounded-full border-2 border-dashed border-[#141414]/45 bg-[#faf7ec]/80 text-center font-mono text-[9px] font-bold uppercase tracking-widest text-[#141414]/75 backdrop-blur-[1px]"
+                >
+                  <span>MSF MLP</span>
+                  <span className="my-0.5 h-px w-12 bg-[#141414]/35" />
+                  <span>16 BLOCKS</span>
+                </div>
               </>
             )}
           </div>
@@ -371,11 +371,10 @@ export default function CommitteePage() {
                       tab.key as "all" | "district" | "constituency",
                     )
                   }
-                  className={`rounded-full px-4 py-1.5 text-xs font-bold transition ${
-                    levelFilter === tab.key
-                      ? "bg-[#161616] text-white"
-                      : "border border-slate-200 bg-white text-slate-600 hover:border-slate-400 hover:text-[#141414]"
-                  }`}
+                  className={`rounded-full px-4 py-1.5 text-xs font-bold transition ${levelFilter === tab.key
+                    ? "bg-[#161616] text-white"
+                    : "border border-slate-200 bg-white text-slate-600 hover:border-slate-400 hover:text-[#141414]"
+                    }`}
                 >
                   {tab.label}
                 </button>
@@ -393,11 +392,10 @@ export default function CommitteePage() {
                   type="button"
                   aria-pressed={bloodFilter === bg}
                   onClick={() => setBloodFilter(bg)}
-                  className={`rounded-full px-2.5 py-1 font-mono text-[11px] font-bold transition ${
-                    bloodFilter === bg
-                      ? "bg-[#e1341e] text-white"
-                      : "border border-slate-200 bg-white text-slate-600 hover:border-slate-400"
-                  }`}
+                  className={`rounded-full px-2.5 py-1 font-mono text-[11px] font-bold transition ${bloodFilter === bg
+                    ? "bg-[#e1341e] text-white"
+                    : "border border-slate-200 bg-white text-slate-600 hover:border-slate-400"
+                    }`}
                 >
                   {bg}
                 </button>

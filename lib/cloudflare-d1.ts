@@ -74,6 +74,39 @@ export async function d1Query<T = Record<string, unknown>>(
   return (json.result?.[0]?.results ?? []) as T[];
 }
 
+export async function d1BatchQuery(
+  statements: D1Statement[],
+): Promise<Array<Array<Record<string, unknown>>>> {
+  if (statements.length === 0) return [];
+  const { url, token } = getD1Endpoint();
+
+  const payload = statements.map((s) =>
+    s.params && s.params.length > 0
+      ? { sql: s.sql, params: serializeParams(s.params) }
+      : { sql: s.sql },
+  );
+
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ batch: payload }),
+    cache: "no-store",
+  });
+
+  const json = (await res.json()) as D1ApiResponse<Record<string, unknown>>;
+  if (!res.ok || !json.success) {
+    const errMsg =
+      json.errors?.[0]?.message ||
+      `Cloudflare D1 batch query failed with HTTP ${res.status}`;
+    throw new Error(errMsg);
+  }
+
+  return (json.result ?? []).map((r) => r.results ?? []);
+}
+
 export async function d1Batch(statements: D1Statement[]): Promise<void> {
   if (statements.length === 0) return;
   const { url, token } = getD1Endpoint();

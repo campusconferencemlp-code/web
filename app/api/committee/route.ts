@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth";
 import {
@@ -97,6 +98,7 @@ export async function POST(request: Request) {
     await upsertCommitteeMember(created);
     await writeAuditLog(session.email, "CREATE", "committee", created.name);
     const updated = await getCmsSnapshot();
+    revalidatePath("/committee");
     return NextResponse.json(
       { member: created, members: updated.committeeMembers },
       { status: 201 },
@@ -169,6 +171,7 @@ export async function PUT(request: Request) {
     await upsertCommitteeMember(updatedRecord);
     await writeAuditLog(session.email, "UPDATE", "committee", updatedRecord.name);
     const updated = await getCmsSnapshot();
+    revalidatePath("/committee");
     return NextResponse.json({
       member: updatedRecord,
       members: updated.committeeMembers,
@@ -196,6 +199,7 @@ export async function DELETE(request: Request) {
       await resetCommitteeMembers();
       await writeAuditLog(session.email, "RESET", "committee", "Restored defaults");
       const snap = await getCmsSnapshot();
+      revalidatePath("/committee");
       return NextResponse.json({ members: snap.committeeMembers });
     }
 
@@ -210,6 +214,7 @@ export async function DELETE(request: Request) {
     await deleteCommitteeMember(id);
     await writeAuditLog(session.email, "DELETE", "committee", id);
     const snap = await getCmsSnapshot();
+    revalidatePath("/committee");
     return NextResponse.json({ members: snap.committeeMembers });
   } catch {
     return NextResponse.json(

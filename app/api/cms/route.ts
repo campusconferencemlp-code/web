@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth";
 import {
@@ -251,7 +252,9 @@ export async function POST(request: Request) {
         );
     }
 
-    return NextResponse.json(await getCmsSnapshot());
+    const snapshot = await getCmsSnapshot();
+    revalidatePath("/", "layout");
+    return NextResponse.json(snapshot);
   } catch (err) {
     return NextResponse.json(
       {
@@ -288,5 +291,7 @@ export async function DELETE(request: Request) {
   }
 
   await writeAuditLog(session.email, "DELETE", type, id);
-  return NextResponse.json(await getCmsSnapshot());
+  const snapshot = await getCmsSnapshot();
+  revalidatePath("/", "layout");
+  return NextResponse.json(snapshot);
 }

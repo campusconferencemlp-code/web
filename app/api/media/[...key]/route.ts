@@ -20,6 +20,23 @@ function inferContentType(fileName: string): string {
   return "image/jpeg";
 }
 
+interface CachedMedia {
+  body: Uint8Array;
+  contentType: string;
+  etag?: string;
+}
+
+const MEDIA_CACHE = new Map<string, CachedMedia>();
+const MAX_MEDIA_CACHE_ENTRIES = 60;
+
+function setMediaCache(key: string, entry: CachedMedia): void {
+  if (MEDIA_CACHE.size >= MAX_MEDIA_CACHE_ENTRIES) {
+    const oldestKey = MEDIA_CACHE.keys().next().value;
+    if (oldestKey) MEDIA_CACHE.delete(oldestKey);
+  }
+  MEDIA_CACHE.set(key, entry);
+}
+
 export async function GET(
   _request: Request,
   context: { params: Promise<{ key: string[] }> },
@@ -36,10 +53,23 @@ export async function GET(
 
   const objectKey = segments.join("/");
 
+  const cached = MEDIA_CACHE.get(objectKey);
+  if (cached) {
+    return new NextResponse(Buffer.from(cached.body), {
+      status: 200,
+      headers: {
+        "Content-Type": cached.contentType,
+        "Cache-Control": "public, max-age=31536000, immutable",
+        ...(cached.etag ? { ETag: cached.etag } : {}),
+      },
+    });
+  }
+
   if (isR2Configured()) {
     try {
       const obj = await getFromR2(objectKey);
       if (obj) {
+        setMediaCache(objectKey, obj);
         return new NextResponse(Buffer.from(obj.body), {
           status: 200,
           headers: {
