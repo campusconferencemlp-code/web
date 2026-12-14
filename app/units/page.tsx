@@ -56,13 +56,10 @@ export default function UnitsPage() {
       .then((res) => (res.ok ? res.json() : null))
       .then((cms) => {
         if (!active || !cms) return;
-        if (Array.isArray(cms.constituencies) && cms.constituencies.length > 0) {
+        if (Array.isArray(cms.constituencies)) {
           setConstituencyList(cms.constituencies);
         }
-        if (
-          Array.isArray(cms.unitConferences) &&
-          cms.unitConferences.length > 0
-        ) {
+        if (Array.isArray(cms.unitConferences)) {
           setConferences(cms.unitConferences);
         }
         if (cms.about?.unitCampaignTarget) {
@@ -81,11 +78,23 @@ export default function UnitsPage() {
   );
 
   const totalUnits = baseChartered + extraUnitsCount;
-  const completionPct = Math.min(
-    100,
-    Math.round((totalUnits / targetGoal) * 1000) / 10,
-  );
+  const completionPct =
+    targetGoal > 0
+      ? Math.min(100, Math.round((totalUnits / targetGoal) * 1000) / 10)
+      : 0;
   const remainingUnits = Math.max(0, targetGoal - totalUnits);
+  const collegeCount = React.useMemo(
+    () => conferences.filter((c) => c.wing === "College").length,
+    [conferences],
+  );
+  const hssCount = React.useMemo(
+    () => conferences.filter((c) => c.wing === "Higher Secondary").length,
+    [conferences],
+  );
+  const harithaCount = React.useMemo(
+    () => conferences.filter((c) => c.wing === "Haritha").length,
+    [conferences],
+  );
 
   React.useEffect(() => {
     const dialog = logDialogRef.current;
@@ -197,7 +206,7 @@ export default function UnitsPage() {
                     {totalUnits}
                   </span>
                   <span className="font-mono text-base text-white/75 sm:text-xl">
-                    / {UNIT_CAMPAIGN_TOTAL_TARGET} units formed
+                    / {targetGoal} units formed
                   </span>
                 </div>
               </div>
@@ -218,7 +227,7 @@ export default function UnitsPage() {
             <div className="mt-5">
               <progress
                 value={totalUnits}
-                max={UNIT_CAMPAIGN_TOTAL_TARGET}
+                max={targetGoal}
                 className="visually-hidden"
               >
                 {completionPct}%
@@ -240,7 +249,7 @@ export default function UnitsPage() {
                     College Units
                   </span>
                   <p className="mt-0.5 font-mono text-lg font-bold text-white">
-                    58
+                    {collegeCount}
                   </p>
                 </div>
                 <div className="rounded-2xl border border-white/10 bg-black/25 px-4 py-3">
@@ -248,7 +257,7 @@ export default function UnitsPage() {
                     Higher Secondary
                   </span>
                   <p className="mt-0.5 font-mono text-lg font-bold text-white">
-                    62
+                    {hssCount}
                   </p>
                 </div>
                 <div className="rounded-2xl border border-white/10 bg-black/25 px-4 py-3">
@@ -256,7 +265,7 @@ export default function UnitsPage() {
                     Haritha Units
                   </span>
                   <p className="mt-0.5 font-mono text-lg font-bold text-white">
-                    {28 + extraUnitsCount}
+                    {harithaCount}
                   </p>
                 </div>
                 <div className="rounded-2xl border border-white/10 bg-black/25 px-4 py-3">
@@ -309,78 +318,89 @@ export default function UnitsPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {visibleConferences.map((conf, idx) => (
-              <article
-                key={conf.id}
-                className="msf-card flex flex-col overflow-hidden rounded-3xl border border-[var(--surface-border)] bg-[var(--surface-card)] p-3.5 shadow-xs"
-              >
-                <button
-                  type="button"
-                  onClick={() => setLightboxIdx(idx)}
-                  className="group relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-[var(--surface-muted)] text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring-focus)]"
+          {visibleConferences.length === 0 ? (
+            <div className="rounded-3xl border border-dashed border-[var(--surface-border)] bg-[var(--surface-card)] p-12 text-center">
+              <p className="font-display text-xl font-bold">
+                No unit conferences logged yet
+              </p>
+              <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+                Log a unit conference above or publish unit conference photos via Admin.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {visibleConferences.map((conf, idx) => (
+                <article
+                  key={conf.id}
+                  className="msf-card flex flex-col overflow-hidden rounded-3xl border border-[var(--surface-border)] bg-[var(--surface-card)] p-3.5 shadow-xs"
                 >
-                  <img
-                    src={conf.photoSrc}
-                    alt={conf.photoAlt}
-                    loading="lazy"
-                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                  />
-                  <span className="absolute top-3 left-3 rounded-full bg-[#0b101b]/80 px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#f5cf00]">
-                    {conf.wing} Unit
-                  </span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setLightboxIdx(idx)}
+                    className="group relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-[var(--surface-muted)] text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring-focus)]"
+                  >
+                    <img
+                      src={conf.photoSrc}
+                      alt={conf.photoAlt}
+                      loading="lazy"
+                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
+                    <span className="absolute top-3 left-3 rounded-full bg-[#0b101b]/80 px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#f5cf00]">
+                      {conf.wing} Unit
+                    </span>
+                  </button>
 
-                <div className="flex flex-1 flex-col justify-between px-1.5 pt-4 pb-1.5">
-                  <div>
-                    <div className="flex items-center justify-between font-mono text-[11px] text-[var(--ink-secondary)]">
-                      <span className="inline-flex items-center gap-1 text-[var(--brand-emerald)]">
-                        <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-                        {conf.constituency}
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-                        {conf.date}
-                      </span>
+                  <div className="flex flex-1 flex-col justify-between px-1.5 pt-4 pb-1.5">
+                    <div>
+                      <div className="flex items-center justify-between font-mono text-[11px] text-[var(--ink-secondary)]">
+                        <span className="inline-flex items-center gap-1 text-[var(--brand-emerald)]">
+                          <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                          {conf.constituency}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                          {conf.date}
+                        </span>
+                      </div>
+
+                      <h3 className="mt-2 text-xl font-bold tracking-tight">
+                        {conf.unitName}
+                      </h3>
+
+                      <dl className="mt-3 space-y-1 text-xs text-[var(--ink-secondary)]">
+                        <div className="flex justify-between">
+                          <dt>President</dt>
+                          <dd className="font-semibold text-[var(--ink-primary)]">
+                            {conf.president}
+                          </dd>
+                        </div>
+                        <div className="flex justify-between">
+                          <dt>Secretary</dt>
+                          <dd className="font-semibold text-[var(--ink-primary)]">
+                            {conf.secretary}
+                          </dd>
+                        </div>
+                      </dl>
                     </div>
 
-                    <h3 className="mt-2 text-xl font-bold tracking-tight">
-                      {conf.unitName}
-                    </h3>
-
-                    <dl className="mt-3 space-y-1 text-xs text-[var(--ink-secondary)]">
-                      <div className="flex justify-between">
-                        <dt>President</dt>
-                        <dd className="font-semibold text-[var(--ink-primary)]">
-                          {conf.president}
-                        </dd>
-                      </div>
-                      <div className="flex justify-between">
-                        <dt>Secretary</dt>
-                        <dd className="font-semibold text-[var(--ink-primary)]">
-                          {conf.secretary}
-                        </dd>
-                      </div>
-                    </dl>
+                    <div className="mt-4 flex items-center justify-between border-t border-[var(--surface-border)] pt-3 font-mono text-[11px] text-[var(--ink-secondary)]">
+                      <span className="inline-flex items-center gap-1">
+                        <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                        {conf.delegates} delegates
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setLightboxIdx(idx)}
+                        className="font-semibold text-[var(--brand-emerald)] hover:underline"
+                      >
+                        View photo &rarr;
+                      </button>
+                    </div>
                   </div>
-
-                  <div className="mt-4 flex items-center justify-between border-t border-[var(--surface-border)] pt-3 font-mono text-[11px] text-[var(--ink-secondary)]">
-                    <span className="inline-flex items-center gap-1">
-                      <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                      {conf.delegates} delegates
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setLightboxIdx(idx)}
-                      className="font-semibold text-[var(--brand-emerald)] hover:underline"
-                    >
-                      View photo &rarr;
-                    </button>
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
+                </article>
+              ))}
+            </div>
+          )}
         </section>
 
         {/* Per-Constituency Live Statistics Bars */}
@@ -400,10 +420,10 @@ export default function UnitsPage() {
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {constituencyList.map((c) => {
-              const pct = Math.min(
-                100,
-                Math.round((c.charteredUnits / c.targetUnits) * 100),
-              );
+              const pct =
+                c.targetUnits > 0
+                  ? Math.min(100, Math.round((c.charteredUnits / c.targetUnits) * 100))
+                  : 0;
               return (
                 <div
                   key={c.id}

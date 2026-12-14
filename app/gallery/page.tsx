@@ -28,7 +28,7 @@ export default function GalleryPage() {
     fetch("/api/cms", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((cms) => {
-        if (active && Array.isArray(cms?.gallery) && cms.gallery.length > 0) {
+        if (active && Array.isArray(cms?.gallery)) {
           setPhotosList(cms.gallery);
         }
       })
@@ -101,6 +101,16 @@ export default function GalleryPage() {
       </section>
 
       <main className="mx-auto max-w-7xl px-5 py-14 sm:px-8 lg:py-18">
+        {visiblePhotos.length === 0 ? (
+          <div className="rounded-3xl border border-dashed border-[var(--surface-border)] bg-[var(--surface-card)] p-12 text-center">
+            <p className="font-display text-xl font-bold">
+              No gallery photographs added yet
+            </p>
+            <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+              Upload photos by album in the Admin Portal to populate the archive.
+            </p>
+          </div>
+        ) : (
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {visiblePhotos.map((photo, idx) => (
             <button
@@ -136,6 +146,7 @@ export default function GalleryPage() {
             </button>
           ))}
         </div>
+        )}
       </main>
 
       <SiteFooter />

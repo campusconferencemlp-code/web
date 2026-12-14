@@ -8,6 +8,7 @@ import {
   Building2,
   Calendar,
   CheckCircle2,
+  Crop,
   Droplet,
   Eye,
   EyeOff,
@@ -49,6 +50,11 @@ import {
   EventStatsChart,
   ZoneProgressBars,
 } from "@/components/admin-charts";
+import {
+  BulkImageDropzone,
+  type QueuedUpload,
+} from "@/components/bulk-image-dropzone";
+import { PhotoCropModal } from "@/components/photo-crop-modal";
 
 type AdminTab =
   | "dashboard"
@@ -108,7 +114,11 @@ export default function AdminDashboardPage() {
   const [feedUrl, setFeedUrl] = React.useState(
     "https://www.instagram.com/msf_malappuram_dc_official/",
   );
-  const [feedPhotoData, setFeedPhotoData] = React.useState<string | undefined>();
+  const [feedQueue, setFeedQueue] = React.useState<QueuedUpload[]>([]);
+  const [feedProgress, setFeedProgress] = React.useState<{
+    done: number;
+    total: number;
+  } | null>(null);
 
   // Event form state
   const [editingEventId, setEditingEventId] = React.useState<string | null>(
@@ -149,6 +159,8 @@ export default function AdminDashboardPage() {
   const [mStamp, setMStamp] = React.useState<string>(STAMP_PALETTE[0]);
   const [mPhotoData, setMPhotoData] = React.useState<string | undefined>();
   const [mPhotoPreview, setMPhotoPreview] = React.useState<string | undefined>();
+  const [mRawPhoto, setMRawPhoto] = React.useState<string | undefined>();
+  const [mCropModalSrc, setMCropModalSrc] = React.useState<string | null>(null);
   const [memberSearch, setMemberSearch] = React.useState("");
 
   // Gallery form state
@@ -157,7 +169,11 @@ export default function AdminDashboardPage() {
     React.useState<GalleryPhoto["album"]>("Conventions");
   const [galLocation, setGalLocation] = React.useState("Malappuram");
   const [galDate, setGalDate] = React.useState("Dec 2026");
-  const [galPhotoData, setGalPhotoData] = React.useState<string | undefined>();
+  const [galQueue, setGalQueue] = React.useState<QueuedUpload[]>([]);
+  const [galProgress, setGalProgress] = React.useState<{
+    done: number;
+    total: number;
+  } | null>(null);
 
   // Constituency & Panchayath form state
   const [newConstName, setNewConstName] = React.useState("");
@@ -326,22 +342,98 @@ export default function AdminDashboardPage() {
     );
   };
 
+  const runBulkCmsUpload = async (
+    type: "feed" | "gallery",
+    queue: QueuedUpload[],
+    setQueue: React.Dispatch<React.SetStateAction<QueuedUpload[]>>,
+    setProgress: React.Dispatch<
+      React.SetStateAction<{ done: number; total: number } | null>
+    >,
+    buildPayload: (item: QueuedUpload, index: number, total: number) => Record<string, unknown>,
+  ) => {
+    if (queue.length === 0) {
+      notify("err", "Select at least one image first.");
+      return false;
+    }
+
+    setProgress({ done: 0, total: queue.length });
+    const failed: QueuedUpload[] = [];
+    let latestSnapshot: CmsSnapshot | null = null;
+    let uploadedCount = 0;
+
+    for (let i = 0; i < queue.length; i++) {
+      const item = queue[i];
+      try {
+        const res = await fetch("/api/cms", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            type,
+            data: buildPayload(item, i, queue.length),
+            photoDataUrl: item.dataUrl,
+          }),
+        });
+        const payload = await res.json();
+        if (!res.ok) {
+          if (res.status === 401) setAuthenticated(false);
+          failed.push(item);
+        } else {
+          latestSnapshot = payload as CmsSnapshot;
+          uploadedCount += 1;
+        }
+      } catch {
+        failed.push(item);
+      }
+      setProgress({ done: i + 1, total: queue.length });
+    }
+
+    if (latestSnapshot) {
+      setCms(latestSnapshot);
+      setAboutForm(latestSnapshot.about);
+    }
+    setQueue(failed);
+    setProgress(null);
+
+    if (failed.length === 0) {
+      notify(
+        "ok",
+        `Uploaded ${uploadedCount} ${type === "feed" ? "poster" : "photo"}${uploadedCount === 1 ? "" : "s"}.`,
+      );
+      return true;
+    }
+    notify(
+      "err",
+      `Uploaded ${uploadedCount} of ${queue.length}; ${failed.length} failed and remained in queue.`,
+    );
+    return false;
+  };
+
   const handleSaveFeedPost = async (e: React.FormEvent) => {
     e.preventDefault();
-    const ok = await postCms(
+    const sharedCaption = feedCaption.trim();
+    const ok = await runBulkCmsUpload(
       "feed",
-      {
-        timestamp: feedTimestamp,
-        caption: feedCaption,
-        location: feedLocation,
-        url: feedUrl,
+      feedQueue,
+      setFeedQueue,
+      setFeedProgress,
+      (item, idx, total) => {
+        const caption = item.customized
+          ? item.label
+          : sharedCaption
+            ? total > 1
+              ? `${sharedCaption} (${idx + 1}/${total})`
+              : sharedCaption
+            : item.label;
+        return {
+          timestamp: feedTimestamp,
+          caption: caption || "MSF Malappuram Campaign Poster",
+          location: feedLocation,
+          url: feedUrl,
+        };
       },
-      feedPhotoData,
-      "Uploaded poster to District Feed.",
     );
     if (ok) {
       setFeedCaption("");
-      setFeedPhotoData(undefined);
     }
   };
 
@@ -421,6 +513,7 @@ export default function AdminDashboardPage() {
     setMEmail("");
     setMPhotoData(undefined);
     setMPhotoPreview(undefined);
+    setMRawPhoto(undefined);
     void loadSnapshot();
   };
 
@@ -452,20 +545,30 @@ export default function AdminDashboardPage() {
 
   const handleSaveGallery = async (e: React.FormEvent) => {
     e.preventDefault();
-    const ok = await postCms(
+    const sharedTitle = galTitle.trim();
+    const ok = await runBulkCmsUpload(
       "gallery",
-      {
-        title: galTitle,
-        album: galAlbum,
-        location: galLocation,
-        date: galDate,
+      galQueue,
+      setGalQueue,
+      setGalProgress,
+      (item, idx, total) => {
+        const title = item.customized
+          ? item.label
+          : sharedTitle
+            ? total > 1
+              ? `${sharedTitle} #${idx + 1}`
+              : sharedTitle
+            : item.label;
+        return {
+          title: title || "MSF Archive Photo",
+          album: galAlbum,
+          location: galLocation,
+          date: galDate,
+        };
       },
-      galPhotoData,
-      `Added photo to ${galAlbum} album.`,
     );
     if (ok) {
       setGalTitle("");
-      setGalPhotoData(undefined);
     }
   };
 
@@ -1069,37 +1172,23 @@ export default function AdminDashboardPage() {
                 <section className="rounded-3xl border border-slate-200 bg-white p-6 lg:col-span-6">
                   <h2 className="inline-flex items-center gap-2 font-display text-2xl font-bold">
                     <Sparkles className="h-5 w-5 text-[#e1306c]" />
-                    <span>Upload Poster to District Feed</span>
+                    <span>Bulk Upload Posters to District Feed</span>
                   </h2>
                   <form onSubmit={handleSaveFeedPost} className="mt-5 space-y-4">
-                    <div>
-                      <label
-                        htmlFor="feed-poster-file"
-                        className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#161616] px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
-                      >
-                        <Upload className="h-3.5 w-3.5" />
-                        <span>
-                          {feedPhotoData
-                            ? "Poster Image Selected ✓"
-                            : "Choose Poster Image (4:5)"}
-                        </span>
-                      </label>
-                      <input
-                        id="feed-poster-file"
-                        type="file"
-                        accept="image/*"
-                        onChange={async (e) => {
-                          const f = e.target.files?.[0];
-                          if (f) setFeedPhotoData(await fileToDataUrl(f));
-                        }}
-                        className="sr-only"
-                      />
-                    </div>
+                    <BulkImageDropzone
+                      queue={feedQueue}
+                      onChangeQueue={setFeedQueue}
+                      progress={feedProgress}
+                      chooseLabel="Select Posters (Single or Multiple)"
+                      hint="Drag & drop multiple 4:5 campaign posters or select several at once."
+                      aspectClass="aspect-[4/5]"
+                      labelPlaceholder="Poster caption"
+                    />
 
                     <div className="grid grid-cols-2 gap-3">
                       <div>
                         <label className="block text-xs font-bold">
-                          Display Date
+                          Display Date (Applied to Batch)
                         </label>
                         <input
                           type="text"
@@ -1125,14 +1214,13 @@ export default function AdminDashboardPage() {
 
                     <div>
                       <label className="block text-xs font-bold">
-                        Poster Caption / Alt Text
+                        Shared Caption / Prefix (Optional)
                       </label>
                       <input
                         type="text"
-                        required
                         value={feedCaption}
                         onChange={(e) => setFeedCaption(e.target.value)}
-                        placeholder="Campaign announcement headline..."
+                        placeholder="Leave empty to use filename / per-poster labels..."
                         className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                       />
                     </div>
@@ -1151,14 +1239,19 @@ export default function AdminDashboardPage() {
 
                     <button
                       type="submit"
-                      className="w-full rounded-full bg-[#0f172a] px-5 py-3 text-sm font-bold text-white hover:bg-slate-800"
+                      disabled={Boolean(feedProgress) || feedQueue.length === 0}
+                      className="w-full rounded-full bg-[#0f172a] px-5 py-3 text-sm font-bold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      Publish Poster to Home Feed
+                      {feedProgress
+                        ? `Uploading ${feedProgress.done} / ${feedProgress.total}...`
+                        : feedQueue.length > 1
+                          ? `Publish ${feedQueue.length} Posters to Home Feed`
+                          : "Publish Poster to Home Feed"}
                     </button>
                   </form>
 
-                  <div className="mt-6 grid grid-cols-3 gap-3 border-t border-slate-100 pt-5 sm:grid-cols-4">
-                    {cms.feedPosts.slice(0, 8).map((p) => (
+                  <div className="mt-6 grid max-h-80 grid-cols-3 gap-3 overflow-y-auto border-t border-slate-100 pt-5 pr-1 sm:grid-cols-4">
+                    {cms.feedPosts.map((p) => (
                       <div key={p.id} className="group relative">
                         <img
                           src={p.imageSrc}
@@ -1439,14 +1532,30 @@ export default function AdminDashboardPage() {
                         </div>
                       </div>
 
-                      <div>
-                        <label
-                          htmlFor="adm-photo-file"
-                          className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#161616] px-4 py-2 text-xs font-bold text-white"
-                        >
-                          <Upload className="h-3.5 w-3.5" />
-                          <span>Upload Photo</span>
-                        </label>
+                      <div className="space-y-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <label
+                            htmlFor="adm-photo-file"
+                            className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#161616] px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
+                          >
+                            <Upload className="h-3.5 w-3.5" />
+                            <span>
+                              {mPhotoPreview ? "Change Photo" : "Upload Photo"}
+                            </span>
+                          </label>
+                          {(mRawPhoto || mPhotoPreview) && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setMCropModalSrc(mRawPhoto || mPhotoPreview || null)
+                              }
+                              className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 hover:border-slate-500 hover:bg-slate-50"
+                            >
+                              <Crop className="h-3.5 w-3.5" />
+                              <span>Adjust Crop</span>
+                            </button>
+                          )}
+                        </div>
                         <input
                           id="adm-photo-file"
                           type="file"
@@ -1455,13 +1564,14 @@ export default function AdminDashboardPage() {
                             const f = e.target.files?.[0];
                             if (!f) return;
                             const dataUrl = await fileToDataUrl(f);
-                            setMPhotoData(dataUrl);
-                            setMPhotoPreview(dataUrl);
+                            e.target.value = "";
+                            setMRawPhoto(dataUrl);
+                            setMCropModalSrc(dataUrl);
                           }}
                           className="sr-only"
                         />
-                        <p className="mt-1 text-[11px] text-slate-600">
-                          Saved to public/uploads/committee
+                        <p className="text-[11px] text-slate-600">
+                          Opens crop &amp; zoom tool before saving to R2 (stamp 4:4.2 portrait)
                         </p>
                       </div>
                     </div>
@@ -1654,6 +1764,7 @@ export default function AdminDashboardPage() {
                               setMStamp(m.stampColor);
                               setMPhotoPreview(m.photoSrc);
                               setMPhotoData(undefined);
+                              setMRawPhoto(m.photoSrc);
                             }}
                             className="rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold hover:bg-slate-100"
                           >
@@ -1677,39 +1788,26 @@ export default function AdminDashboardPage() {
             {/* TAB 5: GALLERY MANAGER */}
             {tab === "gallery" && (
               <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-                <section className="rounded-3xl border border-slate-200 bg-white p-6 lg:col-span-4">
+                <section className="rounded-3xl border border-slate-200 bg-white p-6 lg:col-span-5">
                   <h2 className="font-display text-2xl font-bold">
-                    Upload &amp; Organize Photo
+                    Bulk Upload &amp; Organize Photos
                   </h2>
                   <form onSubmit={handleSaveGallery} className="mt-4 space-y-3.5">
-                    <div>
-                      <label
-                        htmlFor="gal-file"
-                        className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#161616] px-4 py-2 text-xs font-bold text-white"
-                      >
-                        <Upload className="h-3.5 w-3.5" />
-                        <span>
-                          {galPhotoData ? "Image Selected ✓" : "Choose Image"}
-                        </span>
-                      </label>
-                      <input
-                        id="gal-file"
-                        type="file"
-                        accept="image/*"
-                        onChange={async (e) => {
-                          const f = e.target.files?.[0];
-                          if (f) setGalPhotoData(await fileToDataUrl(f));
-                        }}
-                        className="sr-only"
-                      />
-                    </div>
+                    <BulkImageDropzone
+                      queue={galQueue}
+                      onChangeQueue={setGalQueue}
+                      progress={galProgress}
+                      chooseLabel="Select Photos (Single or Multiple)"
+                      hint="Drag & drop an entire event batch or select multiple photos."
+                      aspectClass="aspect-[4/3]"
+                      labelPlaceholder="Photo title"
+                    />
 
                     <input
                       type="text"
-                      required
                       value={galTitle}
                       onChange={(e) => setGalTitle(e.target.value)}
-                      placeholder="Photo Title"
+                      placeholder="Shared Title Prefix (optional)"
                       className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
                     />
 
@@ -1746,14 +1844,19 @@ export default function AdminDashboardPage() {
 
                     <button
                       type="submit"
-                      className="w-full rounded-full bg-[#056037] px-5 py-3 text-sm font-bold text-white"
+                      disabled={Boolean(galProgress) || galQueue.length === 0}
+                      className="w-full rounded-full bg-[#056037] px-5 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      Add Photo to Gallery
+                      {galProgress
+                        ? `Uploading ${galProgress.done} / ${galProgress.total}...`
+                        : galQueue.length > 1
+                          ? `Upload ${galQueue.length} Photos to ${galAlbum}`
+                          : "Add Photo to Gallery"}
                     </button>
                   </form>
                 </section>
 
-                <section className="lg:col-span-8">
+                <section className="lg:col-span-7">
                   <h2 className="mb-4 font-display text-2xl font-bold">
                     Gallery Archive ({cms.gallery.length})
                   </h2>
@@ -2148,6 +2251,15 @@ export default function AdminDashboardPage() {
           </>
         )}
       </main>
+      <PhotoCropModal
+        src={mCropModalSrc}
+        onCancel={() => setMCropModalSrc(null)}
+        onApply={(cropped) => {
+          setMPhotoData(cropped);
+          setMPhotoPreview(cropped);
+          setMCropModalSrc(null);
+        }}
+      />
     </div>
   );
 }

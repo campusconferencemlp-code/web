@@ -32,7 +32,7 @@ export default function EventsPage() {
     fetch("/api/cms", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((cms) => {
-        if (active && Array.isArray(cms?.events) && cms.events.length > 0) {
+        if (active && Array.isArray(cms?.events)) {
           setEventsList(cms.events);
         }
       })
@@ -103,7 +103,17 @@ export default function EventsPage() {
       </section>
 
       <main className="mx-auto max-w-7xl space-y-8 px-5 py-14 sm:px-8 lg:py-18">
-        {visibleEvents.map((ev) => (
+        {visibleEvents.length === 0 ? (
+          <div className="rounded-3xl border border-dashed border-[var(--surface-border)] bg-[var(--surface-card)] p-12 text-center">
+            <p className="font-display text-xl font-bold">
+              No events published yet
+            </p>
+            <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+              Create event reports and upload photos in the Admin Portal.
+            </p>
+          </div>
+        ) : (
+        visibleEvents.map((ev) => (
           <article
             key={ev.id}
             id={ev.id}
@@ -224,7 +234,7 @@ export default function EventsPage() {
               </div>
             </div>
           </article>
-        ))}
+        )))}
       </main>
 
       <SiteFooter />

@@ -99,7 +99,7 @@ export default function CommitteePage() {
     fetch("/api/committee")
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (active && Array.isArray(data?.members) && data.members.length > 0) {
+        if (active && Array.isArray(data?.members)) {
           setMembers(data.members);
         }
       })
@@ -199,6 +199,23 @@ export default function CommitteePage() {
 
           {/* Right Collage: Strictly 3 Postage-Stamp Images */}
           <div className="relative mx-auto flex w-full max-w-md flex-col items-center justify-center lg:col-span-6 lg:max-w-lg">
+            {bannerImages.length === 0 ? (
+              <div className="rounded-3xl border-2 border-dashed border-[#141414]/25 bg-white/70 px-8 py-12 text-center">
+                <p className="font-display text-lg font-extrabold text-[#141414]">
+                  Committee Directory Ready
+                </p>
+                <p className="mt-1 text-xs text-slate-600">
+                  Add district &amp; constituency office-bearers via Admin.
+                </p>
+                <Link
+                  href="/admin"
+                  className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#161616] px-4 py-2 text-xs font-bold text-white"
+                >
+                  Open Admin Portal
+                </Link>
+              </div>
+            ) : (
+              <>
             <div className="flex items-center justify-center gap-6 sm:gap-10">
               {bannerImages[0] && (
                 <button
@@ -266,36 +283,40 @@ export default function CommitteePage() {
               <span className="my-0.5 h-px w-12 bg-[#141414]/35" />
               <span>16 BLOCKS</span>
             </div>
+              </>
+            )}
           </div>
         </div>
       </section>
 
       {/* 2. Dark Horizontal Scrolling Name Marquee */}
-      <div
-        aria-label="Committee members ticker"
-        className="overflow-hidden bg-[#161616] py-3.5 text-white"
-      >
-        <div className="animate-marquee flex w-max items-center whitespace-nowrap">
-          {[...tickerList, ...tickerList].map((item, idx) => (
-            <button
-              key={`${item.id}-${idx}`}
-              type="button"
-              onClick={() => setSelectedMember(item)}
-              className="inline-flex items-center gap-4 px-3 font-display text-xs font-semibold tracking-wide text-white/90 transition hover:text-[#f5cf00] sm:text-sm"
-            >
-              <span>{item.name}</span>
-              <span
-                aria-hidden="true"
-                className="h-2 w-2 rounded-full"
-                style={{
-                  backgroundColor:
-                    TICKER_DOT_COLORS[idx % TICKER_DOT_COLORS.length],
-                }}
-              />
-            </button>
-          ))}
+      {tickerList.length > 0 && (
+        <div
+          aria-label="Committee members ticker"
+          className="overflow-hidden bg-[#161616] py-3.5 text-white"
+        >
+          <div className="animate-marquee flex w-max items-center whitespace-nowrap">
+            {[...tickerList, ...tickerList].map((item, idx) => (
+              <button
+                key={`${item.id}-${idx}`}
+                type="button"
+                onClick={() => setSelectedMember(item)}
+                className="inline-flex items-center gap-4 px-3 font-display text-xs font-semibold tracking-wide text-white/90 transition hover:text-[#f5cf00] sm:text-sm"
+              >
+                <span>{item.name}</span>
+                <span
+                  aria-hidden="true"
+                  className="h-2 w-2 rounded-full"
+                  style={{
+                    backgroundColor:
+                      TICKER_DOT_COLORS[idx % TICKER_DOT_COLORS.length],
+                  }}
+                />
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* 3. White Search Bar + Organized Committee Sections */}
       <main className="mx-auto max-w-7xl px-5 py-12 sm:px-8 lg:py-14">
@@ -387,20 +408,39 @@ export default function CommitteePage() {
 
         {filteredMembers.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-slate-300 p-12 text-center">
-            <p className="font-display text-xl font-bold">
-              No committee member matches your search.
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setSearchQuery("");
-                setLevelFilter("all");
-                setBloodFilter("All");
-              }}
-              className="mt-4 rounded-full bg-[#161616] px-5 py-2 text-xs font-bold text-white"
-            >
-              Reset filters
-            </button>
+            {members.length === 0 ? (
+              <>
+                <p className="font-display text-xl font-bold">
+                  No committee members added yet.
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Add district and constituency office-bearers through the Admin Portal.
+                </p>
+                <Link
+                  href="/admin"
+                  className="mt-4 inline-flex rounded-full bg-[#161616] px-5 py-2 text-xs font-bold text-white"
+                >
+                  Open Admin Portal
+                </Link>
+              </>
+            ) : (
+              <>
+                <p className="font-display text-xl font-bold">
+                  No committee member matches your search.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setLevelFilter("all");
+                    setBloodFilter("All");
+                  }}
+                  className="mt-4 rounded-full bg-[#161616] px-5 py-2 text-xs font-bold text-white"
+                >
+                  Reset filters
+                </button>
+              </>
+            )}
           </div>
         ) : (
           <div className="space-y-14">

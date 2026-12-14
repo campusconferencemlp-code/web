@@ -245,8 +245,9 @@ function computeStatus(
   formed: number,
   target: number,
 ): "Completed" | "On Track" | "Attention" {
+  if (target <= 0) return "Attention";
   if (formed >= target) return "Completed";
-  if (target > 0 && formed / target >= 0.55) return "On Track";
+  if (formed / target >= 0.55) return "On Track";
   return "Attention";
 }
 
@@ -376,22 +377,9 @@ async function ensureInitialized(): Promise<void> {
           const locals = SEED_PANCHAYATHS_BY_CONST[c.id] ?? [
             [`${c.name} Central`, "Grama Panchayath"],
           ];
-          let remFormed = c.charteredUnits;
-          let remTarget = c.targetUnits;
-
-          locals.forEach(([pName, pKind], idx) => {
-            const isLast = idx === locals.length - 1;
-            const target = isLast
-              ? Math.max(2, remTarget)
-              : Math.max(2, Math.round(c.targetUnits / locals.length));
-            const formed = isLast
-              ? Math.max(0, remFormed)
-              : Math.min(
-                  target,
-                  Math.max(1, Math.round(c.charteredUnits / locals.length)),
-                );
-            remTarget = Math.max(0, remTarget - target);
-            remFormed = Math.max(0, remFormed - formed);
+          locals.forEach(([pName, pKind]) => {
+            const target = c.targetUnits;
+            const formed = c.charteredUnits;
 
             const pId = `${c.id}-${pName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
             seedStatements.push({
@@ -404,7 +392,7 @@ async function ensureInitialized(): Promise<void> {
                 pKind,
                 formed,
                 target,
-                Math.max(2, formed + 1),
+                0,
                 computeStatus(formed, target),
               ],
             });

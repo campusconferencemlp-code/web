@@ -232,3 +232,87 @@ dialog::backdrop {
     animation-play-state: paused;
   }
 }
+
+/* District Feed scrollytelling: Row 1 glides right, Row 2 glides left */
+@keyframes feed-glide-right {
+  from {
+    transform: translate3d(-18%, 0, 0);
+  }
+  to {
+    transform: translate3d(-2%, 0, 0);
+  }
+}
+
+@keyframes feed-glide-left {
+  from {
+    transform: translate3d(-2%, 0, 0);
+  }
+  to {
+    transform: translate3d(-18%, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports ((animation-timeline: scroll()) and (animation-range: 0% 100%)) {
+    .feed-scrolly-stage {
+      view-timeline: --feed-stage block;
+    }
+
+    .feed-row-right {
+      animation: feed-glide-right auto linear both;
+      animation-timeline: --feed-stage;
+      animation-range: entry 0% exit 100%;
+    }
+
+    .feed-row-left {
+      animation: feed-glide-left auto linear both;
+      animation-timeline: --feed-stage;
+      animation-range: entry 0% exit 100%;
+    }
+  }
+
+  /* Fallback for browsers without CSS scroll-driven animations */
+  .feed-scrolly-fallback .feed-row-right {
+    transform: translate3d(calc(-18% + var(--feed-progress, 0.5) * 16%), 0, 0);
+  }
+
+  .feed-scrolly-fallback .feed-row-left {
+    transform: translate3d(calc(-2% - var(--feed-progress, 0.5) * 16%), 0, 0);
+  }
+}
+
+/* Scalloped editorial arch borders for the hero campaign strip */
+.scallop-row-cream {
+  height: 22px;
+  background-image: radial-gradient(
+    circle at 16px 22px,
+    #fef7c6 15px,
+    transparent 15.6px
+  );
+  background-size: 32px 22px;
+  background-repeat: repeat-x;
+}
+
+.scallop-row-cream-deep {
+  height: 24px;
+  background-color: #fef7c6;
+  background-image: radial-gradient(
+    circle at 16px 24px,
+    #fef1a0 15px,
+    transparent 15.6px
+  );
+  background-size: 32px 24px;
+  background-repeat: repeat-x;
+}
+
+.scallop-row-gold {
+  height: 22px;
+  background-color: #fef1a0;
+  background-image: radial-gradient(
+    circle at 16px 22px,
+    #fde01c 15px,
+    transparent 15.6px
+  );
+  background-size: 32px 22px;
+  background-repeat: repeat-x;
+}

@@ -3,16 +3,8 @@
 import * as React from "react";
 import Link from "next/link";
 import { MsfEmblem } from "@/components/msf-emblem";
-import { DISTRICT_ARCHIVE_LEADERS, INSTAGRAM_URL } from "@/data/msf-data";
+import { INSTAGRAM_URL } from "@/data/msf-data";
 import { JoinModal } from "@/components/join-modal";
-import { FilmReel, type ReelItem } from "@/components/ui/film-reel";
-
-const REEL_ITEMS: ReelItem[] = DISTRICT_ARCHIVE_LEADERS.map((leader) => ({
-  src: leader.photoSrc,
-  alt: `${leader.name} (${leader.duration})`,
-  title: leader.name,
-  caption: leader.duration,
-}));
 
 export function SiteFooter() {
   const [joinOpen, setJoinOpen] = React.useState(false);
@@ -25,21 +17,6 @@ export function SiteFooter() {
 
   return (
     <>
-      <section
-        aria-label="District Film Reel"
-        className="overflow-x-clip border-t border-[var(--surface-border)] bg-[var(--surface-bg)] pt-16 pb-10 text-[var(--ink-primary)] sm:pt-20 sm:pb-12"
-      >
-        <p className="mb-8 text-center font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--ink-secondary)]">
-          District Visual Archive · Drag or Swipe Sideways
-        </p>
-        <FilmReel
-          items={REEL_ITEMS}
-          label="MSF MALAPPURAM"
-          bend={1}
-          drift={20}
-        />
-      </section>
-
       <footer className="bg-[#161616] text-white">
         {/* Kerala Heritage Panorama seated flush on top of the dark footer box */}
         <div className="relative w-full bg-white">
