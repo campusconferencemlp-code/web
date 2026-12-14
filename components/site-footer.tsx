@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { MsfEmblem } from "@/components/msf-emblem";
 import { INSTAGRAM_URL } from "@/data/msf-data";
 import { JoinModal } from "@/components/join-modal";
 
@@ -58,7 +57,6 @@ export function SiteFooter() {
                 className="inline-flex flex-col items-start gap-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f5cf00]"
               >
                 <div className="flex items-center gap-3.5">
-                  <MsfEmblem className="h-12 w-12 text-white" />
                   <span className="font-display text-5xl leading-none font-black tracking-[-0.04em] text-white sm:text-6xl">
                     MSF
                   </span>

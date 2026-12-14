@@ -48,7 +48,7 @@ import {
   CampaignDonut,
   ConstituencyComparisonChart,
   EventStatsChart,
-  ZoneProgressBars,
+  PanchayathStatusBars,
 } from "@/components/admin-charts";
 import {
   BulkImageDropzone,
@@ -104,8 +104,9 @@ export default function AdminDashboardPage() {
     text: string;
   } | null>(null);
 
-  // About form state
+  // About & Hero form state
   const [aboutForm, setAboutForm] = React.useState<AboutSettings | null>(null);
+  const [heroPhotoData, setHeroPhotoData] = React.useState<string | undefined>();
 
   // District Feed form state
   const [feedTimestamp, setFeedTimestamp] = React.useState("14 December 2026");
@@ -177,8 +178,6 @@ export default function AdminDashboardPage() {
 
   // Constituency & Panchayath form state
   const [newConstName, setNewConstName] = React.useState("");
-  const [newConstZone, setNewConstZone] =
-    React.useState<ConstituencyRecord["zone"]>("Central");
   const [newConstTarget, setNewConstTarget] = React.useState(15);
 
   const [selectedConstId, setSelectedConstId] = React.useState("all");
@@ -334,12 +333,13 @@ export default function AdminDashboardPage() {
   const handleSaveAbout = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!aboutForm) return;
-    await postCms(
+    const ok = await postCms(
       "about",
       aboutForm as unknown as Record<string, unknown>,
-      undefined,
-      "Updated homepage About section & campaign target.",
+      heroPhotoData,
+      "Updated Hero 3D image, button links & About section.",
     );
+    if (ok) setHeroPhotoData(undefined);
   };
 
   const runBulkCmsUpload = async (
@@ -578,7 +578,7 @@ export default function AdminDashboardPage() {
       "constituency",
       {
         name: newConstName,
-        zone: newConstZone,
+        zone: "Central",
         charteredUnits: 0,
         targetUnits: newConstTarget,
       },
@@ -970,12 +970,12 @@ export default function AdminDashboardPage() {
 
                   <div className="rounded-3xl border border-slate-200 bg-white p-6 lg:col-span-4">
                     <h2 className="font-display text-xl font-bold">
-                      Zone Performance
+                      Panchayath &amp; Municipality Status
                     </h2>
                     <p className="mb-5 text-xs text-slate-500">
-                      Unit formation completion by zone
+                      Local body unit progress across Malappuram
                     </p>
-                    <ZoneProgressBars constituencies={cms.constituencies} />
+                    <PanchayathStatusBars panchayaths={cms.panchayaths} />
                   </div>
 
                   <div className="rounded-3xl border border-slate-200 bg-white p-6 lg:col-span-4">
@@ -1058,9 +1058,141 @@ export default function AdminDashboardPage() {
                 <section className="rounded-3xl border border-slate-200 bg-white p-6 lg:col-span-6">
                   <h2 className="inline-flex items-center gap-2 font-display text-2xl font-bold">
                     <FileEdit className="h-5 w-5 text-[#056037]" />
-                    <span>Homepage About &amp; Metrics</span>
+                    <span>Hero Banner, CTAs &amp; About Section</span>
                   </h2>
                   <form onSubmit={handleSaveAbout} className="mt-5 space-y-4">
+                    {/* Hero 3D Image & CTA Link Settings */}
+                    <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+                      <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#056037]">
+                        Hero 3D Showcase Image &amp; Buttons
+                      </p>
+
+                      <div className="flex flex-wrap items-center gap-4">
+                        <img
+                          src={
+                            heroPhotoData ||
+                            aboutForm.heroImageSrc ||
+                            "/images/hero-showcase.jpg"
+                          }
+                          alt="Hero 3D portrait poster preview"
+                          className="aspect-[4/5] w-20 rounded-xl border border-slate-300 object-cover"
+                        />
+                        <div>
+                          <label
+                            htmlFor="hero-banner-file"
+                            className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#161616] px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
+                          >
+                            <Upload className="h-3.5 w-3.5" />
+                            <span>
+                              {heroPhotoData
+                                ? "New Portrait Poster Selected ✓"
+                                : "Upload 3D Portrait Poster"}
+                            </span>
+                          </label>
+                          <input
+                            id="hero-banner-file"
+                            type="file"
+                            accept="image/*"
+                            onChange={async (e) => {
+                              const f = e.target.files?.[0];
+                              if (f) setHeroPhotoData(await fileToDataUrl(f));
+                            }}
+                            className="sr-only"
+                          />
+                          <p className="mt-1 text-[10px] text-slate-500">
+                            Portrait poster (4:5 or 3:4) displayed inside the hero 3D card
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                        <div>
+                          <label className="block text-[11px] font-bold">
+                            Hero Button Label
+                          </label>
+                          <input
+                            type="text"
+                            value={aboutForm.heroCtaLabel ?? "Join MSF Unit"}
+                            onChange={(e) =>
+                              setAboutForm({
+                                ...aboutForm,
+                                heroCtaLabel: e.target.value,
+                              })
+                            }
+                            placeholder="Join MSF Unit"
+                            className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold">
+                            Hero Button Link / Section
+                          </label>
+                          <input
+                            type="text"
+                            list="hero-link-targets"
+                            value={aboutForm.heroCtaHref ?? "#join"}
+                            onChange={(e) =>
+                              setAboutForm({
+                                ...aboutForm,
+                                heroCtaHref: e.target.value,
+                              })
+                            }
+                            placeholder="#join or /units or #featured-events"
+                            className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 font-mono text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold">
+                            Banner Bar Button Label
+                          </label>
+                          <input
+                            type="text"
+                            value={
+                              aboutForm.campaignCtaLabel ?? "Explore Unit Tally"
+                            }
+                            onChange={(e) =>
+                              setAboutForm({
+                                ...aboutForm,
+                                campaignCtaLabel: e.target.value,
+                              })
+                            }
+                            placeholder="Explore Unit Tally"
+                            className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold">
+                            Banner Bar Button Link / Section
+                          </label>
+                          <input
+                            type="text"
+                            list="hero-link-targets"
+                            value={aboutForm.campaignCtaHref ?? "/units"}
+                            onChange={(e) =>
+                              setAboutForm({
+                                ...aboutForm,
+                                campaignCtaHref: e.target.value,
+                              })
+                            }
+                            placeholder="/units or #events"
+                            className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 font-mono text-xs"
+                          />
+                        </div>
+                      </div>
+                      <datalist id="hero-link-targets">
+                        <option value="#join" />
+                        <option value="#featured-events" />
+                        <option value="#about" />
+                        <option value="#events" />
+                        <option value="#instagram" />
+                        <option value="#news" />
+                        <option value="/units" />
+                        <option value="/events" />
+                        <option value="/committee" />
+                        <option value="/gallery" />
+                      </datalist>
+                    </div>
+
                     <div>
                       <label className="block text-xs font-bold">
                         Eyebrow Label
@@ -1126,7 +1258,7 @@ export default function AdminDashboardPage() {
 
                     <div className="space-y-2 border-t border-slate-100 pt-3">
                       <p className="text-xs font-bold text-slate-600">
-                        Highlight Metrics (4 Slots)
+                        Highlight Metrics
                       </p>
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         {aboutForm.metrics.map((m, idx) => (
@@ -1915,21 +2047,10 @@ export default function AdminDashboardPage() {
                         placeholder="Constituency Name"
                         className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                       />
-                      <div className="grid grid-cols-2 gap-2">
-                        <select
-                          value={newConstZone}
-                          onChange={(e) =>
-                            setNewConstZone(
-                              e.target.value as ConstituencyRecord["zone"],
-                            )
-                          }
-                          className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                        >
-                          <option value="Central">Central Zone</option>
-                          <option value="Coastal">Coastal Zone</option>
-                          <option value="North">North Zone</option>
-                          <option value="East">East Zone</option>
-                        </select>
+                      <div>
+                        <label className="mb-1 block text-xs font-bold text-slate-600">
+                          Target Units
+                        </label>
                         <input
                           type="number"
                           min={1}
@@ -1938,7 +2059,7 @@ export default function AdminDashboardPage() {
                             setNewConstTarget(Number(e.target.value))
                           }
                           placeholder="Target units"
-                          className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                          className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                         />
                       </div>
                       <button
@@ -1966,7 +2087,7 @@ export default function AdminDashboardPage() {
                       >
                         {cms.constituencies.map((c) => (
                           <option key={c.id} value={c.id}>
-                            {c.name} ({c.zone})
+                            {c.name}
                           </option>
                         ))}
                       </select>

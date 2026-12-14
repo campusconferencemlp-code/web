@@ -82,42 +82,81 @@ export function CampaignDonut({
   );
 }
 
-export function ZoneProgressBars({
-  constituencies,
+export function PanchayathStatusBars({
+  panchayaths,
 }: {
-  constituencies: ConstituencyRecord[];
+  panchayaths: PanchayathRecord[];
 }) {
-  const zones = (["Central", "Coastal", "North", "East"] as const).map((z) => {
-    const items = constituencies.filter((c) => c.zone === z);
-    const formed = items.reduce((s, x) => s + x.charteredUnits, 0);
-    const target = items.reduce((s, x) => s + x.targetUnits, 0);
-    const pct = target > 0 ? Math.min(100, Math.round((formed / target) * 100)) : 0;
-    return { zone: z, formed, target, pct, count: items.length };
-  });
+  const total = Math.max(1, panchayaths.length);
+  const buckets = [
+    {
+      label: "Completed Local Bodies",
+      items: panchayaths.filter((p) => p.status === "Completed"),
+      barClass: "bg-emerald-600",
+    },
+    {
+      label: "On Track Local Bodies",
+      items: panchayaths.filter((p) => p.status === "On Track"),
+      barClass: "bg-[#1453d4]",
+    },
+    {
+      label: "Needs Attention",
+      items: panchayaths.filter((p) => p.status === "Attention"),
+      barClass: "bg-amber-500",
+    },
+  ];
+
+  const municipalities = panchayaths.filter((p) => p.kind === "Municipality");
+  const gramas = panchayaths.filter((p) => p.kind === "Grama Panchayath");
 
   return (
     <div className="space-y-4">
-      {zones.map((z) => (
-        <div key={z.zone} className="space-y-1.5">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-bold text-[#0f172a]">
-              {z.zone} Zone{" "}
-              <span className="font-normal text-slate-500">
-                ({z.count} blocks)
+      {buckets.map((b) => {
+        const pct = Math.round((b.items.length / total) * 100);
+        const formed = b.items.reduce((s, x) => s + x.formedUnits, 0);
+        return (
+          <div key={b.label} className="space-y-1.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-bold text-[#0f172a]">
+                {b.label}{" "}
+                <span className="font-normal text-slate-500">
+                  ({b.items.length}/{panchayaths.length})
+                </span>
               </span>
-            </span>
-            <span className="font-mono font-semibold text-[#056037]">
-              {z.formed}/{z.target} ({z.pct}%)
-            </span>
+              <span className="font-mono font-semibold text-slate-700">
+                {formed} units · {pct}%
+              </span>
+            </div>
+            <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+              <div
+                className={`h-full rounded-full ${b.barClass} transition-all duration-500`}
+                style={{ width: `${pct}%` }}
+              />
+            </div>
           </div>
-          <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-[#056037] to-[#10b981] transition-all duration-500"
-              style={{ width: `${z.pct}%` }}
-            />
-          </div>
+        );
+      })}
+
+      <div className="grid grid-cols-2 gap-2 border-t border-slate-100 pt-3 text-xs">
+        <div className="rounded-xl bg-slate-50 px-3 py-2">
+          <p className="font-mono text-[10px] uppercase text-slate-500">
+            Municipalities
+          </p>
+          <p className="font-display text-sm font-bold text-[#0f172a]">
+            {municipalities.length} bodies ·{" "}
+            {municipalities.reduce((s, m) => s + m.formedUnits, 0)} units
+          </p>
         </div>
-      ))}
+        <div className="rounded-xl bg-slate-50 px-3 py-2">
+          <p className="font-mono text-[10px] uppercase text-slate-500">
+            Grama Panchayaths
+          </p>
+          <p className="font-display text-sm font-bold text-[#0f172a]">
+            {gramas.length} bodies ·{" "}
+            {gramas.reduce((s, g) => s + g.formedUnits, 0)} units
+          </p>
+        </div>
+      </div>
     </div>
   );
 }

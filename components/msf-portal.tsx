@@ -6,11 +6,7 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
-  Calendar,
-  MapPin,
-  Play,
   Users,
-  X,
 } from "lucide-react";
 import {
   HeroAccentDragonfly,
@@ -58,6 +54,11 @@ export function MsfPortal() {
       "Standing with every student across Malappuram's schools, colleges & universities.",
     summary:
       "Inspired by the educational renaissance championed by Prof. C.H. Muhammed Koya, MSF Malappuram works for Plus One seat parity, transparent Calicut University governance, Haritha women's empowerment, and grassroots student solidarity across 16 constituencies.",
+    heroImageSrc: "/images/hero-showcase.jpg",
+    heroCtaLabel: "Join MSF Unit",
+    heroCtaHref: "#join",
+    campaignCtaLabel: "Explore Unit Tally",
+    campaignCtaHref: "/units",
     metrics: [...DISTRICT_METRICS] as Array<{
       label: string;
       value: string;
@@ -66,65 +67,65 @@ export function MsfPortal() {
   });
   const [eventsList, setEventsList] = React.useState(EVENTS_DATA);
   const [igPosts, setIgPosts] = React.useState(INSTAGRAM_POSTS);
-  const [igSource, setIgSource] = React.useState<"curated" | "instagram-graph">(
-    "curated",
-  );
   const igStageRef = React.useRef<HTMLDivElement | null>(null);
   const [igNudgePx, setIgNudgePx] = React.useState(0);
   const [formedUnits, setFormedUnits] = React.useState(0);
-  const [unitTarget, setUnitTarget] = React.useState(250);
-  const [spotlightOpen, setSpotlightOpen] = React.useState(false);
-  const spotlightRef = React.useRef<HTMLDialogElement | null>(null);
-  const spotlightTitleId = React.useId();
+  const [unitTarget, setUnitTarget] = React.useState(2000);
+  const [tilt, setTilt] = React.useState({ rx: 0, ry: 0, active: false });
 
-  React.useEffect(() => {
-    const dialog = spotlightRef.current;
-    if (!dialog) return;
-    if (spotlightOpen && !dialog.open) dialog.showModal();
-    else if (!spotlightOpen && dialog.open) dialog.close();
-  }, [spotlightOpen]);
+  const renderConfiguredCta = (
+    label: string,
+    href: string,
+    className: string,
+    withArrow = false,
+  ) => {
+    const cleanHref = href.trim();
+    const content = (
+      <>
+        <span>{label}</span>
+        {withArrow && <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />}
+      </>
+    );
 
-  React.useEffect(() => {
-    const dialog = spotlightRef.current;
-    if (!dialog) return;
-    const onClose = () => {
-      dialog.returnValue = "";
-      setSpotlightOpen(false);
-    };
-    dialog.addEventListener("close", onClose);
-    let cleanupOutside: (() => void) | undefined;
-    if (!("closedBy" in HTMLDialogElement.prototype)) {
-      let pressedOutside = false;
-      const isOutside = (e: PointerEvent) => {
-        const r = dialog.getBoundingClientRect();
-        return (
-          e.clientX < r.left ||
-          e.clientX > r.right ||
-          e.clientY < r.top ||
-          e.clientY > r.bottom
-        );
-      };
-      const onDown = (e: PointerEvent) => {
-        pressedOutside = e.target === dialog && isOutside(e);
-      };
-      const onUp = (e: PointerEvent) => {
-        if (pressedOutside && e.target === dialog && isOutside(e)) {
-          dialog.close();
-        }
-        pressedOutside = false;
-      };
-      dialog.addEventListener("pointerdown", onDown);
-      dialog.addEventListener("pointerup", onUp);
-      cleanupOutside = () => {
-        dialog.removeEventListener("pointerdown", onDown);
-        dialog.removeEventListener("pointerup", onUp);
-      };
+    if (!cleanHref || cleanHref === "#join") {
+      return (
+        <button
+          type="button"
+          onClick={() => openJoinWith()}
+          className={className}
+        >
+          {content}
+        </button>
+      );
     }
-    return () => {
-      dialog.removeEventListener("close", onClose);
-      cleanupOutside?.();
-    };
-  }, []);
+
+    if (/^https?:\/\//i.test(cleanHref)) {
+      return (
+        <a
+          href={cleanHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={className}
+        >
+          {content}
+        </a>
+      );
+    }
+
+    if (cleanHref.startsWith("#")) {
+      return (
+        <a href={cleanHref} className={className}>
+          {content}
+        </a>
+      );
+    }
+
+    return (
+      <Link href={cleanHref} className={className}>
+        {content}
+      </Link>
+    );
+  };
 
   React.useEffect(() => {
     let active = true;
@@ -151,7 +152,7 @@ export function MsfPortal() {
           setIgPosts(cms.feedPosts);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
 
     fetch("/api/instagram")
       .then((res) => (res.ok ? res.json() : null))
@@ -159,10 +160,9 @@ export function MsfPortal() {
         if (!active || !data?.posts?.length) return;
         if (data.source === "instagram-graph") {
           setIgPosts(data.posts);
-          setIgSource("instagram-graph");
         }
       })
-      .catch(() => {});
+      .catch(() => { });
     return () => {
       active = false;
     };
@@ -403,17 +403,7 @@ export function MsfPortal() {
           <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 lg:grid-cols-12">
             {/* Hero Left Column */}
             <div className="reveal-rise lg:col-span-6">
-              <div className="flex items-center gap-3">
-                <span className="inline-block rounded bg-[#1d56d4] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-white">
-                  16 Constituencies · MSF Malappuram District
-                </span>
-                <span
-                  aria-hidden="true"
-                  className="hidden h-3 w-12 rounded-full bg-amber-100/80 blur-[1px] sm:inline-block"
-                />
-              </div>
-
-              <h1 className="mt-4 font-display text-5xl leading-[0.94] font-extrabold tracking-[-0.04em] text-[var(--ink-primary)] sm:text-6xl lg:text-[4.5rem]">
+              <h1 className="font-display text-5xl leading-[0.94] font-extrabold tracking-[-0.04em] text-[var(--ink-primary)] sm:text-6xl lg:text-[4.5rem]">
                 Learn. Struggle.
                 <span className="block">Serve Together.</span>
               </h1>
@@ -429,66 +419,77 @@ export function MsfPortal() {
                 <span className="block">മലപ്പുറം ജില്ലാ കമ്മിറ്റി</span>
               </p>
 
-              <div className="mt-5 h-[1.5px] w-full max-w-md bg-[var(--ink-primary)]/85" />
-
-              <p className="mt-4 font-display text-xs font-extrabold uppercase tracking-wide sm:text-sm">
-                <span className="text-[#e1341e]">2026–2027 Term</span>
-                <span className="mx-2 text-slate-400">|</span>
-                <span className="text-[var(--ink-primary)]">
-                  Malappuram Campus Collective
-                </span>
-              </p>
+              <div className="mt-6 h-[1.5px] w-full max-w-md bg-[var(--ink-primary)]/85" />
 
               <div className="mt-6 flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => openJoinWith()}
-                  className="inline-flex items-center gap-2 rounded-full bg-[#e1341e] px-5 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#c82315] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#161616]"
-                >
-                  <span>Join MSF Unit</span>
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setSpotlightOpen(true)}
-                  className="inline-flex items-center gap-2 rounded-full border border-[var(--surface-border)] bg-[var(--surface-card)] px-5 py-2.5 text-xs font-bold text-[var(--ink-primary)] transition hover:border-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring-focus)]"
-                >
-                  <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                  <span>Watch District Spotlight</span>
-                </button>
+                {renderConfiguredCta(
+                  aboutData.heroCtaLabel?.trim() || "Join MSF Unit",
+                  aboutData.heroCtaHref?.trim() || "#join",
+                  "inline-flex items-center gap-2 rounded-full bg-[#e1341e] px-6 py-3 text-xs font-bold text-white shadow-xs transition hover:bg-[#c82315] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#161616]",
+                  true,
+                )}
               </div>
             </div>
 
-            {/* Hero Right Column: Framed Tactile Showcase + Overlapping Cutout */}
-            <div className="relative mx-auto w-full max-w-xl lg:col-span-6">
+            {/* Hero Right Column: 3D Perspective Portrait Poster Frame */}
+            <div className="relative mx-auto w-full max-w-[360px] sm:max-w-[410px] lg:col-span-6">
               <HeroAccentDragonfly className="pointer-events-none absolute -bottom-8 -left-9 z-20 hidden h-14 w-14 -rotate-12 sm:block" />
 
-              <div className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl border-[1.5px] border-[#141414] bg-[#d8dade] shadow-sm">
-                <img
-                  src="/images/hero-showcase.jpg"
-                  alt="MSF Malappuram editorial diorama featuring an emerald hardcover book, crimson megaphone, yellow pen nib, teal paper dove, and round glasses"
-                  fetchPriority="high"
-                  className="h-full w-full object-cover"
+              <div
+                style={{ perspective: "1200px" }}
+                onPointerMove={(e) => {
+                  if (
+                    window.matchMedia("(prefers-reduced-motion: reduce)")
+                      .matches
+                  ) {
+                    return;
+                  }
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const px = (e.clientX - rect.left) / rect.width - 0.5;
+                  const py = (e.clientY - rect.top) / rect.height - 0.5;
+                  setTilt({
+                    rx: Math.round(-py * 12 * 100) / 100,
+                    ry: Math.round(px * 14 * 100) / 100,
+                    active: true,
+                  });
+                }}
+                onPointerLeave={() =>
+                  setTilt({ rx: 0, ry: 0, active: false })
+                }
+                className="relative"
+              >
+                {/* Offset 3D Yellow & Cobalt Depth Layer */}
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 translate-x-3 translate-y-3 rounded-2xl border-[1.5px] border-[#141414] bg-[#fde01c]"
+                />
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 -translate-x-1.5 -translate-y-1.5 rounded-2xl border border-[#141414]/25 bg-[#1d56d4]/15"
                 />
 
-                <button
-                  type="button"
-                  onClick={() => setSpotlightOpen(true)}
-                  aria-label="Play MSF Malappuram District Spotlight"
-                  className="absolute top-1/2 left-1/2 inline-flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[#fde01c] text-[#141414] shadow-lg transition hover:scale-105 hover:bg-[#f5cf00] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#141414]"
+                {/* Interactive Tilted Foreground Frame */}
+                <div
+                  style={{
+                    transform: tilt.active
+                      ? `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg) translateZ(12px)`
+                      : "rotateX(2deg) rotateY(-4deg) translateZ(0px)",
+                    transformStyle: "preserve-3d",
+                  }}
+                  className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl border-[1.5px] border-[#141414] bg-[#d8dade] shadow-[0_24px_48px_-14px_rgba(15,23,42,0.3)] transition-transform duration-300 ease-out"
                 >
-                  <Play className="ml-0.5 h-6 w-6 fill-current" aria-hidden="true" />
-                </button>
-              </div>
-
-              {/* Bottom-right overlapping leader stamp motif */}
-              <div className="absolute -right-2 -bottom-6 z-20 w-18 overflow-hidden rounded-xl border-[1.5px] border-[#141414] bg-white p-1 shadow-md sm:-right-4 sm:w-22">
-                <img
-                  src="/images/leaders/ch-muhammed-koya.jpg"
-                  alt="Prof. C.H. Muhammed Koya"
-                  className="aspect-[4/4.6] w-full rounded-lg object-cover object-top"
-                />
+                  <img
+                    src={aboutData.heroImageSrc || "/images/hero-showcase.jpg"}
+                    alt="MSF Malappuram featured campaign poster"
+                    fetchPriority="high"
+                    className="h-full w-full object-cover"
+                  />
+                  {/* Subtle 3D glass sheen */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-black/10 via-transparent to-white/25"
+                  />
+                </div>
               </div>
             </div>
           </div>
@@ -528,22 +529,20 @@ export function MsfPortal() {
                   <div
                     className="h-full rounded-full bg-[#e1341e] transition-all duration-500"
                     style={{
-                      width: `${
-                        unitTarget > 0
-                          ? Math.min(100, Math.round((formedUnits / unitTarget) * 100))
-                          : 0
-                      }%`,
+                      width: `${unitTarget > 0
+                        ? Math.min(100, Math.round((formedUnits / unitTarget) * 100))
+                        : 0
+                        }%`,
                     }}
                   />
                 </div>
               </div>
 
-              <Link
-                href="/units"
-                className="inline-flex shrink-0 items-center justify-center rounded-full bg-white px-6 py-2.5 text-xs font-bold text-[#141414] shadow-xs transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#141414]"
-              >
-                Explore Unit Tally
-              </Link>
+              {renderConfiguredCta(
+                aboutData.campaignCtaLabel?.trim() || "Explore Unit Tally",
+                aboutData.campaignCtaHref?.trim() || "/units",
+                "inline-flex shrink-0 items-center justify-center rounded-full bg-white px-6 py-2.5 text-xs font-bold text-[#141414] shadow-xs transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#141414]",
+              )}
             </div>
           </div>
         </div>
@@ -678,63 +677,62 @@ export function MsfPortal() {
                     </Link>
                   </div>
                 ) : (
-                <div
-                  ref={trackRef}
-                  className={
-                    showAllFeatured
-                      ? "grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3"
-                      : "flex gap-6 will-change-transform"
-                  }
-                >
-                  {eventsList.map((item) => (
-                    <article
-                      key={item.id}
-                      className={`msf-card flex flex-col overflow-hidden rounded-[24px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-3.5 shadow-xs ${
-                        showAllFeatured
+                  <div
+                    ref={trackRef}
+                    className={
+                      showAllFeatured
+                        ? "grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3"
+                        : "flex gap-6 will-change-transform"
+                    }
+                  >
+                    {eventsList.map((item) => (
+                      <article
+                        key={item.id}
+                        className={`msf-card flex flex-col overflow-hidden rounded-[24px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-3.5 shadow-xs ${showAllFeatured
                           ? "transition hover:-translate-y-0.5 hover:shadow-md"
                           : "programme-slide w-[78%] shrink-0 sm:w-[44%] lg:w-[30.5%]"
-                      }`}
-                    >
-                      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[18px] bg-[var(--surface-muted)]">
-                        <img
-                          src={item.imageSrc}
-                          alt={item.imageAlt}
-                          loading="lazy"
-                          className="h-full w-full object-cover"
-                        />
-                        <span className="absolute top-3 left-3 rounded-full bg-[#0b101b]/80 px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#f5cf00] backdrop-blur-sm">
-                          {item.tag}
-                        </span>
-                      </div>
+                          }`}
+                      >
+                        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[18px] bg-[var(--surface-muted)]">
+                          <img
+                            src={item.imageSrc}
+                            alt={item.imageAlt}
+                            loading="lazy"
+                            className="h-full w-full object-cover"
+                          />
+                          <span className="absolute top-3 left-3 rounded-full bg-[#0b101b]/80 px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#f5cf00] backdrop-blur-sm">
+                            {item.tag}
+                          </span>
+                        </div>
 
-                      <div className="flex flex-1 flex-col justify-between px-1.5 pt-4 pb-1.5">
-                        <div className="flex items-start justify-between gap-3">
-                          <div>
-                            <h3 className="text-2xl font-extrabold tracking-tight text-[var(--ink-primary)]">
-                              {item.title}
-                            </h3>
-                            <p className="mt-1.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
-                              {item.subtitle}
-                            </p>
+                        <div className="flex flex-1 flex-col justify-between px-1.5 pt-4 pb-1.5">
+                          <div className="flex items-start justify-between gap-3">
+                            <div>
+                              <h3 className="text-2xl font-extrabold tracking-tight text-[var(--ink-primary)]">
+                                {item.title}
+                              </h3>
+                              <p className="mt-1.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                                {item.subtitle}
+                              </p>
+                            </div>
+
+                            <Link
+                              href={`/events#${item.id}`}
+                              aria-label={`Open full report for ${item.title}`}
+                              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#eff4ff] text-[#1d63dc] transition hover:bg-[#dbeafe] dark:bg-[#1e293b] dark:text-[#60a5fa] dark:hover:bg-[#334155] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring-focus)]"
+                            >
+                              <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                            </Link>
                           </div>
 
-                          <Link
-                            href={`/events#${item.id}`}
-                            aria-label={`Open full report for ${item.title}`}
-                            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#eff4ff] text-[#1d63dc] transition hover:bg-[#dbeafe] dark:bg-[#1e293b] dark:text-[#60a5fa] dark:hover:bg-[#334155] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring-focus)]"
-                          >
-                            <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                          </Link>
+                          <div className="mt-4 flex items-center justify-between border-t border-[var(--surface-border)] pt-3 font-mono text-[11px] text-[var(--ink-secondary)]">
+                            <span>{item.date}</span>
+                            <span>{item.photos.length} photos · Report</span>
+                          </div>
                         </div>
-
-                        <div className="mt-4 flex items-center justify-between border-t border-[var(--surface-border)] pt-3 font-mono text-[11px] text-[var(--ink-secondary)]">
-                          <span>{item.date}</span>
-                          <span>{item.photos.length} photos · Report</span>
-                        </div>
-                      </div>
-                    </article>
-                  ))}
-                </div>
+                      </article>
+                    ))}
+                  </div>
                 )}
               </div>
             </div>
@@ -744,9 +742,9 @@ export function MsfPortal() {
         {/* 3. About Section */}
         <section
           id="about"
-          className="border-y border-[var(--surface-border)] bg-[var(--surface-card)]"
+          className="border-t border-[var(--surface-border)] bg-[var(--surface-card)]"
         >
-          <div className="mx-auto max-w-7xl px-5 py-16 sm:px-8 lg:py-22">
+          <div className="relative z-10 mx-auto max-w-7xl px-5 pt-16 pb-0 sm:px-8 lg:pt-22">
             <div className="grid grid-cols-1 items-end gap-8 lg:grid-cols-12">
               <div className="lg:col-span-7">
                 <p className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-[var(--brand-emerald)]">
@@ -779,7 +777,10 @@ export function MsfPortal() {
               </div>
             </div>
 
-            <div className="mt-10 grid grid-cols-2 divide-y divide-[var(--surface-border)] rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-bg)] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+            <div
+              className={`mt-10 grid grid-cols-1 divide-y divide-[var(--surface-border)] rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-bg)] sm:divide-x sm:divide-y-0 ${aboutData.metrics.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-4"
+                }`}
+            >
               {aboutData.metrics.map((item) => (
                 <div key={item.label} className="p-6">
                   <p className="font-mono text-3xl font-bold tracking-tight text-[var(--brand-emerald)] sm:text-4xl">
@@ -793,87 +794,18 @@ export function MsfPortal() {
               ))}
             </div>
           </div>
-        </section>
 
-        {/* 4. Events Highlight Cards */}
-        <section
-          id="events"
-          className="mx-auto max-w-7xl px-5 py-16 sm:px-8 lg:py-22"
-        >
-          <div className="mb-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-            <div>
-              <p className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-[var(--brand-emerald)]">
-                Reports &amp; Highlights
-              </p>
-              <h2 className="mt-2 text-4xl font-bold tracking-[-0.03em] sm:text-5xl">
-                Recent district events
-              </h2>
-            </div>
-
-            <Link
-              href="/events"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--surface-border)] bg-[var(--surface-card)] px-5 py-2.5 text-xs font-semibold hover:border-[var(--ink-primary)]"
-            >
-              <span>View all event reports &amp; photos</span>
-              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
+          <div className="pointer-events-none relative z-0 -mt-[5%] w-full overflow-hidden sm:-mt-[7%] lg:-mt-[8.5%]">
+            <img
+              src="/images/msf-flags-banner.png"
+              alt="MSF student activists raising green and white MSF flags across Malappuram"
+              loading="lazy"
+              className="mx-auto block h-auto w-full max-w-[1600px] select-none"
+            />
           </div>
-
-          {eventsList.length === 0 ? (
-            <div className="rounded-3xl border border-dashed border-[var(--surface-border)] bg-[var(--surface-card)] p-10 text-center">
-              <p className="font-display text-lg font-bold">
-                No district event reports recorded yet
-              </p>
-              <p className="mt-1 text-xs text-[var(--ink-secondary)]">
-                Publish event details, outcomes, and photographs via Admin.
-              </p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-              {eventsList.slice(0, 3).map((ev) => (
-                <article
-                  key={ev.id}
-                  className="msf-card flex flex-col justify-between rounded-3xl border border-[var(--surface-border)] bg-[var(--surface-card)] p-5 shadow-xs"
-                >
-                  <div>
-                    <div className="mb-4 flex items-center justify-between text-xs">
-                      <span className="rounded-full bg-[var(--brand-emerald)] px-3 py-0.5 font-semibold text-white">
-                        {ev.category}
-                      </span>
-                      <span className="inline-flex items-center gap-1 font-mono text-[var(--ink-secondary)]">
-                        <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-                        {ev.date}
-                      </span>
-                    </div>
-
-                    <h3 className="text-2xl font-bold tracking-tight">
-                      {ev.title}
-                    </h3>
-                    <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)]">
-                      {ev.report.overview}
-                    </p>
-                  </div>
-
-                  <div className="mt-6 flex items-center justify-between border-t border-[var(--surface-border)] pt-4 text-xs">
-                    <span className="inline-flex items-center gap-1 font-mono text-[var(--ink-secondary)]">
-                      <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-                      {ev.venue}
-                    </span>
-                    <Link
-                      href={`/events#${ev.id}`}
-                      className="inline-flex items-center gap-1 font-semibold text-[var(--brand-emerald)] hover:underline"
-                    >
-                      <span>Report &amp; photos</span>
-                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Link>
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
         </section>
 
-        {/* 5. Instagram Feed (@msf_malappuram_dc_official) */}
+        {/* 4. District Feed (@msf_malappuram_dc_official) */}
         <section
           id="instagram"
           className="overflow-x-clip border-y border-[var(--surface-border)] bg-[var(--surface-card)] py-16 lg:py-22"
@@ -881,14 +813,7 @@ export function MsfPortal() {
           <div className="mx-auto max-w-7xl px-5 sm:px-8">
             <div className="mb-10 flex flex-wrap items-end justify-between gap-5">
               <div>
-                <p className="inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-[0.18em] text-[#e1306c]">
-                  <InstagramIcon className="h-4 w-4" />
-                  <span>
-                    Instagram · {INSTAGRAM_HANDLE}
-                    {igSource === "instagram-graph" ? " · Live Feed" : ""}
-                  </span>
-                </p>
-                <h2 className="mt-2 text-4xl font-bold tracking-[-0.03em] sm:text-5xl">
+                <h2 className="text-4xl font-bold tracking-[-0.03em] sm:text-5xl">
                   From the district feed
                 </h2>
               </div>
@@ -1113,69 +1038,6 @@ export function MsfPortal() {
         defaultConstituency={modalConstituency}
         defaultWing={modalWing}
       />
-
-      {/* District Spotlight Native Dialog */}
-      <dialog
-        ref={spotlightRef}
-        {...({ closedby: "any" } as React.DialogHTMLAttributes<HTMLDialogElement>)}
-        aria-labelledby={spotlightTitleId}
-        className="w-full max-w-2xl rounded-3xl border border-[var(--surface-border)] bg-[var(--surface-card)] p-0 text-[var(--ink-primary)] shadow-2xl"
-      >
-        <div className="flex items-center justify-between border-b border-[var(--surface-border)] px-6 py-4">
-          <div>
-            <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-[var(--brand-emerald)]">
-              MSF Malappuram · District Spotlight
-            </p>
-            <h2 id={spotlightTitleId} className="font-display text-lg font-extrabold">
-              Learn. Struggle. Serve Together.
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={() => spotlightRef.current?.close()}
-            aria-label="Close spotlight"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--surface-border)] hover:bg-[var(--surface-muted)]"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <div className="space-y-4 p-6">
-          <div className="overflow-hidden rounded-2xl border border-[var(--surface-border)] bg-[#0b101b]">
-            <img
-              src="/images/hero-auditorium.jpg"
-              alt="MSF Malappuram District Convention Auditorium"
-              className="aspect-[16/9] w-full object-cover"
-            />
-          </div>
-          <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">
-            {aboutData.summary}
-          </p>
-          <div className="flex flex-wrap gap-2.5 pt-1">
-            <Link
-              href="/events"
-              onClick={() => spotlightRef.current?.close()}
-              className="rounded-full bg-[#056037] px-4 py-2 text-xs font-bold text-white"
-            >
-              Browse Event Reports
-            </Link>
-            <Link
-              href="/units"
-              onClick={() => spotlightRef.current?.close()}
-              className="rounded-full bg-[#fde01c] px-4 py-2 text-xs font-bold text-[#141414]"
-            >
-              View Unit Campaign ({formedUnits}/{unitTarget})
-            </Link>
-            <Link
-              href="/committee"
-              onClick={() => spotlightRef.current?.close()}
-              className="rounded-full border border-[var(--surface-border)] px-4 py-2 text-xs font-bold"
-            >
-              16 Constituency Directory
-            </Link>
-          </div>
-        </div>
-      </dialog>
     </div>
   );
 }

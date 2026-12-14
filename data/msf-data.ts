@@ -204,11 +204,10 @@ export const NEWS_ARTICLES: NewsArticle[] = [...RAW_NEWS_ARTICLES].sort(
 export const DISTRICT_METRICS = [
   { label: "Assembly Constituencies", value: "16", detail: "District network" },
   { label: "Active Units Formed", value: "0", detail: "Unit campaign live" },
-  { label: "Haritha Chapters", value: "0", detail: "Women's student wing" },
   { label: "Unit Conferences", value: "0", detail: "Logged this term" },
 ] as const;
 
-export const UNIT_CAMPAIGN_TOTAL_TARGET = 250;
+export const UNIT_CAMPAIGN_TOTAL_TARGET = 2000;
 
 export const CONSTITUENCY_COMMITTEES: ConstituencyMeta[] = [
   { id: "malappuram", name: "Malappuram", zone: "Central", charteredUnits: 0, targetUnits: 0 },

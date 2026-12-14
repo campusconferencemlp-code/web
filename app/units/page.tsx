@@ -22,7 +22,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { JoinModal } from "@/components/join-modal";
 import { PhotoLightbox } from "@/components/photo-lightbox";
 
-const ZONES = ["All", "North", "Central", "Coastal", "East"] as const;
+const CONFERENCE_WINGS = ["All", "College", "Higher Secondary", "Haritha"] as const;
 
 export default function UnitsPage() {
   const [joinOpen, setJoinOpen] = React.useState(false);
@@ -42,7 +42,7 @@ export default function UnitsPage() {
     INITIAL_UNIT_CONFERENCES,
   );
   const [extraUnitsCount, setExtraUnitsCount] = React.useState(0);
-  const [zoneFilter, setZoneFilter] = React.useState<(typeof ZONES)[number]>("All");
+  const [wingFilter, setWingFilter] = React.useState<(typeof CONFERENCE_WINGS)[number]>("All");
 
   const [logOpen, setLogOpen] = React.useState(false);
   const logDialogRef = React.useRef<HTMLDialogElement | null>(null);
@@ -147,9 +147,9 @@ export default function UnitsPage() {
   };
 
   const visibleConferences = React.useMemo(() => {
-    if (zoneFilter === "All") return conferences;
-    return conferences.filter((c) => c.zone === zoneFilter);
-  }, [conferences, zoneFilter]);
+    if (wingFilter === "All") return conferences;
+    return conferences.filter((c) => c.wing === wingFilter);
+  }, [conferences, wingFilter]);
 
   const lightboxItems = React.useMemo(
     () =>
@@ -299,20 +299,20 @@ export default function UnitsPage() {
               </h2>
             </div>
 
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Filter conferences by zone">
-              {ZONES.map((z) => (
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Filter conferences by wing">
+              {CONFERENCE_WINGS.map((w) => (
                 <button
-                  key={z}
+                  key={w}
                   type="button"
-                  aria-pressed={zoneFilter === z}
-                  onClick={() => setZoneFilter(z)}
+                  aria-pressed={wingFilter === w}
+                  onClick={() => setWingFilter(w)}
                   className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
-                    zoneFilter === z
+                    wingFilter === w
                       ? "bg-[var(--brand-emerald)] text-white"
                       : "border border-[var(--surface-border)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
                   }`}
                 >
-                  {z}
+                  {w}
                 </button>
               ))}
             </div>
@@ -432,7 +432,7 @@ export default function UnitsPage() {
                   <div>
                     <div className="flex items-center justify-between font-mono text-[11px]">
                       <span className="font-semibold text-[var(--brand-emerald)]">
-                        {c.zone} Zone
+                        Constituency
                       </span>
                       <span className="text-[var(--ink-secondary)]">{pct}%</span>
                     </div>

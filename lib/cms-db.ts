@@ -29,6 +29,11 @@ export interface AboutSettings {
   headline: string;
   summary: string;
   unitCampaignTarget: number;
+  heroImageSrc?: string;
+  heroCtaLabel?: string;
+  heroCtaHref?: string;
+  campaignCtaLabel?: string;
+  campaignCtaHref?: string;
   metrics: Array<{ label: string; value: string; detail: string }>;
 }
 
@@ -80,6 +85,11 @@ const DEFAULT_ABOUT: AboutSettings = {
   summary:
     "Inspired by the educational renaissance championed by Prof. C.H. Muhammed Koya, MSF Malappuram works for Plus One seat parity, transparent Calicut University governance, Haritha women's empowerment, and grassroots student solidarity across 16 constituencies.",
   unitCampaignTarget: UNIT_CAMPAIGN_TOTAL_TARGET,
+  heroImageSrc: "/images/hero-showcase.jpg",
+  heroCtaLabel: "Join MSF Unit",
+  heroCtaHref: "#join",
+  campaignCtaLabel: "Explore Unit Tally",
+  campaignCtaHref: "/units",
   metrics: [...DISTRICT_METRICS],
 };
 
@@ -701,7 +711,7 @@ export async function resetCommitteeMembers(): Promise<void> {
 }
 
 export async function saveCmsImageUpload(
-  subdir: "committee" | "events" | "feed" | "gallery" | "units",
+  subdir: "committee" | "events" | "feed" | "gallery" | "units" | "hero",
   prefix: string,
   dataUrl: string,
 ): Promise<string> {

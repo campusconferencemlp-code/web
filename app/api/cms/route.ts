@@ -57,7 +57,14 @@ export async function POST(request: Request) {
 
     switch (body.type) {
       case "about": {
-        const about = body.data as unknown as AboutSettings;
+        const about = { ...(body.data as unknown as AboutSettings) };
+        if (body.photoDataUrl) {
+          about.heroImageSrc = await saveCmsImageUpload(
+            "hero",
+            "banner",
+            body.photoDataUrl,
+          );
+        }
         await updateAboutSettings(about);
         await writeAuditLog(session.email, "UPDATE", "about", about.headline);
         break;

@@ -9,6 +9,7 @@ const ALLOWED_PREFIXES = new Set([
   "feed",
   "gallery",
   "units",
+  "hero",
 ]);
 
 function inferContentType(fileName: string): string {

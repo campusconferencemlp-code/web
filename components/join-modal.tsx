@@ -410,7 +410,7 @@ export function JoinModal({
                 >
                   {CONSTITUENCY_COMMITTEES.map((unit) => (
                     <option key={unit.id} value={unit.name}>
-                      {unit.name} ({unit.zone})
+                      {unit.name}
                     </option>
                   ))}
                 </select>
