@@ -253,7 +253,11 @@ export async function POST(request: Request) {
     }
 
     const snapshot = await getCmsSnapshot();
-    revalidatePath("/", "layout");
+    revalidatePath("/");
+    revalidatePath("/events");
+    revalidatePath("/gallery");
+    revalidatePath("/units");
+    revalidatePath("/committee");
     return NextResponse.json(snapshot);
   } catch (err) {
     return NextResponse.json(
@@ -292,6 +296,10 @@ export async function DELETE(request: Request) {
 
   await writeAuditLog(session.email, "DELETE", type, id);
   const snapshot = await getCmsSnapshot();
-  revalidatePath("/", "layout");
+  revalidatePath("/");
+  revalidatePath("/events");
+  revalidatePath("/gallery");
+  revalidatePath("/units");
+  revalidatePath("/committee");
   return NextResponse.json(snapshot);
 }

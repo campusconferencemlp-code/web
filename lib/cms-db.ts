@@ -606,6 +606,112 @@ export async function getPublicCmsSnapshot(): Promise<CmsSnapshot> {
   return { ...snap, auditLogs: [] };
 }
 
+export async function getHomePageData(): Promise<
+  Pick<CmsSnapshot, "about" | "events" | "feedPosts" | "constituencies">
+> {
+  if (cachedSnapshot && Date.now() < cacheExpiresAt) {
+    return {
+      about: cachedSnapshot.about,
+      events: cachedSnapshot.events,
+      feedPosts: cachedSnapshot.feedPosts,
+      constituencies: cachedSnapshot.constituencies,
+    };
+  }
+  const [aboutRows, eventRows, feedRows, constRows] = await dbReadBatch([
+    { sql: "SELECT value FROM site_settings WHERE key = ?", params: ["about"] },
+    { sql: "SELECT payload FROM events ORDER BY sort_order ASC" },
+    { sql: "SELECT payload FROM feed_posts ORDER BY sort_order ASC" },
+    {
+      sql: "SELECT id, name, zone, chartered_units, target_units FROM constituencies ORDER BY name ASC",
+    },
+  ]);
+  const aboutRow = aboutRows[0] as { value?: string } | undefined;
+  return {
+    about: aboutRow?.value
+      ? (JSON.parse(aboutRow.value) as AboutSettings)
+      : DEFAULT_ABOUT,
+    events: eventRows.map((r) => JSON.parse(String(r.payload)) as EventItem),
+    feedPosts: feedRows.map(
+      (r) => JSON.parse(String(r.payload)) as InstagramPost,
+    ),
+    constituencies: constRows.map((r) => ({
+      id: String(r.id),
+      name: String(r.name),
+      zone: r.zone as ConstituencyRecord["zone"],
+      charteredUnits: Number(r.chartered_units),
+      targetUnits: Number(r.target_units),
+    })),
+  };
+}
+
+export async function getCommitteePageData(): Promise<CommitteeMemberRecord[]> {
+  if (cachedSnapshot && Date.now() < cacheExpiresAt) {
+    return cachedSnapshot.committeeMembers;
+  }
+  const rows = await dbQuery<{ payload: string }>(
+    "SELECT payload FROM committee_members ORDER BY sort_order ASC",
+  );
+  return rows.map((r) => JSON.parse(String(r.payload)) as CommitteeMemberRecord);
+}
+
+export async function getEventsPageData(): Promise<EventItem[]> {
+  if (cachedSnapshot && Date.now() < cacheExpiresAt) {
+    return cachedSnapshot.events;
+  }
+  const rows = await dbQuery<{ payload: string }>(
+    "SELECT payload FROM events ORDER BY sort_order ASC",
+  );
+  return rows.map((r) => JSON.parse(String(r.payload)) as EventItem);
+}
+
+export async function getGalleryPageData(): Promise<GalleryPhoto[]> {
+  if (cachedSnapshot && Date.now() < cacheExpiresAt) {
+    return cachedSnapshot.gallery;
+  }
+  const rows = await dbQuery<{ payload: string }>(
+    "SELECT payload FROM gallery_photos ORDER BY sort_order ASC",
+  );
+  return rows.map((r) => JSON.parse(String(r.payload)) as GalleryPhoto);
+}
+
+export async function getUnitsPageData(): Promise<{
+  constituencies: ConstituencyRecord[];
+  unitConferences: UnitConferenceItem[];
+  unitCampaignTarget: number;
+}> {
+  if (cachedSnapshot && Date.now() < cacheExpiresAt) {
+    return {
+      constituencies: cachedSnapshot.constituencies,
+      unitConferences: cachedSnapshot.unitConferences,
+      unitCampaignTarget: cachedSnapshot.about.unitCampaignTarget,
+    };
+  }
+  const [aboutRows, constRows, ucRows] = await dbReadBatch([
+    { sql: "SELECT value FROM site_settings WHERE key = ?", params: ["about"] },
+    {
+      sql: "SELECT id, name, zone, chartered_units, target_units FROM constituencies ORDER BY name ASC",
+    },
+    { sql: "SELECT payload FROM unit_conferences ORDER BY sort_order ASC" },
+  ]);
+  const aboutRow = aboutRows[0] as { value?: string } | undefined;
+  const about = aboutRow?.value
+    ? (JSON.parse(aboutRow.value) as AboutSettings)
+    : DEFAULT_ABOUT;
+  return {
+    constituencies: constRows.map((r) => ({
+      id: String(r.id),
+      name: String(r.name),
+      zone: r.zone as ConstituencyRecord["zone"],
+      charteredUnits: Number(r.chartered_units),
+      targetUnits: Number(r.target_units),
+    })),
+    unitConferences: ucRows.map(
+      (r) => JSON.parse(String(r.payload)) as UnitConferenceItem,
+    ),
+    unitCampaignTarget: Number(about.unitCampaignTarget ?? 2000),
+  };
+}
+
 export async function updateAboutSettings(
   about: AboutSettings,
 ): Promise<void> {

@@ -1,9 +1,9 @@
 import { GalleryClient } from "@/components/gallery-client";
-import { getPublicCmsSnapshot } from "@/lib/cms-db";
+import { getGalleryPageData } from "@/lib/cms-db";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export default async function GalleryPage() {
-  const cms = await getPublicCmsSnapshot();
-  return <GalleryClient initialPhotos={cms.gallery} />;
+  const photos = await getGalleryPageData();
+  return <GalleryClient initialPhotos={photos} />;
 }

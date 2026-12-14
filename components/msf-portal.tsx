@@ -37,7 +37,14 @@ const ARCHIVE_REEL_ITEMS: ReelItem[] = DISTRICT_ARCHIVE_LEADERS.map((leader) => 
   caption: leader.duration,
 }));
 
-export function MsfPortal({ initialCms }: { initialCms?: CmsSnapshot }) {
+export function MsfPortal({
+  initialCms,
+}: {
+  initialCms?: Pick<
+    CmsSnapshot,
+    "about" | "events" | "feedPosts" | "constituencies"
+  >;
+}) {
   const [modalOpen, setModalOpen] = React.useState(false);
   const [modalConstituency, setModalConstituency] = React.useState("Malappuram");
   const [modalWing, setModalWing] = React.useState("College Unit");

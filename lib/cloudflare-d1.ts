@@ -60,7 +60,6 @@ export async function d1Query<T = Record<string, unknown>>(
       "Content-Type": "application/json",
     },
     body: JSON.stringify(body),
-    cache: "no-store",
   });
 
   const json = (await res.json()) as D1ApiResponse<T>;
@@ -93,7 +92,6 @@ export async function d1BatchQuery(
       "Content-Type": "application/json",
     },
     body: JSON.stringify({ batch: payload }),
-    cache: "no-store",
   });
 
   const json = (await res.json()) as D1ApiResponse<Record<string, unknown>>;
@@ -127,7 +125,6 @@ export async function d1Batch(statements: D1Statement[]): Promise<void> {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ batch: slice }),
-      cache: "no-store",
     });
 
     const json = (await res.json()) as D1ApiResponse<unknown>;

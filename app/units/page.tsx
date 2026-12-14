@@ -1,15 +1,15 @@
 import { UnitsClient } from "@/components/units-client";
-import { getPublicCmsSnapshot } from "@/lib/cms-db";
+import { getUnitsPageData } from "@/lib/cms-db";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export default async function UnitsPage() {
-  const cms = await getPublicCmsSnapshot();
+  const data = await getUnitsPageData();
   return (
     <UnitsClient
-      initialConstituencies={cms.constituencies}
-      initialConferences={cms.unitConferences}
-      initialTarget={cms.about.unitCampaignTarget}
+      initialConstituencies={data.constituencies}
+      initialConferences={data.unitConferences}
+      initialTarget={data.unitCampaignTarget}
     />
   );
 }

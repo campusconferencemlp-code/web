@@ -1,9 +1,9 @@
 import { EventsClient } from "@/components/events-client";
-import { getPublicCmsSnapshot } from "@/lib/cms-db";
+import { getEventsPageData } from "@/lib/cms-db";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export default async function EventsPage() {
-  const cms = await getPublicCmsSnapshot();
-  return <EventsClient initialEvents={cms.events} />;
+  const events = await getEventsPageData();
+  return <EventsClient initialEvents={events} />;
 }
