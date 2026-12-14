@@ -5,13 +5,17 @@ import {
   deleteConstituency,
   deleteEvent,
   deleteFeedPost,
+  deleteFeedPosts,
+  deleteGalleryFolder,
   deleteGalleryPhoto,
+  deleteGalleryPhotos,
   getCmsSnapshot,
   saveCmsImageUpload,
   updateAboutSettings,
   upsertConstituency,
   upsertEvent,
   upsertFeedPost,
+  upsertGalleryFolder,
   upsertGalleryPhoto,
   upsertPanchayath,
   upsertUnitConference,
@@ -22,6 +26,7 @@ import {
 } from "@/lib/cms-db";
 import type {
   EventItem,
+  GalleryFolder,
   GalleryPhoto,
   InstagramPost,
   UnitConferenceItem,
@@ -48,7 +53,10 @@ export async function POST(request: Request) {
         | "about"
         | "event"
         | "feed"
+        | "feedBulkDelete"
+        | "galleryFolder"
         | "gallery"
+        | "galleryBulkDelete"
         | "constituency"
         | "panchayath"
         | "unitConference";
@@ -142,17 +150,54 @@ export async function POST(request: Request) {
         break;
       }
 
+      case "galleryFolder": {
+        const d = body.data as Partial<GalleryFolder>;
+        const name = String(d.name || "").trim();
+        if (!name) {
+          return NextResponse.json(
+            { error: "Folder / Event name is required" },
+            { status: 400 },
+          );
+        }
+        const id =
+          d.id?.trim() ||
+          `${name
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/^-+|-+$/g, "")
+            .slice(0, 36)}-${Date.now().toString().slice(-4)}`;
+        const folder: GalleryFolder = {
+          id,
+          name,
+          description: String(d.description || "").trim(),
+          location: String(d.location || "Malappuram").trim(),
+          date: String(d.date || "Dec 2026").trim(),
+          coverSrc: d.coverSrc?.trim() || undefined,
+        };
+        await upsertGalleryFolder(folder);
+        await writeAuditLog(
+          session.email,
+          "UPSERT",
+          "gallery_folder",
+          folder.name,
+        );
+        break;
+      }
+
       case "gallery": {
         const d = body.data as Partial<GalleryPhoto>;
         const id = d.id?.trim() || `gal-${Date.now()}`;
+        const folderId = d.folderId?.trim() || undefined;
         let src = d.src || "/images/hero-auditorium.jpg";
         if (body.photoDataUrl) {
-          src = await saveCmsImageUpload("gallery", id, body.photoDataUrl);
+          const prefix = folderId ? `${folderId}_${id}` : id;
+          src = await saveCmsImageUpload("gallery", prefix, body.photoDataUrl);
         }
         const photo: GalleryPhoto = {
           id,
+          folderId,
           title: String(d.title || "MSF Archive Photo"),
-          album: (d.album as GalleryPhoto["album"]) || "Conventions",
+          album: String(d.album || "District Gallery"),
           location: String(d.location || "Malappuram"),
           date: String(d.date || "Dec 2026"),
           src,
@@ -245,6 +290,30 @@ export async function POST(request: Request) {
         break;
       }
 
+      case "feedBulkDelete":
+      case "galleryBulkDelete": {
+        const ids = Array.isArray(body.data?.ids)
+          ? body.data.ids.map((id) => String(id)).filter(Boolean)
+          : [];
+        if (ids.length === 0) {
+          return NextResponse.json(
+            { error: "Select at least one item to delete" },
+            { status: 400 },
+          );
+        }
+        const isFeed = body.type === "feedBulkDelete";
+        const deleted = isFeed
+          ? await deleteFeedPosts(ids)
+          : await deleteGalleryPhotos(ids);
+        await writeAuditLog(
+          session.email,
+          "BULK_DELETE",
+          isFeed ? "district_feed" : "gallery",
+          `${deleted} items`,
+        );
+        break;
+      }
+
       default:
         return NextResponse.json(
           { error: "Unsupported CMS entity type" },
@@ -288,6 +357,7 @@ export async function DELETE(request: Request) {
 
   if (type === "event") await deleteEvent(id);
   else if (type === "feed") await deleteFeedPost(id);
+  else if (type === "galleryFolder") await deleteGalleryFolder(id);
   else if (type === "gallery") await deleteGalleryPhoto(id);
   else if (type === "constituency") await deleteConstituency(id);
   else {

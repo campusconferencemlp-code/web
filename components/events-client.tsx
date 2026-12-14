@@ -14,6 +14,9 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { JoinModal } from "@/components/join-modal";
 import { PhotoLightbox, type LightboxItem } from "@/components/photo-lightbox";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 
 const CATEGORIES = ["All", "Convention", "Academic", "Haritha", "Solidarity"] as const;
 
@@ -77,19 +80,20 @@ export function EventsClient({
             aria-label="Filter events by category"
           >
             {CATEGORIES.map((cat) => (
-              <button
+              <Button
                 key={cat}
                 type="button"
+                variant={category === cat ? "default" : "outline"}
                 aria-pressed={category === cat}
                 onClick={() => setCategory(cat)}
-                className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+                className={`h-auto rounded-full px-4 py-1.5 text-xs font-semibold ${
                   category === cat
-                    ? "bg-[#f5cf00] text-[#0d1117]"
-                    : "border border-white/20 bg-white/5 text-white/80 hover:bg-white/15"
+                    ? "bg-[#f5cf00] text-[#0d1117] hover:bg-[#ffe033]"
+                    : "border-white/20 bg-white/5 text-white/80 hover:bg-white/15 hover:text-white"
                 }`}
               >
                 {cat}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -97,20 +101,20 @@ export function EventsClient({
 
       <main className="mx-auto max-w-7xl space-y-8 px-5 py-14 sm:px-8 lg:py-18">
         {visibleEvents.length === 0 ? (
-          <div className="rounded-3xl border border-dashed border-[var(--surface-border)] bg-[var(--surface-card)] p-12 text-center">
+          <Card className="gap-0 rounded-3xl border-dashed border-[var(--surface-border)] bg-[var(--surface-card)] p-12 text-center shadow-none">
             <p className="font-display text-xl font-bold">
               No events published yet
             </p>
             <p className="mt-1 text-xs text-[var(--ink-secondary)]">
               Create event reports and upload photos in the Admin Portal.
             </p>
-          </div>
+          </Card>
         ) : (
         visibleEvents.map((ev, evIdx) => (
-          <article
+          <Card
             key={ev.id}
             id={ev.id}
-            className="msf-card overflow-hidden rounded-3xl border border-[var(--surface-border)] bg-[var(--surface-card)] shadow-sm"
+            className="msf-card gap-0 overflow-hidden rounded-3xl border-[var(--surface-border)] bg-[var(--surface-card)] py-0 shadow-sm"
           >
             <div className="grid grid-cols-1 lg:grid-cols-12">
               {/* Left Visual Column */}
@@ -123,9 +127,9 @@ export function EventsClient({
                   className="h-full w-full object-cover"
                 />
                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/35 to-transparent p-5 text-white">
-                  <span className="rounded-full bg-[#f5cf00] px-3 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#0d1117]">
+                  <Badge className="bg-[#f5cf00] px-3 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#0d1117] hover:bg-[#f5cf00]">
                     {ev.category}
-                  </span>
+                  </Badge>
                   <div className="mt-2 flex flex-wrap items-center gap-4 text-xs text-white/90">
                     <span className="inline-flex items-center gap-1">
                       <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
@@ -156,20 +160,20 @@ export function EventsClient({
                       </h2>
                     </div>
 
-                    <button
+                    <Button
                       type="button"
                       onClick={() => {
                         setJoinWing(ev.wing);
                         setJoinOpen(true);
                       }}
-                      className="rounded-full bg-[#0f172a] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#1e293b] dark:bg-[#f5cf00] dark:text-[#0d1117]"
+                      className="h-auto rounded-full bg-[#0f172a] px-4 py-2 text-xs font-bold text-white hover:bg-[#1e293b] dark:bg-[#f5cf00] dark:text-[#0d1117]"
                     >
                       Join Programme
-                    </button>
+                    </Button>
                   </div>
 
                   {/* Inside Card: Event Report */}
-                  <div className="mt-5 rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-bg)] p-5">
+                  <Card className="mt-5 gap-0 rounded-2xl border-[var(--surface-border)] bg-[var(--surface-bg)] p-5 shadow-none">
                     <h3 className="inline-flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-[var(--brand-emerald)]">
                       <FileText className="h-4 w-4" aria-hidden="true" />
                       <span>Event Report &amp; Key Outcomes</span>
@@ -191,7 +195,7 @@ export function EventsClient({
                         </li>
                       ))}
                     </ul>
-                  </div>
+                  </Card>
 
                   {/* Inside Card: Event Photos Strip */}
                   <div className="mt-5">
@@ -227,7 +231,7 @@ export function EventsClient({
                 </div>
               </div>
             </div>
-          </article>
+          </Card>
         )))}
       </main>
 

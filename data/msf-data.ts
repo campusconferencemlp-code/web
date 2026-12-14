@@ -86,10 +86,20 @@ export interface ArchiveLeader {
   photoSrc: string;
 }
 
+export interface GalleryFolder {
+  id: string;
+  name: string;
+  description?: string;
+  location?: string;
+  date?: string;
+  coverSrc?: string;
+}
+
 export interface GalleryPhoto {
   id: string;
+  folderId?: string;
   title: string;
-  album: "Conventions" | "Campuses" | "Haritha" | "Sahapadi" | "Units";
+  album: string;
   location: string;
   date: string;
   src: string;
@@ -137,6 +147,7 @@ export const INSTAGRAM_URL = "https://www.instagram.com/msf_malappuram_dc_offici
 // Real CMS records are stored in Cloudflare D1 / Admin Portal (zero sample records)
 export const EVENTS_DATA: EventItem[] = [];
 export const INSTAGRAM_POSTS: InstagramPost[] = [];
+export const GALLERY_FOLDERS: GalleryFolder[] = [];
 export const GALLERY_PHOTOS: GalleryPhoto[] = [];
 export const INITIAL_UNIT_CONFERENCES: UnitConferenceItem[] = [];
 export const DEFAULT_COMMITTEE_MEMBERS: CommitteeMemberRecord[] = [];

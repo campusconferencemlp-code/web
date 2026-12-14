@@ -7,12 +7,16 @@ import {
   BarChart3,
   Building2,
   Calendar,
+  Check,
   CheckCircle2,
   Crop,
   Droplet,
   Eye,
   EyeOff,
   FileEdit,
+  Folder,
+  FolderOpen,
+  FolderPlus,
   Globe,
   Images,
   Lock,
@@ -33,7 +37,7 @@ import {
   type BloodGroup,
   type CommitteeMemberRecord,
   type EventItem,
-  type GalleryPhoto,
+  type GalleryFolder,
 } from "@/data/msf-data";
 import type {
   AboutSettings,
@@ -55,6 +59,14 @@ import {
   type QueuedUpload,
 } from "@/components/bulk-image-dropzone";
 import { PhotoCropModal } from "@/components/photo-crop-modal";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Progress } from "@/components/ui/progress";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
 
 type AdminTab =
   | "dashboard"
@@ -82,6 +94,83 @@ function fileToDataUrl(file: File): Promise<string> {
     reader.onerror = () => reject(new Error("Could not read file"));
     reader.readAsDataURL(file);
   });
+}
+
+function toggleSelectionId(prev: string[], id: string): string[] {
+  return prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id];
+}
+
+function SelectionActionBar({
+  totalCount,
+  selectedCount,
+  busy,
+  itemNoun,
+  onSelectAll,
+  onClear,
+  onDeleteSelected,
+}: {
+  totalCount: number;
+  selectedCount: number;
+  busy: boolean;
+  itemNoun: string;
+  onSelectAll: () => void;
+  onClear: () => void;
+  onDeleteSelected: () => void;
+}) {
+  if (totalCount === 0) return null;
+  const allSelected = selectedCount === totalCount && totalCount > 0;
+  return (
+    <Card className="flex-row flex-wrap items-center justify-between gap-2 rounded-2xl border-slate-200 bg-slate-50 px-3.5 py-2 shadow-none">
+      <div className="flex items-center gap-2 font-mono text-[11px] text-slate-600">
+        <Button
+          type="button"
+          variant="link"
+          size="xs"
+          onClick={allSelected ? onClear : onSelectAll}
+          className="h-auto p-0 font-mono text-[11px] font-bold text-[#0f172a]"
+        >
+          {allSelected ? "Deselect All" : `Select All (${totalCount})`}
+        </Button>
+        {selectedCount > 0 && (
+          <>
+            <span>·</span>
+            <span className="font-semibold text-[#056037]">
+              {selectedCount} selected
+            </span>
+          </>
+        )}
+      </div>
+
+      {selectedCount > 0 && (
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            onClick={onClear}
+            className="h-auto rounded-full border-slate-300 bg-white px-3 py-1 font-mono text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+          >
+            Clear
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            size="xs"
+            disabled={busy}
+            onClick={onDeleteSelected}
+            className="h-auto rounded-full bg-rose-600 px-3.5 py-1 font-mono text-[11px] font-bold text-white hover:bg-rose-700"
+          >
+            <Trash2 className="h-3 w-3" />
+            <span>
+              {busy
+                ? "Deleting..."
+                : `Delete ${selectedCount} ${selectedCount === 1 ? itemNoun : `${itemNoun}s`}`}
+            </span>
+          </Button>
+        </div>
+      )}
+    </Card>
+  );
 }
 
 export default function AdminDashboardPage() {
@@ -164,10 +253,13 @@ export default function AdminDashboardPage() {
   const [mCropModalSrc, setMCropModalSrc] = React.useState<string | null>(null);
   const [memberSearch, setMemberSearch] = React.useState("");
 
-  // Gallery form state
+  // Gallery folder & photo state
+  const [folderName, setFolderName] = React.useState("");
+  const [folderLocation, setFolderLocation] = React.useState("Malappuram");
+  const [folderDate, setFolderDate] = React.useState("Dec 2026");
+  const [folderDesc, setFolderDesc] = React.useState("");
+  const [selectedFolderId, setSelectedFolderId] = React.useState("");
   const [galTitle, setGalTitle] = React.useState("");
-  const [galAlbum, setGalAlbum] =
-    React.useState<GalleryPhoto["album"]>("Conventions");
   const [galLocation, setGalLocation] = React.useState("Malappuram");
   const [galDate, setGalDate] = React.useState("Dec 2026");
   const [galQueue, setGalQueue] = React.useState<QueuedUpload[]>([]);
@@ -175,6 +267,13 @@ export default function AdminDashboardPage() {
     done: number;
     total: number;
   } | null>(null);
+  const [selectedGalleryIds, setSelectedGalleryIds] = React.useState<string[]>(
+    [],
+  );
+  const [selectedFeedIds, setSelectedFeedIds] = React.useState<string[]>([]);
+  const [bulkDeletingKind, setBulkDeletingKind] = React.useState<
+    "feed" | "gallery" | null
+  >(null);
 
   // Constituency & Panchayath form state
   const [newConstName, setNewConstName] = React.useState("");
@@ -210,6 +309,13 @@ export default function AdminDashboardPage() {
     const data = (await res.json()) as CmsSnapshot;
     setCms(data);
     setAboutForm(data.about);
+    if (data.galleryFolders?.length) {
+      setSelectedFolderId((prev) =>
+        prev && data.galleryFolders.some((f) => f.id === prev)
+          ? prev
+          : data.galleryFolders[0].id,
+      );
+    }
 
     const params = new URLSearchParams(window.location.search);
     const editMemberId = params.get("edit");
@@ -285,7 +391,10 @@ export default function AdminDashboardPage() {
       | "about"
       | "event"
       | "feed"
+      | "feedBulkDelete"
+      | "galleryFolder"
       | "gallery"
+      | "galleryBulkDelete"
       | "constituency"
       | "panchayath"
       | "unitConference",
@@ -313,7 +422,7 @@ export default function AdminDashboardPage() {
   };
 
   const deleteCms = async (
-    type: "event" | "feed" | "gallery" | "constituency",
+    type: "event" | "feed" | "galleryFolder" | "gallery" | "constituency",
     id: string,
     label: string,
   ) => {
@@ -328,6 +437,27 @@ export default function AdminDashboardPage() {
     }
     setCms(payload as CmsSnapshot);
     notify("ok", `Removed ${label}.`);
+  };
+
+  const handleBulkDelete = async (
+    kind: "feed" | "gallery",
+    ids: string[],
+    onDone: () => void,
+  ) => {
+    if (ids.length === 0) return;
+    setBulkDeletingKind(kind);
+    try {
+      const noun = kind === "feed" ? "poster" : "photo";
+      const ok = await postCms(
+        kind === "feed" ? "feedBulkDelete" : "galleryBulkDelete",
+        { ids },
+        undefined,
+        `Deleted ${ids.length} ${ids.length === 1 ? noun : `${noun}s`}.`,
+      );
+      if (ok) onDone();
+    } finally {
+      setBulkDeletingKind(null);
+    }
   };
 
   const handleSaveAbout = async (e: React.FormEvent) => {
@@ -543,8 +673,50 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const handleCreateFolder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await postCms(
+      "galleryFolder",
+      {
+        name: folderName,
+        location: folderLocation,
+        date: folderDate,
+        description: folderDesc,
+      },
+      undefined,
+      `Created gallery folder "${folderName}".`,
+    );
+    if (res) {
+      const created = res.galleryFolders[0];
+      if (created) {
+        setSelectedFolderId(created.id);
+        setGalLocation(created.location || "Malappuram");
+        setGalDate(created.date || "Dec 2026");
+      }
+      setFolderName("");
+      setFolderDesc("");
+    }
+  };
+
+  const handleSetFolderCover = async (folder: GalleryFolder, coverSrc: string) => {
+    await postCms(
+      "galleryFolder",
+      { ...folder, coverSrc },
+      undefined,
+      `Updated cover for "${folder.name}".`,
+    );
+  };
+
   const handleSaveGallery = async (e: React.FormEvent) => {
     e.preventDefault();
+    const activeFolder = cms?.galleryFolders.find(
+      (f) => f.id === selectedFolderId,
+    );
+    if (!activeFolder) {
+      notify("err", "Please create or select a folder/event first.");
+      return;
+    }
+
     const sharedTitle = galTitle.trim();
     const ok = await runBulkCmsUpload(
       "gallery",
@@ -560,10 +732,11 @@ export default function AdminDashboardPage() {
               : sharedTitle
             : item.label;
         return {
-          title: title || "MSF Archive Photo",
-          album: galAlbum,
-          location: galLocation,
-          date: galDate,
+          folderId: activeFolder.id,
+          album: activeFolder.name,
+          title: title || activeFolder.name,
+          location: galLocation || activeFolder.location || "Malappuram",
+          date: galDate || activeFolder.date || "Dec 2026",
         };
       },
     );
@@ -668,7 +841,7 @@ export default function AdminDashboardPage() {
         <SiteHeader onOpenJoin={() => {}} />
 
         <main className="mx-auto max-w-md px-5 py-16 sm:py-24">
-          <div className="rounded-3xl border border-slate-200 bg-white p-7 shadow-lg sm:p-9">
+          <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-7 shadow-lg sm:p-9">
             <div className="flex items-center gap-3">
               <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[#056037] text-white">
                 <Lock className="h-5 w-5" aria-hidden="true" />
@@ -684,57 +857,57 @@ export default function AdminDashboardPage() {
             </div>
 
             {isDefaultCreds && (
-              <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900">
+              <Card className="mt-5 gap-1 rounded-2xl border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 shadow-none">
                 <p className="font-bold">Local Development Credentials</p>
-                <p className="mt-1 font-mono text-[11px]">
+                <p className="font-mono text-[11px]">
                   Email: admin@msfmalappuram.org
                   <br />
                   Pass: MsfAdmin@2026
                 </p>
-                <p className="mt-1 text-[11px] opacity-85">
+                <p className="text-[11px] opacity-85">
                   Configure <code>MSF_ADMIN_PASSWORD</code> and{" "}
                   <code>AUTH_SECRET</code> in <code>.env.local</code> for production.
                 </p>
-              </div>
+              </Card>
             )}
 
             {loginError && (
-              <div
+              <Card
                 role="alert"
-                className="mt-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-800"
+                className="mt-4 gap-0 rounded-2xl border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-800 shadow-none"
               >
                 {loginError}
-              </div>
+              </Card>
             )}
 
             <form onSubmit={handleLogin} className="mt-6 space-y-4">
               <div>
-                <label
+                <Label
                   htmlFor="admin-login-email"
-                  className="block text-xs font-bold text-slate-700"
+                  className="text-xs font-bold text-slate-700"
                 >
                   Admin Email
-                </label>
-                <input
+                </Label>
+                <Input
                   id="admin-login-email"
                   type="email"
                   required
                   autoComplete="username"
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#056037]"
+                  className="mt-1.5 h-auto rounded-xl border-slate-300 px-3.5 py-2.5 text-sm focus-visible:border-[#056037]"
                 />
               </div>
 
               <div>
-                <label
+                <Label
                   htmlFor="admin-login-pass"
-                  className="block text-xs font-bold text-slate-700"
+                  className="text-xs font-bold text-slate-700"
                 >
                   Password
-                </label>
+                </Label>
                 <div className="relative mt-1.5">
-                  <input
+                  <Input
                     id="admin-login-pass"
                     type={showPassword ? "text" : "password"}
                     required
@@ -743,35 +916,37 @@ export default function AdminDashboardPage() {
                     value={loginPassword}
                     onChange={(e) => setLoginPassword(e.target.value)}
                     placeholder="Enter administrator password"
-                    className="w-full rounded-xl border border-slate-300 py-2.5 pr-10 pl-3.5 text-sm outline-none focus:border-[#056037]"
+                    className="h-auto rounded-xl border-slate-300 py-2.5 pr-10 pl-3.5 text-sm focus-visible:border-[#056037]"
                   />
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="icon-xs"
                     onClick={() => setShowPassword((s) => !s)}
                     aria-label={
                       showPassword ? "Hide password" : "Show password"
                     }
-                    className="absolute top-1/2 right-3 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                    className="absolute top-1/2 right-2 -translate-y-1/2 text-slate-400 hover:bg-transparent hover:text-slate-700"
                   >
                     {showPassword ? (
                       <EyeOff className="h-4 w-4" aria-hidden="true" />
                     ) : (
                       <Eye className="h-4 w-4" aria-hidden="true" />
                     )}
-                  </button>
+                  </Button>
                 </div>
               </div>
 
-              <button
+              <Button
                 type="submit"
                 disabled={loggingIn}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#056037] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#0a7f4b] disabled:opacity-60"
+                className="h-auto w-full rounded-full bg-[#056037] px-6 py-3 text-sm font-bold text-white hover:bg-[#0a7f4b]"
               >
                 <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                 <span>{loggingIn ? "Signing in..." : "Sign In to Dashboard"}</span>
-              </button>
+              </Button>
             </form>
-          </div>
+          </Card>
         </main>
       </div>
     );
@@ -831,55 +1006,53 @@ export default function AdminDashboardPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <Link
-              href="/"
-              className="rounded-full border border-slate-300 px-4 py-2 text-xs font-semibold hover:bg-slate-100"
+            <Button
+              asChild
+              variant="outline"
+              className="h-auto rounded-full border-slate-300 px-4 py-2 text-xs font-semibold hover:bg-slate-100"
             >
-              View Public Site
-            </Link>
-            <button
+              <Link href="/">View Public Site</Link>
+            </Button>
+            <Button
               type="button"
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#161616] px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
+              className="h-auto rounded-full bg-[#161616] px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Sign Out</span>
-            </button>
+            </Button>
           </div>
         </div>
 
         {/* Navigation Tabs */}
-        <nav
-          aria-label="Admin sections"
-          className="mx-auto mt-4 flex max-w-7xl flex-wrap gap-2 border-t border-slate-100 pt-3"
+        <Tabs
+          value={tab}
+          onValueChange={(v) => setTab(v as AdminTab)}
+          className="mx-auto mt-4 max-w-7xl border-t border-slate-100 pt-3"
         >
-          {navTabs.map((item) => {
-            const Icon = item.icon;
-            const active = tab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTab(item.id)}
-                className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition ${
-                  active
-                    ? "bg-[#056037] text-white shadow-xs"
-                    : "border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </nav>
+          <TabsList className="h-auto flex-wrap justify-start gap-2 bg-transparent p-0">
+            {navTabs.map((item) => {
+              const Icon = item.icon;
+              return (
+                <TabsTrigger
+                  key={item.id}
+                  value={item.id}
+                  className="h-auto flex-none rounded-full border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-bold text-slate-600 shadow-none hover:bg-slate-100 hover:text-slate-900 data-[state=active]:border-[#056037] data-[state=active]:bg-[#056037] data-[state=active]:text-white data-[state=active]:shadow-xs"
+                >
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{item.label}</span>
+                </TabsTrigger>
+              );
+            })}
+          </TabsList>
+        </Tabs>
       </div>
 
       <main className="mx-auto max-w-7xl px-5 py-8 sm:px-8 lg:py-10">
         {toast && (
-          <div
+          <Card
             role="status"
-            className={`mb-6 flex items-center gap-2.5 rounded-2xl border px-4 py-3 text-xs font-semibold ${
+            className={`mb-6 flex-row items-center gap-2.5 rounded-2xl px-4 py-3 text-xs font-semibold shadow-none ${
               toast.kind === "ok"
                 ? "border-emerald-200 bg-emerald-50 text-emerald-900"
                 : "border-rose-200 bg-rose-50 text-rose-900"
@@ -887,7 +1060,7 @@ export default function AdminDashboardPage() {
           >
             <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{toast.text}</span>
-          </div>
+          </Card>
         )}
 
         {!cms ? (
@@ -901,7 +1074,7 @@ export default function AdminDashboardPage() {
               <div className="space-y-8">
                 {/* KPI Cards */}
                 <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                  <div className="rounded-3xl border border-slate-200 bg-white p-5">
+                  <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-5 shadow-none">
                     <span className="font-mono text-[11px] font-semibold uppercase text-slate-500">
                       Unit Campaign
                     </span>
@@ -914,9 +1087,9 @@ export default function AdminDashboardPage() {
                     <p className="mt-1 text-xs text-slate-500">
                       Chartered campus &amp; ward units
                     </p>
-                  </div>
+                  </Card>
 
-                  <div className="rounded-3xl border border-slate-200 bg-white p-5">
+                  <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-5 shadow-none">
                     <span className="font-mono text-[11px] font-semibold uppercase text-slate-500">
                       Constituencies &amp; Bodies
                     </span>
@@ -929,9 +1102,9 @@ export default function AdminDashboardPage() {
                     <p className="mt-1 text-xs text-slate-500">
                       Municipalities &amp; Panchayaths
                     </p>
-                  </div>
+                  </Card>
 
-                  <div className="rounded-3xl border border-slate-200 bg-white p-5">
+                  <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-5 shadow-none">
                     <span className="font-mono text-[11px] font-semibold uppercase text-slate-500">
                       Events &amp; Conferences
                     </span>
@@ -941,9 +1114,9 @@ export default function AdminDashboardPage() {
                     <p className="mt-1 text-xs text-slate-500">
                       {cms.events.length} events · {cms.unitConferences.length} unit meets
                     </p>
-                  </div>
+                  </Card>
 
-                  <div className="rounded-3xl border border-slate-200 bg-white p-5">
+                  <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-5 shadow-none">
                     <span className="font-mono text-[11px] font-semibold uppercase text-slate-500">
                       Committee &amp; Media
                     </span>
@@ -953,12 +1126,12 @@ export default function AdminDashboardPage() {
                     <p className="mt-1 text-xs text-slate-500">
                       {cms.gallery.length} gallery · {cms.feedPosts.length} posters
                     </p>
-                  </div>
+                  </Card>
                 </div>
 
                 {/* Charts Row */}
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                  <div className="rounded-3xl border border-slate-200 bg-white p-6 lg:col-span-4">
+                  <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-6 shadow-none lg:col-span-4">
                     <h2 className="font-display text-xl font-bold">
                       Campaign Progress
                     </h2>
@@ -966,9 +1139,9 @@ export default function AdminDashboardPage() {
                       Live unit chartering towards district target
                     </p>
                     <CampaignDonut formed={totalChartered} target={totalTarget} />
-                  </div>
+                  </Card>
 
-                  <div className="rounded-3xl border border-slate-200 bg-white p-6 lg:col-span-4">
+                  <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-6 shadow-none lg:col-span-4">
                     <h2 className="font-display text-xl font-bold">
                       Panchayath &amp; Municipality Status
                     </h2>
@@ -976,9 +1149,9 @@ export default function AdminDashboardPage() {
                       Local body unit progress across Malappuram
                     </p>
                     <PanchayathStatusBars panchayaths={cms.panchayaths} />
-                  </div>
+                  </Card>
 
-                  <div className="rounded-3xl border border-slate-200 bg-white p-6 lg:col-span-4">
+                  <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-6 shadow-none lg:col-span-4">
                     <h2 className="font-display text-xl font-bold">
                       Event Statistics
                     </h2>
@@ -986,11 +1159,11 @@ export default function AdminDashboardPage() {
                       Delegate outreach &amp; media documentation
                     </p>
                     <EventStatsChart events={cms.events} />
-                  </div>
+                  </Card>
                 </div>
 
                 {/* Constituency Heatmap Grid */}
-                <div className="rounded-3xl border border-slate-200 bg-white p-6">
+                <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-6 shadow-none">
                   <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <h2 className="font-display text-xl font-bold">
@@ -1000,22 +1173,23 @@ export default function AdminDashboardPage() {
                         Ranked by unit formation percentage across Malappuram
                       </p>
                     </div>
-                    <button
+                    <Button
                       type="button"
+                      variant="secondary"
                       onClick={() => setTab("units")}
-                      className="rounded-full bg-slate-100 px-4 py-2 text-xs font-bold hover:bg-slate-200"
+                      className="h-auto rounded-full bg-slate-100 px-4 py-2 text-xs font-bold text-[#0f172a] hover:bg-slate-200"
                     >
                       Manage Panchayaths &rarr;
-                    </button>
+                    </Button>
                   </div>
                   <ConstituencyComparisonChart
                     constituencies={cms.constituencies}
                     panchayaths={cms.panchayaths}
                   />
-                </div>
+                </Card>
 
                 {/* Security Audit Logs */}
-                <div className="rounded-3xl border border-slate-200 bg-white p-6">
+                <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-6 shadow-none">
                   <h2 className="font-display text-xl font-bold">
                     Security &amp; Change Audit Log
                   </h2>
@@ -1034,9 +1208,9 @@ export default function AdminDashboardPage() {
                           className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 px-3.5 py-2 text-xs"
                         >
                           <div className="flex items-center gap-2">
-                            <span className="rounded bg-[#056037]/10 px-2 py-0.5 font-mono text-[10px] font-bold text-[#056037]">
+                            <Badge className="rounded bg-[#056037]/10 px-2 py-0.5 font-mono text-[10px] font-bold text-[#056037] hover:bg-[#056037]/10">
                               {log.action}
-                            </span>
+                            </Badge>
                             <span className="font-semibold">{log.entity}</span>
                             <span className="text-slate-600">— {log.detail}</span>
                           </div>
@@ -1047,7 +1221,7 @@ export default function AdminDashboardPage() {
                       ))}
                     </div>
                   )}
-                </div>
+                </Card>
               </div>
             )}
 
@@ -1055,14 +1229,14 @@ export default function AdminDashboardPage() {
             {tab === "public" && aboutForm && (
               <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
                 {/* About Settings Form */}
-                <section className="rounded-3xl border border-slate-200 bg-white p-6 lg:col-span-6">
+                <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-6 shadow-none lg:col-span-6">
                   <h2 className="inline-flex items-center gap-2 font-display text-2xl font-bold">
                     <FileEdit className="h-5 w-5 text-[#056037]" />
                     <span>Hero Banner, CTAs &amp; About Section</span>
                   </h2>
                   <form onSubmit={handleSaveAbout} className="mt-5 space-y-4">
                     {/* Hero 3D Image & CTA Link Settings */}
-                    <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+                    <Card className="gap-3 rounded-2xl border-slate-200 bg-slate-50/70 p-4 shadow-none">
                       <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#056037]">
                         Hero 3D Showcase Image &amp; Buttons
                       </p>
@@ -1107,10 +1281,10 @@ export default function AdminDashboardPage() {
 
                       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                         <div>
-                          <label className="block text-[11px] font-bold">
+                          <Label className="text-[11px] font-bold">
                             Hero Button Label
-                          </label>
-                          <input
+                          </Label>
+                          <Input
                             type="text"
                             value={aboutForm.heroCtaLabel ?? "Join MSF Unit"}
                             onChange={(e) =>
@@ -1120,14 +1294,14 @@ export default function AdminDashboardPage() {
                               })
                             }
                             placeholder="Join MSF Unit"
-                            className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold"
+                            className="mt-1 h-auto rounded-xl border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold"
                           />
                         </div>
                         <div>
-                          <label className="block text-[11px] font-bold">
+                          <Label className="text-[11px] font-bold">
                             Hero Button Link / Section
-                          </label>
-                          <input
+                          </Label>
+                          <Input
                             type="text"
                             list="hero-link-targets"
                             value={aboutForm.heroCtaHref ?? "#join"}
@@ -1138,14 +1312,14 @@ export default function AdminDashboardPage() {
                               })
                             }
                             placeholder="#join or /units or #featured-events"
-                            className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 font-mono text-xs"
+                            className="mt-1 h-auto rounded-xl border-slate-300 bg-white px-3 py-1.5 font-mono text-xs"
                           />
                         </div>
                         <div>
-                          <label className="block text-[11px] font-bold">
+                          <Label className="text-[11px] font-bold">
                             Banner Bar Button Label
-                          </label>
-                          <input
+                          </Label>
+                          <Input
                             type="text"
                             value={
                               aboutForm.campaignCtaLabel ?? "Explore Unit Tally"
@@ -1157,14 +1331,14 @@ export default function AdminDashboardPage() {
                               })
                             }
                             placeholder="Explore Unit Tally"
-                            className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold"
+                            className="mt-1 h-auto rounded-xl border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold"
                           />
                         </div>
                         <div>
-                          <label className="block text-[11px] font-bold">
+                          <Label className="text-[11px] font-bold">
                             Banner Bar Button Link / Section
-                          </label>
-                          <input
+                          </Label>
+                          <Input
                             type="text"
                             list="hero-link-targets"
                             value={aboutForm.campaignCtaHref ?? "/units"}
@@ -1175,7 +1349,7 @@ export default function AdminDashboardPage() {
                               })
                             }
                             placeholder="/units or #events"
-                            className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 font-mono text-xs"
+                            className="mt-1 h-auto rounded-xl border-slate-300 bg-white px-3 py-1.5 font-mono text-xs"
                           />
                         </div>
                       </div>
@@ -1191,57 +1365,57 @@ export default function AdminDashboardPage() {
                         <option value="/committee" />
                         <option value="/gallery" />
                       </datalist>
-                    </div>
+                    </Card>
 
                     <div>
-                      <label className="block text-xs font-bold">
+                      <Label className="text-xs font-bold">
                         Eyebrow Label
-                      </label>
-                      <input
+                      </Label>
+                      <Input
                         type="text"
                         required
                         value={aboutForm.eyebrow}
                         onChange={(e) =>
                           setAboutForm({ ...aboutForm, eyebrow: e.target.value })
                         }
-                        className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                        className="mt-1 h-auto rounded-xl border-slate-300 px-3.5 py-2 text-sm"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold">
+                      <Label className="text-xs font-bold">
                         About Headline
-                      </label>
-                      <input
+                      </Label>
+                      <Input
                         type="text"
                         required
                         value={aboutForm.headline}
                         onChange={(e) =>
                           setAboutForm({ ...aboutForm, headline: e.target.value })
                         }
-                        className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                        className="mt-1 h-auto rounded-xl border-slate-300 px-3.5 py-2 text-sm"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold">
+                      <Label className="text-xs font-bold">
                         About Summary
-                      </label>
-                      <textarea
+                      </Label>
+                      <Textarea
                         rows={4}
                         required
                         value={aboutForm.summary}
                         onChange={(e) =>
                           setAboutForm({ ...aboutForm, summary: e.target.value })
                         }
-                        className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                        className="mt-1 rounded-xl border-slate-300 px-3.5 py-2 text-sm"
                       />
                     </div>
 
                     <div className="grid grid-cols-2 gap-3 pt-1">
                       <div>
-                        <label className="block text-xs font-bold">
+                        <Label className="text-xs font-bold">
                           Unit Campaign Target
-                        </label>
-                        <input
+                        </Label>
+                        <Input
                           type="number"
                           min={10}
                           value={aboutForm.unitCampaignTarget}
@@ -1251,7 +1425,7 @@ export default function AdminDashboardPage() {
                               unitCampaignTarget: Number(e.target.value),
                             })
                           }
-                          className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono"
+                          className="mt-1 h-auto rounded-xl border-slate-300 px-3 py-2 font-mono text-sm"
                         />
                       </div>
                     </div>
@@ -1262,11 +1436,11 @@ export default function AdminDashboardPage() {
                       </p>
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         {aboutForm.metrics.map((m, idx) => (
-                          <div
+                          <Card
                             key={idx}
-                            className="rounded-xl border border-slate-200 p-2.5 space-y-1.5"
+                            className="gap-1.5 rounded-xl border-slate-200 p-2.5 shadow-none"
                           >
-                            <input
+                            <Input
                               type="text"
                               value={m.value}
                               onChange={(e) => {
@@ -1274,9 +1448,9 @@ export default function AdminDashboardPage() {
                                 next[idx] = { ...m, value: e.target.value };
                                 setAboutForm({ ...aboutForm, metrics: next });
                               }}
-                              className="w-full rounded-lg border border-slate-200 px-2.5 py-1 font-mono text-xs font-bold"
+                              className="h-auto rounded-lg border-slate-200 px-2.5 py-1 font-mono text-xs font-bold"
                             />
-                            <input
+                            <Input
                               type="text"
                               value={m.label}
                               onChange={(e) => {
@@ -1284,24 +1458,24 @@ export default function AdminDashboardPage() {
                                 next[idx] = { ...m, label: e.target.value };
                                 setAboutForm({ ...aboutForm, metrics: next });
                               }}
-                              className="w-full rounded-lg border border-slate-200 px-2.5 py-1 text-xs"
+                              className="h-auto rounded-lg border-slate-200 px-2.5 py-1 text-xs"
                             />
-                          </div>
+                          </Card>
                         ))}
                       </div>
                     </div>
 
-                    <button
+                    <Button
                       type="submit"
-                      className="w-full rounded-full bg-[#056037] px-5 py-3 text-sm font-bold text-white hover:bg-[#0a7f4b]"
+                      className="h-auto w-full rounded-full bg-[#056037] px-5 py-3 text-sm font-bold text-white hover:bg-[#0a7f4b]"
                     >
                       Save About &amp; Metrics
-                    </button>
+                    </Button>
                   </form>
-                </section>
+                </Card>
 
                 {/* District Feed Posters Upload */}
-                <section className="rounded-3xl border border-slate-200 bg-white p-6 lg:col-span-6">
+                <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-6 shadow-none lg:col-span-6">
                   <h2 className="inline-flex items-center gap-2 font-display text-2xl font-bold">
                     <Sparkles className="h-5 w-5 text-[#e1306c]" />
                     <span>Bulk Upload Posters to District Feed</span>
@@ -1319,106 +1493,169 @@ export default function AdminDashboardPage() {
 
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-xs font-bold">
+                        <Label className="text-xs font-bold">
                           Display Date (Applied to Batch)
-                        </label>
-                        <input
+                        </Label>
+                        <Input
                           type="text"
                           required
                           value={feedTimestamp}
                           onChange={(e) => setFeedTimestamp(e.target.value)}
                           placeholder="14 December 2026"
-                          className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                          className="mt-1 h-auto rounded-xl border-slate-300 px-3 py-2 text-sm"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-bold">
+                        <Label className="text-xs font-bold">
                           Location
-                        </label>
-                        <input
+                        </Label>
+                        <Input
                           type="text"
                           value={feedLocation}
                           onChange={(e) => setFeedLocation(e.target.value)}
-                          className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                          className="mt-1 h-auto rounded-xl border-slate-300 px-3 py-2 text-sm"
                         />
                       </div>
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold">
+                      <Label className="text-xs font-bold">
                         Shared Caption / Prefix (Optional)
-                      </label>
-                      <input
+                      </Label>
+                      <Input
                         type="text"
                         value={feedCaption}
                         onChange={(e) => setFeedCaption(e.target.value)}
                         placeholder="Leave empty to use filename / per-poster labels..."
-                        className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                        className="mt-1 h-auto rounded-xl border-slate-300 px-3 py-2 text-sm"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold">
+                      <Label className="text-xs font-bold">
                         Instagram Post Link
-                      </label>
-                      <input
+                      </Label>
+                      <Input
                         type="url"
                         value={feedUrl}
                         onChange={(e) => setFeedUrl(e.target.value)}
-                        className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                        className="mt-1 h-auto rounded-xl border-slate-300 px-3 py-2 text-xs"
                       />
                     </div>
 
-                    <button
+                    <Button
                       type="submit"
                       disabled={Boolean(feedProgress) || feedQueue.length === 0}
-                      className="w-full rounded-full bg-[#0f172a] px-5 py-3 text-sm font-bold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="h-auto w-full rounded-full bg-[#0f172a] px-5 py-3 text-sm font-bold text-white hover:bg-slate-800"
                     >
                       {feedProgress
                         ? `Uploading ${feedProgress.done} / ${feedProgress.total}...`
                         : feedQueue.length > 1
                           ? `Publish ${feedQueue.length} Posters to Home Feed`
                           : "Publish Poster to Home Feed"}
-                    </button>
+                    </Button>
                   </form>
 
-                  <div className="mt-6 grid max-h-80 grid-cols-3 gap-3 overflow-y-auto border-t border-slate-100 pt-5 pr-1 sm:grid-cols-4">
-                    {cms.feedPosts.map((p) => (
-                      <div key={p.id} className="group relative">
-                        <img
-                          src={p.imageSrc}
-                          alt={p.imageAlt}
-                          className="aspect-[4/5] w-full rounded-xl object-cover"
+                  {cms.feedPosts.length > 0 && (() => {
+                    const visibleSelected = cms.feedPosts
+                      .filter((p) => selectedFeedIds.includes(p.id))
+                      .map((p) => p.id);
+                    return (
+                      <div className="mt-6 space-y-3 border-t border-slate-100 pt-5">
+                        <SelectionActionBar
+                          totalCount={cms.feedPosts.length}
+                          selectedCount={visibleSelected.length}
+                          busy={bulkDeletingKind === "feed"}
+                          itemNoun="poster"
+                          onSelectAll={() =>
+                            setSelectedFeedIds(cms.feedPosts.map((p) => p.id))
+                          }
+                          onClear={() => setSelectedFeedIds([])}
+                          onDeleteSelected={() =>
+                            handleBulkDelete("feed", visibleSelected, () =>
+                              setSelectedFeedIds([]),
+                            )
+                          }
                         />
-                        <button
-                          type="button"
-                          onClick={() => deleteCms("feed", p.id, p.timestamp)}
-                          aria-label={`Remove poster ${p.timestamp}`}
-                          className="absolute top-1.5 right-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-rose-600 text-white opacity-90 hover:opacity-100"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </button>
-                        <p className="mt-1 truncate font-mono text-[10px] text-slate-500">
-                          {p.timestamp}
-                        </p>
+                        <div className="grid max-h-80 grid-cols-3 gap-3 overflow-y-auto pr-1 sm:grid-cols-4">
+                          {cms.feedPosts.map((p) => {
+                            const isChecked = visibleSelected.includes(p.id);
+                            return (
+                              <div
+                                key={p.id}
+                                className={`group relative rounded-xl p-0.5 transition ${
+                                  isChecked
+                                    ? "ring-2 ring-[#056037] bg-emerald-50"
+                                    : ""
+                                }`}
+                              >
+                                <button
+                                  type="button"
+                                  role="checkbox"
+                                  aria-checked={isChecked}
+                                  aria-label={`Select poster ${p.timestamp}`}
+                                  onClick={() =>
+                                    setSelectedFeedIds((prev) =>
+                                      toggleSelectionId(prev, p.id),
+                                    )
+                                  }
+                                  className={`absolute top-2 left-2 z-10 inline-flex h-6 w-6 items-center justify-center rounded-md border shadow-xs transition ${
+                                    isChecked
+                                      ? "border-[#056037] bg-[#056037] text-white"
+                                      : "border-slate-300 bg-white/95 text-transparent hover:border-[#056037]"
+                                  }`}
+                                >
+                                  <Check className="h-3.5 w-3.5" />
+                                </button>
+                                <img
+                                  src={p.imageSrc}
+                                  alt={p.imageAlt}
+                                  onClick={() =>
+                                    setSelectedFeedIds((prev) =>
+                                      toggleSelectionId(prev, p.id),
+                                    )
+                                  }
+                                  className="aspect-[4/5] w-full cursor-pointer rounded-xl object-cover"
+                                />
+                                <Button
+                                  type="button"
+                                  variant="destructive"
+                                  size="icon-xs"
+                                  onClick={() =>
+                                    deleteCms("feed", p.id, p.timestamp)
+                                  }
+                                  aria-label={`Remove poster ${p.timestamp}`}
+                                  className="absolute top-2 right-2 rounded-full bg-rose-600 text-white opacity-90 hover:bg-rose-700 hover:opacity-100"
+                                >
+                                  <Trash2 className="h-3 w-3" />
+                                </Button>
+                                <p className="mt-1 truncate font-mono text-[10px] text-slate-500">
+                                  {p.timestamp}
+                                </p>
+                              </div>
+                            );
+                          })}
+                        </div>
                       </div>
-                    ))}
-                  </div>
-                </section>
+                    );
+                  })()}
+                </Card>
               </div>
             )}
 
             {/* TAB 3: EVENTS MANAGER */}
             {tab === "events" && (
               <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-                <section className="rounded-3xl border border-slate-200 bg-white p-6 lg:col-span-5">
+                <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-6 shadow-none lg:col-span-5">
                   <div className="mb-4 flex items-center justify-between">
                     <h2 className="font-display text-2xl font-bold">
                       {editingEventId ? "Edit Event" : "Create Event & Report"}
                     </h2>
                     {editingEventId && (
-                      <button
+                      <Button
                         type="button"
+                        variant="ghost"
+                        size="xs"
                         onClick={() => {
                           setEditingEventId(null);
                           setEvTitle("");
@@ -1429,7 +1666,7 @@ export default function AdminDashboardPage() {
                         className="text-xs font-semibold text-slate-500"
                       >
                         Cancel
-                      </button>
+                      </Button>
                     )}
                   </div>
 
@@ -1458,13 +1695,13 @@ export default function AdminDashboardPage() {
                       />
                     </div>
 
-                    <input
+                    <Input
                       type="text"
                       required
                       value={evTitle}
                       onChange={(e) => setEvTitle(e.target.value)}
                       placeholder="Event Title (e.g., EDUCATION CONCLAVE)"
-                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                      className="h-auto rounded-xl border-slate-300 px-3.5 py-2 text-sm"
                     />
 
                     <div className="grid grid-cols-2 gap-3">
@@ -1482,91 +1719,91 @@ export default function AdminDashboardPage() {
                         <option value="Haritha">Haritha</option>
                         <option value="Solidarity">Solidarity</option>
                       </select>
-                      <input
+                      <Input
                         type="text"
                         value={evTag}
                         onChange={(e) => setEvTag(e.target.value)}
                         placeholder="Badge tag"
-                        className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                        className="h-auto rounded-xl border-slate-300 px-3 py-2 text-sm"
                       />
                     </div>
 
                     <div className="grid grid-cols-3 gap-2">
-                      <input
+                      <Input
                         type="text"
                         value={evDate}
                         onChange={(e) => setEvDate(e.target.value)}
                         placeholder="Date"
-                        className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                        className="h-auto rounded-xl border-slate-300 px-3 py-2 text-xs"
                       />
-                      <input
+                      <Input
                         type="text"
                         value={evVenue}
                         onChange={(e) => setEvVenue(e.target.value)}
                         placeholder="Venue"
-                        className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                        className="h-auto rounded-xl border-slate-300 px-3 py-2 text-xs"
                       />
-                      <input
+                      <Input
                         type="text"
                         value={evAttendance}
                         onChange={(e) => setEvAttendance(e.target.value)}
                         placeholder="500+ Students"
-                        className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                        className="h-auto rounded-xl border-slate-300 px-3 py-2 text-xs"
                       />
                     </div>
 
-                    <textarea
+                    <Textarea
                       rows={2}
                       required
                       value={evSubtitle}
                       onChange={(e) => setEvSubtitle(e.target.value)}
                       placeholder="Short card summary..."
-                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                      className="rounded-xl border-slate-300 px-3.5 py-2 text-sm"
                     />
 
-                    <textarea
+                    <Textarea
                       rows={3}
                       value={evOverview}
                       onChange={(e) => setEvOverview(e.target.value)}
                       placeholder="Full Event Report overview..."
-                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                      className="rounded-xl border-slate-300 px-3.5 py-2 text-sm"
                     />
 
-                    <textarea
+                    <Textarea
                       rows={3}
                       value={evOutcomes}
                       onChange={(e) => setEvOutcomes(e.target.value)}
                       placeholder="Key outcomes (one per line)..."
-                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-mono"
+                      className="rounded-xl border-slate-300 px-3.5 py-2 font-mono text-xs"
                     />
 
-                    <input
+                    <Input
                       type="text"
                       value={evCoordinator}
                       onChange={(e) => setEvCoordinator(e.target.value)}
                       placeholder="Coordinator Desk"
-                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs"
+                      className="h-auto rounded-xl border-slate-300 px-3.5 py-2 text-xs"
                     />
 
-                    <button
+                    <Button
                       type="submit"
-                      className="w-full rounded-full bg-[#056037] px-5 py-3 text-sm font-bold text-white hover:bg-[#0a7f4b]"
+                      className="h-auto w-full rounded-full bg-[#056037] px-5 py-3 text-sm font-bold text-white hover:bg-[#0a7f4b]"
                     >
                       {editingEventId
                         ? "Update Event"
                         : "Publish to Home & Events Page"}
-                    </button>
+                    </Button>
                   </form>
-                </section>
+                </Card>
 
                 <section className="space-y-3 lg:col-span-7">
                   <h2 className="font-display text-2xl font-bold">
                     Published Events ({cms.events.length})
                   </h2>
                   {cms.events.map((ev) => (
-                    <div
+                    <Card
                       key={ev.id}
-                      className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4"
+                      className="flex-row flex-wrap items-center justify-between gap-4 rounded-2xl border-slate-200 bg-white p-4 shadow-none"
                     >
                       <div className="flex items-center gap-4">
                         <img
@@ -1588,8 +1825,10 @@ export default function AdminDashboardPage() {
                       </div>
 
                       <div className="flex items-center gap-2">
-                        <button
+                        <Button
                           type="button"
+                          variant="outline"
+                          size="sm"
                           onClick={() => {
                             setEditingEventId(ev.id);
                             setEvTitle(ev.title);
@@ -1603,20 +1842,22 @@ export default function AdminDashboardPage() {
                             setEvOutcomes(ev.report.outcomes.join("\n"));
                             setEvCoordinator(ev.report.coordinator);
                           }}
-                          className="inline-flex items-center gap-1 rounded-full border border-slate-300 px-3 py-1.5 text-xs font-semibold hover:bg-slate-100"
+                          className="h-auto rounded-full border-slate-300 px-3 py-1.5 text-xs font-semibold hover:bg-slate-100"
                         >
                           <Pencil className="h-3 w-3" />
                           <span>Edit</span>
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                           type="button"
+                          variant="outline"
+                          size="icon-sm"
                           onClick={() => deleteCms("event", ev.id, ev.title)}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-rose-200 text-rose-600 hover:bg-rose-50"
+                          className="rounded-full border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        </Button>
                       </div>
-                    </div>
+                    </Card>
                   ))}
                 </section>
               </div>
@@ -1625,21 +1866,23 @@ export default function AdminDashboardPage() {
             {/* TAB 4: COMMITTEE MANAGER */}
             {tab === "committee" && (
               <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-                <section className="rounded-3xl border border-slate-200 bg-white p-6 lg:col-span-5">
+                <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-6 shadow-none lg:col-span-5">
                   <div className="mb-4 flex items-center justify-between">
                     <h2 className="font-display text-2xl font-bold">
                       {editingMemberId
                         ? "Edit Committee Member"
                         : "Add Committee Member"}
                     </h2>
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="xs"
                       onClick={handleResetCommittee}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-900"
+                      className="text-xs font-semibold text-slate-500 hover:text-slate-900"
                     >
                       <RotateCcw className="h-3 w-3" />
                       <span>Reset Roster</span>
-                    </button>
+                    </Button>
                   </div>
 
                   <form onSubmit={handleSaveMember} className="space-y-3.5">
@@ -1676,16 +1919,17 @@ export default function AdminDashboardPage() {
                             </span>
                           </label>
                           {(mRawPhoto || mPhotoPreview) && (
-                            <button
+                            <Button
                               type="button"
+                              variant="outline"
                               onClick={() =>
                                 setMCropModalSrc(mRawPhoto || mPhotoPreview || null)
                               }
-                              className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 hover:border-slate-500 hover:bg-slate-50"
+                              className="h-auto rounded-full border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 hover:border-slate-500 hover:bg-slate-50"
                             >
                               <Crop className="h-3.5 w-3.5" />
                               <span>Adjust Crop</span>
-                            </button>
+                            </Button>
                           )}
                         </div>
                         <input
@@ -1708,25 +1952,25 @@ export default function AdminDashboardPage() {
                       </div>
                     </div>
 
-                    <input
+                    <Input
                       type="text"
                       required
                       value={mName}
                       onChange={(e) => setMName(e.target.value)}
                       placeholder="Full Name"
-                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                      className="h-auto rounded-xl border-slate-300 px-3.5 py-2 text-sm"
                     />
 
                     <div className="grid grid-cols-2 gap-2.5">
                       <div>
-                        <input
+                        <Input
                           type="text"
                           required
                           list="cms-role-presets"
                           value={mRole}
                           onChange={(e) => setMRole(e.target.value)}
                           placeholder="Role"
-                          className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                          className="h-auto rounded-xl border-slate-300 px-3 py-2 text-sm"
                         />
                         <datalist id="cms-role-presets">
                           <option value="District President" />
@@ -1783,38 +2027,38 @@ export default function AdminDashboardPage() {
                     </div>
 
                     <div className="grid grid-cols-2 gap-2.5">
-                      <input
+                      <Input
                         type="tel"
                         required
                         value={mPhone}
                         onChange={(e) => setMPhone(e.target.value)}
                         placeholder="+91 98470 00000"
-                        className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                        className="h-auto rounded-xl border-slate-300 px-3 py-2 text-sm"
                       />
-                      <input
+                      <Input
                         type="email"
                         required
                         value={mEmail}
                         onChange={(e) => setMEmail(e.target.value)}
                         placeholder="email@msfmalappuram.org"
-                        className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                        className="h-auto rounded-xl border-slate-300 px-3 py-2 text-sm"
                       />
                     </div>
 
                     <div className="grid grid-cols-2 gap-2.5">
-                      <input
+                      <Input
                         type="url"
                         value={mInsta}
                         onChange={(e) => setMInsta(e.target.value)}
                         placeholder="Instagram URL"
-                        className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                        className="h-auto rounded-xl border-slate-300 px-3 py-2 text-xs"
                       />
-                      <input
+                      <Input
                         type="url"
                         value={mFb}
                         onChange={(e) => setMFb(e.target.value)}
                         placeholder="Facebook URL"
-                        className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                        className="h-auto rounded-xl border-slate-300 px-3 py-2 text-xs"
                       />
                     </div>
 
@@ -1832,33 +2076,33 @@ export default function AdminDashboardPage() {
                       ))}
                     </div>
 
-                    <button
+                    <Button
                       type="submit"
-                      className="w-full rounded-full bg-[#056037] px-5 py-3 text-sm font-bold text-white hover:bg-[#0a7f4b]"
+                      className="h-auto w-full rounded-full bg-[#056037] px-5 py-3 text-sm font-bold text-white hover:bg-[#0a7f4b]"
                     >
                       {editingMemberId ? "Update Member" : "Save Member & QR ID"}
-                    </button>
+                    </Button>
                   </form>
-                </section>
+                </Card>
 
                 <section className="space-y-3 lg:col-span-7">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <h2 className="font-display text-2xl font-bold">
                       Committee Directory ({filteredMembers.length})
                     </h2>
-                    <input
+                    <Input
                       type="search"
                       value={memberSearch}
                       onChange={(e) => setMemberSearch(e.target.value)}
                       placeholder="Filter members..."
-                      className="rounded-full border border-slate-300 px-4 py-1.5 text-xs"
+                      className="h-auto w-auto rounded-full border-slate-300 px-4 py-1.5 text-xs"
                     />
                   </div>
                   <div className="max-h-[700px] space-y-2.5 overflow-y-auto pr-1">
                     {filteredMembers.map((m) => (
-                      <div
+                      <Card
                         key={m.id}
-                        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3"
+                        className="flex-row flex-wrap items-center justify-between gap-3 rounded-2xl border-slate-200 bg-white p-3 shadow-none"
                       >
                         <div className="flex items-center gap-3">
                           <div className="h-11 w-11 overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
@@ -1867,10 +2111,10 @@ export default function AdminDashboardPage() {
                           <div>
                             <p className="font-display text-sm font-bold">
                               {m.name}{" "}
-                              <span className="ml-1 inline-flex items-center gap-0.5 font-mono text-[10px] text-rose-700">
+                              <Badge className="ml-1 bg-rose-100 px-1.5 py-0 font-mono text-[10px] font-bold text-rose-700 hover:bg-rose-100">
                                 <Droplet className="h-2.5 w-2.5" />
                                 {m.bloodGroup}
-                              </span>
+                              </Badge>
                             </p>
                             <p className="text-[11px] text-slate-500">
                               {m.role} · {m.constituency} ·{" "}
@@ -1880,8 +2124,10 @@ export default function AdminDashboardPage() {
                         </div>
 
                         <div className="flex items-center gap-2">
-                          <button
+                          <Button
                             type="button"
+                            variant="outline"
+                            size="xs"
                             onClick={() => {
                               setEditingMemberId(m.id);
                               setMName(m.name);
@@ -1898,140 +2144,410 @@ export default function AdminDashboardPage() {
                               setMPhotoData(undefined);
                               setMRawPhoto(m.photoSrc);
                             }}
-                            className="rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold hover:bg-slate-100"
+                            className="h-auto rounded-full border-slate-300 px-3 py-1 text-xs font-semibold hover:bg-slate-100"
                           >
                             Edit
-                          </button>
-                          <button
+                          </Button>
+                          <Button
                             type="button"
+                            variant="outline"
+                            size="icon-xs"
                             onClick={() => handleDeleteMember(m.id, m.name)}
-                            className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-rose-200 text-rose-600 hover:bg-rose-50"
+                            className="h-7 w-7 rounded-full border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
                           >
                             <Trash2 className="h-3 w-3" />
-                          </button>
+                          </Button>
                         </div>
-                      </div>
+                      </Card>
                     ))}
                   </div>
                 </section>
               </div>
             )}
 
-            {/* TAB 5: GALLERY MANAGER */}
-            {tab === "gallery" && (
-              <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-                <section className="rounded-3xl border border-slate-200 bg-white p-6 lg:col-span-5">
-                  <h2 className="font-display text-2xl font-bold">
-                    Bulk Upload &amp; Organize Photos
-                  </h2>
-                  <form onSubmit={handleSaveGallery} className="mt-4 space-y-3.5">
-                    <BulkImageDropzone
-                      queue={galQueue}
-                      onChangeQueue={setGalQueue}
-                      progress={galProgress}
-                      chooseLabel="Select Photos (Single or Multiple)"
-                      hint="Drag & drop an entire event batch or select multiple photos."
-                      aspectClass="aspect-[4/3]"
-                      labelPlaceholder="Photo title"
-                    />
+            {/* TAB 5: GALLERY MANAGER (FOLDERS & BULK UPLOADS) */}
+            {tab === "gallery" && (() => {
+              const folders = cms.galleryFolders ?? [];
+              const activeFolder =
+                folders.find((f) => f.id === selectedFolderId) ?? folders[0] ?? null;
+              const folderPhotos = activeFolder
+                ? cms.gallery.filter(
+                    (p) =>
+                      p.folderId === activeFolder.id ||
+                      (!p.folderId &&
+                        p.album.toLowerCase() === activeFolder.name.toLowerCase()),
+                  )
+                : cms.gallery;
 
-                    <input
-                      type="text"
-                      value={galTitle}
-                      onChange={(e) => setGalTitle(e.target.value)}
-                      placeholder="Shared Title Prefix (optional)"
-                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
-                    />
-
-                    <select
-                      value={galAlbum}
-                      onChange={(e) =>
-                        setGalAlbum(e.target.value as GalleryPhoto["album"])
-                      }
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                    >
-                      <option value="Conventions">Conventions</option>
-                      <option value="Campuses">Campuses</option>
-                      <option value="Haritha">Haritha</option>
-                      <option value="Sahapadi">Sahapadi</option>
-                      <option value="Units">Units</option>
-                    </select>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <input
-                        type="text"
-                        value={galLocation}
-                        onChange={(e) => setGalLocation(e.target.value)}
-                        placeholder="Location"
-                        className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
-                      />
-                      <input
-                        type="text"
-                        value={galDate}
-                        onChange={(e) => setGalDate(e.target.value)}
-                        placeholder="Date"
-                        className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
-                      />
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={Boolean(galProgress) || galQueue.length === 0}
-                      className="w-full rounded-full bg-[#056037] px-5 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      {galProgress
-                        ? `Uploading ${galProgress.done} / ${galProgress.total}...`
-                        : galQueue.length > 1
-                          ? `Upload ${galQueue.length} Photos to ${galAlbum}`
-                          : "Add Photo to Gallery"}
-                    </button>
-                  </form>
-                </section>
-
-                <section className="lg:col-span-7">
-                  <h2 className="mb-4 font-display text-2xl font-bold">
-                    Gallery Archive ({cms.gallery.length})
-                  </h2>
-                  <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-                    {cms.gallery.map((g) => (
-                      <div
-                        key={g.id}
-                        className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-2.5"
-                      >
-                        <img
-                          src={g.src}
-                          alt={g.alt}
-                          className="aspect-[4/3] w-full rounded-xl object-cover"
+              return (
+                <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+                  {/* Left: Create Folder + Bulk Upload Inside Selected Folder */}
+                  <div className="space-y-6 lg:col-span-5">
+                    <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-6 shadow-none">
+                      <h2 className="inline-flex items-center gap-2 font-display text-xl font-bold">
+                        <FolderPlus className="h-5 w-5 text-[#056037]" />
+                        <span>1. Create Gallery Folder / Event</span>
+                      </h2>
+                      <form onSubmit={handleCreateFolder} className="mt-4 space-y-3">
+                        <Input
+                          type="text"
+                          required
+                          value={folderName}
+                          onChange={(e) => setFolderName(e.target.value)}
+                          placeholder="Folder or Event Name (e.g. District Conclave 2026)"
+                          className="h-auto rounded-xl border-slate-300 px-3.5 py-2 text-sm"
                         />
-                        <button
-                          type="button"
-                          onClick={() => deleteCms("gallery", g.id, g.title)}
-                          className="absolute top-4 right-4 inline-flex h-7 w-7 items-center justify-center rounded-full bg-rose-600 text-white shadow"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                        <div className="px-1 pt-2">
-                          <span className="font-mono text-[10px] font-bold uppercase text-[#056037]">
-                            {g.album}
-                          </span>
-                          <p className="truncate text-sm font-bold">{g.title}</p>
-                          <p className="font-mono text-[10px] text-slate-500">
-                            {g.location} · {g.date}
-                          </p>
+                        <div className="grid grid-cols-2 gap-2">
+                          <Input
+                            type="text"
+                            value={folderLocation}
+                            onChange={(e) => setFolderLocation(e.target.value)}
+                            placeholder="Location"
+                            className="h-auto rounded-xl border-slate-300 px-3 py-2 text-xs"
+                          />
+                          <Input
+                            type="text"
+                            value={folderDate}
+                            onChange={(e) => setFolderDate(e.target.value)}
+                            placeholder="Date (e.g. Dec 2026)"
+                            className="h-auto rounded-xl border-slate-300 px-3 py-2 text-xs"
+                          />
                         </div>
-                      </div>
-                    ))}
+                        <Input
+                          type="text"
+                          value={folderDesc}
+                          onChange={(e) => setFolderDesc(e.target.value)}
+                          placeholder="Short description (optional)"
+                          className="h-auto rounded-xl border-slate-300 px-3.5 py-2 text-xs"
+                        />
+                        <Button
+                          type="submit"
+                          className="h-auto w-full rounded-full bg-[#161616] px-5 py-2.5 text-xs font-bold text-white hover:bg-slate-800"
+                        >
+                          Create Folder
+                        </Button>
+                      </form>
+                    </Card>
+
+                    <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-6 shadow-none">
+                      <h2 className="inline-flex items-center gap-2 font-display text-xl font-bold">
+                        <FolderOpen className="h-5 w-5 text-[#1453d4]" />
+                        <span>2. Upload Photos Inside Folder</span>
+                      </h2>
+
+                      {folders.length === 0 ? (
+                        <Card className="mt-4 gap-0 rounded-2xl border-dashed border-slate-300 bg-slate-50 p-5 text-center text-xs text-slate-600 shadow-none">
+                          Create your first folder / event above to upload organized photos inside it.
+                        </Card>
+                      ) : (
+                        <form onSubmit={handleSaveGallery} className="mt-4 space-y-3.5">
+                          <div>
+                            <Label className="text-[11px] font-bold text-slate-600">
+                              Destination Folder
+                            </Label>
+                            <select
+                              value={activeFolder?.id || ""}
+                              onChange={(e) => {
+                                const nextId = e.target.value;
+                                setSelectedFolderId(nextId);
+                                setSelectedGalleryIds([]);
+                                const found = folders.find((f) => f.id === nextId);
+                                if (found) {
+                                  setGalLocation(found.location || "Malappuram");
+                                  setGalDate(found.date || "Dec 2026");
+                                }
+                              }}
+                              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold"
+                            >
+                              {folders.map((f) => (
+                                <option key={f.id} value={f.id}>
+                                  {f.name} ({f.date || "2026"})
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <BulkImageDropzone
+                            queue={galQueue}
+                            onChangeQueue={setGalQueue}
+                            progress={galProgress}
+                            chooseLabel="Select Photos for Folder"
+                            hint={`Photos will upload inside "${activeFolder?.name}".`}
+                            aspectClass="aspect-[4/3]"
+                            labelPlaceholder="Photo caption / title"
+                          />
+
+                          <Input
+                            type="text"
+                            value={galTitle}
+                            onChange={(e) => setGalTitle(e.target.value)}
+                            placeholder="Shared Title Prefix (optional)"
+                            className="h-auto rounded-xl border-slate-300 px-3.5 py-2 text-sm"
+                          />
+
+                          <div className="grid grid-cols-2 gap-2">
+                            <Input
+                              type="text"
+                              value={galLocation}
+                              onChange={(e) => setGalLocation(e.target.value)}
+                              placeholder="Location"
+                              className="h-auto rounded-xl border-slate-300 px-3 py-2 text-xs"
+                            />
+                            <Input
+                              type="text"
+                              value={galDate}
+                              onChange={(e) => setGalDate(e.target.value)}
+                              placeholder="Date"
+                              className="h-auto rounded-xl border-slate-300 px-3 py-2 text-xs"
+                            />
+                          </div>
+
+                          <Button
+                            type="submit"
+                            disabled={
+                              Boolean(galProgress) ||
+                              galQueue.length === 0 ||
+                              !activeFolder
+                            }
+                            className="h-auto w-full rounded-full bg-[#056037] px-5 py-3 text-sm font-bold text-white hover:bg-[#0a7f4b]"
+                          >
+                            {galProgress
+                              ? `Uploading ${galProgress.done} / ${galProgress.total}...`
+                              : galQueue.length > 1
+                                ? `Upload ${galQueue.length} Photos to ${activeFolder?.name}`
+                                : `Add Photo to ${activeFolder?.name}`}
+                          </Button>
+                        </form>
+                      )}
+                    </Card>
                   </div>
-                </section>
-              </div>
-            )}
+
+                  {/* Right: Folder Cards & Organized Photos */}
+                  <div className="space-y-6 lg:col-span-7">
+                    <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-6 shadow-none">
+                      <h2 className="mb-4 font-display text-2xl font-bold">
+                        Event Folders ({folders.length})
+                      </h2>
+
+                      {folders.length === 0 ? (
+                        <p className="text-xs text-slate-500">
+                          No folders yet. Create one on the left to begin organizing.
+                        </p>
+                      ) : (
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          {folders.map((folder) => {
+                            const count = cms.gallery.filter(
+                              (p) =>
+                                p.folderId === folder.id ||
+                                (!p.folderId &&
+                                  p.album.toLowerCase() ===
+                                    folder.name.toLowerCase()),
+                            ).length;
+                            const isSelected = activeFolder?.id === folder.id;
+                            return (
+                              <Card
+                                key={folder.id}
+                                className={`flex-row items-center justify-between gap-3 rounded-2xl p-3 shadow-none transition ${
+                                  isSelected
+                                    ? "border-[#056037] bg-emerald-50/60"
+                                    : "border-slate-200 bg-slate-50/50 hover:border-slate-300"
+                                }`}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedFolderId(folder.id);
+                                    setSelectedGalleryIds([]);
+                                    setGalLocation(
+                                      folder.location || "Malappuram",
+                                    );
+                                    setGalDate(folder.date || "Dec 2026");
+                                  }}
+                                  className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                                >
+                                  <div className="flex h-12 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white">
+                                    {folder.coverSrc ? (
+                                      <img
+                                        src={folder.coverSrc}
+                                        alt={folder.name}
+                                        className="h-full w-full object-cover"
+                                      />
+                                    ) : (
+                                      <Folder className="h-5 w-5 text-[#056037]" />
+                                    )}
+                                  </div>
+                                  <div className="min-w-0">
+                                    <p className="truncate font-display text-sm font-bold text-[#0f172a]">
+                                      {folder.name}
+                                    </p>
+                                    <p className="font-mono text-[10px] text-slate-500">
+                                      {count} {count === 1 ? "photo" : "photos"} ·{" "}
+                                      {folder.date || "2026"}
+                                    </p>
+                                  </div>
+                                </button>
+
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="icon-sm"
+                                  aria-label={`Delete folder ${folder.name}`}
+                                  onClick={() =>
+                                    deleteCms(
+                                      "galleryFolder",
+                                      folder.id,
+                                      folder.name,
+                                    )
+                                  }
+                                  className="shrink-0 rounded-full border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </Card>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </Card>
+
+                    <section>
+                      <div className="mb-4 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <h2 className="font-display text-2xl font-bold">
+                            {activeFolder
+                              ? `${activeFolder.name} (${folderPhotos.length})`
+                              : `Gallery Archive (${cms.gallery.length})`}
+                          </h2>
+                        </div>
+
+                        {(() => {
+                          const visibleSelected = folderPhotos
+                            .filter((g) => selectedGalleryIds.includes(g.id))
+                            .map((g) => g.id);
+                          return (
+                            <SelectionActionBar
+                              totalCount={folderPhotos.length}
+                              selectedCount={visibleSelected.length}
+                              busy={bulkDeletingKind === "gallery"}
+                              itemNoun="photo"
+                              onSelectAll={() =>
+                                setSelectedGalleryIds(
+                                  folderPhotos.map((g) => g.id),
+                                )
+                              }
+                              onClear={() => setSelectedGalleryIds([])}
+                              onDeleteSelected={() =>
+                                handleBulkDelete(
+                                  "gallery",
+                                  visibleSelected,
+                                  () => setSelectedGalleryIds([]),
+                                )
+                              }
+                            />
+                          );
+                        })()}
+                      </div>
+
+                      {folderPhotos.length === 0 ? (
+                        <Card className="gap-0 rounded-3xl border-dashed border-slate-300 bg-white p-10 text-center text-xs text-slate-500 shadow-none">
+                          {activeFolder
+                            ? `No photos inside "${activeFolder.name}" yet. Upload photos from the form on the left.`
+                            : "Select or create a folder to manage photos."}
+                        </Card>
+                      ) : (
+                        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+                          {folderPhotos.map((g) => {
+                            const isChecked = selectedGalleryIds.includes(g.id);
+                            return (
+                              <Card
+                                key={g.id}
+                                className={`relative gap-0 overflow-hidden rounded-2xl bg-white p-2.5 shadow-none transition ${
+                                  isChecked
+                                    ? "border-[#056037] bg-emerald-50/30 ring-2 ring-[#056037]/30"
+                                    : "border-slate-200"
+                                }`}
+                              >
+                                <button
+                                  type="button"
+                                  role="checkbox"
+                                  aria-checked={isChecked}
+                                  aria-label={`Select photo ${g.location} ${g.date}`}
+                                  onClick={() =>
+                                    setSelectedGalleryIds((prev) =>
+                                      toggleSelectionId(prev, g.id),
+                                    )
+                                  }
+                                  className={`absolute top-4 left-4 z-10 inline-flex h-7 w-7 items-center justify-center rounded-lg border shadow transition ${
+                                    isChecked
+                                      ? "border-[#056037] bg-[#056037] text-white"
+                                      : "border-slate-300 bg-white/95 text-transparent hover:border-[#056037]"
+                                  }`}
+                                >
+                                  <Check className="h-4 w-4" />
+                                </button>
+                                <img
+                                  src={g.src}
+                                  alt={g.alt}
+                                  onClick={() =>
+                                    setSelectedGalleryIds((prev) =>
+                                      toggleSelectionId(prev, g.id),
+                                    )
+                                  }
+                                  className="aspect-[4/3] w-full cursor-pointer rounded-xl object-cover"
+                                />
+                                <Button
+                                  type="button"
+                                  variant="destructive"
+                                  size="icon-xs"
+                                  aria-label={`Delete photo ${g.location} ${g.date}`}
+                                  onClick={() =>
+                                    deleteCms("gallery", g.id, "photo")
+                                  }
+                                  className="absolute top-4 right-4 h-7 w-7 rounded-full bg-rose-600 text-white shadow hover:bg-rose-700"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                                <div className="px-1 pt-2">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <p className="truncate font-mono text-[10px] text-slate-500">
+                                      {g.location} · {g.date}
+                                    </p>
+                                    {activeFolder &&
+                                      activeFolder.coverSrc !== g.src && (
+                                        <Button
+                                          type="button"
+                                          variant="link"
+                                          size="xs"
+                                          onClick={() =>
+                                            handleSetFolderCover(
+                                              activeFolder,
+                                              g.src,
+                                            )
+                                          }
+                                          className="h-auto shrink-0 p-0 font-mono text-[10px] font-bold text-[#056037]"
+                                        >
+                                          Set Cover
+                                        </Button>
+                                      )}
+                                  </div>
+                                </div>
+                              </Card>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </section>
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* TAB 6: CONSTITUENCIES, PANCHAYATHS & UNIT PERFORMANCE */}
             {tab === "units" && (
               <div className="space-y-8">
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                   {/* Create Constituency */}
-                  <section className="rounded-3xl border border-slate-200 bg-white p-6">
+                  <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-6 shadow-none">
                     <h2 className="font-display text-xl font-bold">
                       Create Constituency
                     </h2>
@@ -2039,19 +2555,19 @@ export default function AdminDashboardPage() {
                       onSubmit={handleCreateConstituency}
                       className="mt-4 space-y-3"
                     >
-                      <input
+                      <Input
                         type="text"
                         required
                         value={newConstName}
                         onChange={(e) => setNewConstName(e.target.value)}
                         placeholder="Constituency Name"
-                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                        className="h-auto rounded-xl border-slate-300 px-3 py-2 text-sm"
                       />
                       <div>
-                        <label className="mb-1 block text-xs font-bold text-slate-600">
+                        <Label className="mb-1 text-xs font-bold text-slate-600">
                           Target Units
-                        </label>
-                        <input
+                        </Label>
+                        <Input
                           type="number"
                           min={1}
                           value={newConstTarget}
@@ -2059,20 +2575,20 @@ export default function AdminDashboardPage() {
                             setNewConstTarget(Number(e.target.value))
                           }
                           placeholder="Target units"
-                          className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                          className="h-auto rounded-xl border-slate-300 px-3 py-2 text-sm"
                         />
                       </div>
-                      <button
+                      <Button
                         type="submit"
-                        className="w-full rounded-full bg-[#056037] py-2.5 text-xs font-bold text-white"
+                        className="h-auto w-full rounded-full bg-[#056037] py-2.5 text-xs font-bold text-white hover:bg-[#0a7f4b]"
                       >
                         Save Constituency
-                      </button>
+                      </Button>
                     </form>
-                  </section>
+                  </Card>
 
                   {/* Add Panchayath / Municipality */}
-                  <section className="rounded-3xl border border-slate-200 bg-white p-6">
+                  <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-6 shadow-none">
                     <h2 className="font-display text-xl font-bold">
                       Add Panchayath / Municipality
                     </h2>
@@ -2093,13 +2609,13 @@ export default function AdminDashboardPage() {
                       </select>
 
                       <div className="grid grid-cols-2 gap-2">
-                        <input
+                        <Input
                           type="text"
                           required
                           value={panName}
                           onChange={(e) => setPanName(e.target.value)}
                           placeholder="Local body name"
-                          className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                          className="h-auto rounded-xl border-slate-300 px-3 py-2 text-sm"
                         />
                         <select
                           value={panKind}
@@ -2118,35 +2634,35 @@ export default function AdminDashboardPage() {
                       </div>
 
                       <div className="grid grid-cols-2 gap-2">
-                        <input
+                        <Input
                           type="number"
                           min={0}
                           value={panFormed}
                           onChange={(e) => setPanFormed(Number(e.target.value))}
                           placeholder="Formed"
-                          className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                          className="h-auto rounded-xl border-slate-300 px-3 py-2 text-sm"
                         />
-                        <input
+                        <Input
                           type="number"
                           min={1}
                           value={panTarget}
                           onChange={(e) => setPanTarget(Number(e.target.value))}
                           placeholder="Target"
-                          className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                          className="h-auto rounded-xl border-slate-300 px-3 py-2 text-sm"
                         />
                       </div>
 
-                      <button
+                      <Button
                         type="submit"
-                        className="w-full rounded-full bg-[#161616] py-2.5 text-xs font-bold text-white"
+                        className="h-auto w-full rounded-full bg-[#161616] py-2.5 text-xs font-bold text-white hover:bg-slate-800"
                       >
                         Add Local Body
-                      </button>
+                      </Button>
                     </form>
-                  </section>
+                  </Card>
 
                   {/* Log Unit Conference */}
-                  <section className="rounded-3xl border border-slate-200 bg-white p-6">
+                  <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-6 shadow-none">
                     <h2 className="font-display text-xl font-bold">
                       Log Unit Conference
                     </h2>
@@ -2154,13 +2670,13 @@ export default function AdminDashboardPage() {
                       onSubmit={handleSaveConference}
                       className="mt-4 space-y-3"
                     >
-                      <input
+                      <Input
                         type="text"
                         required
                         value={ucName}
                         onChange={(e) => setUcName(e.target.value)}
                         placeholder="Unit / Campus Name"
-                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                        className="h-auto rounded-xl border-slate-300 px-3 py-2 text-sm"
                       />
                       <div className="grid grid-cols-2 gap-2">
                         <select
@@ -2194,30 +2710,30 @@ export default function AdminDashboardPage() {
                         </select>
                       </div>
                       <div className="grid grid-cols-3 gap-2">
-                        <input
+                        <Input
                           type="text"
                           required
                           value={ucPresident}
                           onChange={(e) => setUcPresident(e.target.value)}
                           placeholder="President"
-                          className="rounded-xl border border-slate-300 px-2.5 py-2 text-xs"
+                          className="h-auto rounded-xl border-slate-300 px-2.5 py-2 text-xs"
                         />
-                        <input
+                        <Input
                           type="text"
                           required
                           value={ucSecretary}
                           onChange={(e) => setUcSecretary(e.target.value)}
                           placeholder="Secretary"
-                          className="rounded-xl border border-slate-300 px-2.5 py-2 text-xs"
+                          className="h-auto rounded-xl border-slate-300 px-2.5 py-2 text-xs"
                         />
-                        <input
+                        <Input
                           type="number"
                           min={10}
                           value={ucDelegates}
                           onChange={(e) =>
                             setUcDelegates(Number(e.target.value))
                           }
-                          className="rounded-xl border border-slate-300 px-2.5 py-2 text-xs"
+                          className="h-auto rounded-xl border-slate-300 px-2.5 py-2 text-xs"
                         />
                       </div>
                       <div className="flex items-center justify-between gap-2">
@@ -2238,19 +2754,19 @@ export default function AdminDashboardPage() {
                           }}
                           className="sr-only"
                         />
-                        <button
+                        <Button
                           type="submit"
-                          className="rounded-full bg-[#1453d4] px-4 py-2 text-xs font-bold text-white"
+                          className="h-auto rounded-full bg-[#1453d4] px-4 py-2 text-xs font-bold text-white hover:bg-[#1e40af]"
                         >
                           Publish Conference
-                        </button>
+                        </Button>
                       </div>
                     </form>
-                  </section>
+                  </Card>
                 </div>
 
                 {/* Panchayath & Unit Performance Monitor Table */}
-                <section className="rounded-3xl border border-slate-200 bg-white p-6">
+                <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-6 shadow-none">
                   <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
                     <div>
                       <h2 className="inline-flex items-center gap-2 font-display text-2xl font-bold">
@@ -2316,48 +2832,49 @@ export default function AdminDashboardPage() {
                               </td>
                               <td className="py-3 pr-4">
                                 <div className="flex items-center gap-2.5">
-                                  <div className="h-2 w-24 overflow-hidden rounded-full bg-slate-100">
-                                    <div
-                                      className="h-full rounded-full bg-[#056037]"
-                                      style={{ width: `${pct}%` }}
-                                    />
-                                  </div>
+                                  <Progress
+                                    value={pct}
+                                    className="h-2 w-24 bg-slate-100 [&>[data-slot=progress-indicator]]:bg-[#056037]"
+                                  />
                                   <span className="font-mono font-semibold">
                                     {p.formedUnits}/{p.targetUnits}
                                   </span>
                                 </div>
                               </td>
                               <td className="py-3 pr-4">
-                                <span
-                                  className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold ${
+                                <Badge
+                                  className={`px-2.5 py-0.5 font-mono text-[10px] font-bold ${
                                     p.status === "Completed"
-                                      ? "bg-emerald-100 text-emerald-800"
+                                      ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-100"
                                       : p.status === "On Track"
-                                        ? "bg-blue-100 text-blue-800"
-                                        : "bg-amber-100 text-amber-800"
+                                        ? "bg-blue-100 text-blue-800 hover:bg-blue-100"
+                                        : "bg-amber-100 text-amber-800 hover:bg-amber-100"
                                   }`}
                                 >
                                   {p.status}
-                                </span>
+                                </Badge>
                               </td>
                               <td className="py-3 text-right">
                                 <div className="inline-flex items-center gap-1.5">
-                                  <button
+                                  <Button
                                     type="button"
+                                    variant="outline"
+                                    size="icon-xs"
                                     onClick={() => stepPanchayath(p, -1)}
                                     aria-label={`Decrease units for ${p.name}`}
-                                    className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 hover:bg-slate-100"
+                                    className="h-7 w-7 rounded-full border-slate-200 hover:bg-slate-100"
                                   >
                                     <Minus className="h-3 w-3" />
-                                  </button>
-                                  <button
+                                  </Button>
+                                  <Button
                                     type="button"
+                                    size="icon-xs"
                                     onClick={() => stepPanchayath(p, 1)}
                                     aria-label={`Increase units for ${p.name}`}
-                                    className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#056037] text-white hover:bg-[#0a7f4b]"
+                                    className="h-7 w-7 rounded-full bg-[#056037] text-white hover:bg-[#0a7f4b]"
                                   >
                                     <Plus className="h-3 w-3" />
-                                  </button>
+                                  </Button>
                                 </div>
                               </td>
                             </tr>
@@ -2366,7 +2883,7 @@ export default function AdminDashboardPage() {
                       </tbody>
                     </table>
                   </div>
-                </section>
+                </Card>
               </div>
             )}
           </>

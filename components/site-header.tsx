@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowRight, Menu, Moon, Sun, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 export interface SiteHeaderProps {
   onOpenJoin: () => void;
@@ -83,27 +84,30 @@ export function SiteHeader({ onOpenJoin }: SiteHeaderProps) {
 
         {/* Right Controls */}
         <div className="flex items-center gap-2.5">
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="icon"
             onClick={toggleTheme}
             aria-label={
               theme === "dark" ? "Switch to light mode" : "Switch to dark mode"
             }
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full border-[1.5px] border-[var(--surface-border)] bg-[var(--surface-card)] text-[var(--ink-primary)] transition hover:border-[#141414] dark:hover:border-white/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring-focus)]"
+            className="rounded-full border-[1.5px] border-[var(--surface-border)] bg-[var(--surface-card)] text-[var(--ink-primary)] hover:border-[#141414] dark:hover:border-white/50"
           >
             {theme === "dark" ? (
               <Sun className="h-4 w-4" aria-hidden="true" />
             ) : (
               <Moon className="h-4 w-4" aria-hidden="true" />
             )}
-          </button>
+          </Button>
 
-          <button
+          <Button
             type="button"
+            variant="outline"
             onClick={() => setDrawerOpen((prev) => !prev)}
             aria-expanded={drawerOpen}
             aria-controls="msf-nav-drawer"
-            className="inline-flex items-center gap-2.5 rounded-full border-[1.5px] border-[#141414] bg-[var(--surface-card)] py-1 pr-1 pl-4 text-xs font-bold text-[var(--ink-primary)] transition hover:bg-[var(--surface-muted)] dark:border-white/30 lg:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring-focus)]"
+            className="h-auto gap-2.5 rounded-full border-[1.5px] border-[#141414] bg-[var(--surface-card)] py-1 pr-1 pl-4 text-xs font-bold text-[var(--ink-primary)] hover:bg-[var(--surface-muted)] dark:border-white/30 lg:hidden"
           >
             <span>Menu</span>
             <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#e1341e] text-white">
@@ -113,7 +117,7 @@ export function SiteHeader({ onOpenJoin }: SiteHeaderProps) {
                 <Menu className="h-3.5 w-3.5" aria-hidden="true" />
               )}
             </span>
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -162,17 +166,17 @@ export function SiteHeader({ onOpenJoin }: SiteHeaderProps) {
               </Link>
             </nav>
 
-            <button
+            <Button
               type="button"
               onClick={() => {
                 setDrawerOpen(false);
                 onOpenJoin();
               }}
-              className="inline-flex items-center justify-center gap-2 rounded-full bg-[#e1341e] px-5 py-2.5 text-xs font-bold text-white transition hover:bg-[#c82315]"
+              className="h-auto gap-2 rounded-full bg-[#e1341e] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#c82315]"
             >
               <span>Join MSF Unit</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
+            </Button>
           </div>
         </div>
       )}

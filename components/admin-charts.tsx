@@ -1,6 +1,9 @@
 import * as React from "react";
 import type { EventItem } from "@/data/msf-data";
 import type { ConstituencyRecord, PanchayathRecord } from "@/lib/cms-db";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
 
 function parseAttendance(att: string): number {
   const digits = att.replace(/,/g, "").match(/\d+/);
@@ -127,12 +130,17 @@ export function PanchayathStatusBars({
                 {formed} units · {pct}%
               </span>
             </div>
-            <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
-              <div
-                className={`h-full rounded-full ${b.barClass} transition-all duration-500`}
-                style={{ width: `${pct}%` }}
-              />
-            </div>
+            <Progress
+              value={pct}
+              className="h-2.5 bg-slate-100 [&>[data-slot=progress-indicator]]:bg-current"
+              style={{
+                color: b.barClass.includes("emerald")
+                  ? "#059669"
+                  : b.barClass.includes("1453d4")
+                    ? "#1453d4"
+                    : "#f59e0b",
+              }}
+            />
           </div>
         );
       })}
@@ -193,12 +201,10 @@ export function EventStatsChart({ events }: { events: EventItem[] }) {
                 {c.delegates.toLocaleString()} delegates
               </span>
             </div>
-            <div className="h-3 w-full overflow-hidden rounded-full bg-slate-100">
-              <div
-                className="h-full rounded-full bg-[#1453d4] transition-all duration-500"
-                style={{ width: `${w}%` }}
-              />
-            </div>
+            <Progress
+              value={w}
+              className="h-3 bg-slate-100 [&>[data-slot=progress-indicator]]:bg-[#1453d4]"
+            />
           </div>
         );
       })}
@@ -230,42 +236,42 @@ export function ConstituencyComparisonChart({
           (p) => p.constituencyId === c.id,
         ).length;
         return (
-          <div
+          <Card
             key={c.id}
-            className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5"
+            className="gap-0 rounded-2xl border-slate-200 bg-slate-50/70 p-3.5 shadow-none"
           >
             <div className="flex items-center justify-between">
               <span className="font-display text-sm font-bold text-[#0f172a]">
                 {c.name}
               </span>
-              <span
-                className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold ${
+              <Badge
+                className={`px-2 py-0.5 font-mono text-[10px] font-bold ${
                   pct >= 75
-                    ? "bg-emerald-100 text-emerald-800"
+                    ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-100"
                     : pct >= 55
-                      ? "bg-blue-100 text-blue-800"
-                      : "bg-amber-100 text-amber-800"
+                      ? "bg-blue-100 text-blue-800 hover:bg-blue-100"
+                      : "bg-amber-100 text-amber-800 hover:bg-amber-100"
                 }`}
               >
                 {pct}%
-              </span>
+              </Badge>
             </div>
             <p className="mt-0.5 font-mono text-[10px] text-slate-500">
               {c.charteredUnits}/{c.targetUnits} units · {pCount} local bodies
             </p>
-            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
-              <div
-                className={`h-full rounded-full ${
+            <Progress
+              value={pct}
+              className="mt-2 h-1.5 bg-slate-200 [&>[data-slot=progress-indicator]]:bg-current"
+              style={{
+                color:
                   pct >= 75
-                    ? "bg-emerald-600"
+                    ? "#059669"
                     : pct >= 55
-                      ? "bg-[#1453d4]"
-                      : "bg-amber-500"
-                }`}
-                style={{ width: `${pct}%` }}
-              />
-            </div>
-          </div>
+                      ? "#1453d4"
+                      : "#f59e0b",
+              }}
+            />
+          </Card>
         );
       })}
     </div>

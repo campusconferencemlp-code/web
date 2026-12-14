@@ -4,6 +4,8 @@ import * as React from "react";
 import Link from "next/link";
 import { INSTAGRAM_URL } from "@/data/msf-data";
 import { JoinModal } from "@/components/join-modal";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
 
 export function SiteFooter() {
   const [joinOpen, setJoinOpen] = React.useState(false);
@@ -39,13 +41,13 @@ export function SiteFooter() {
           {/* Top-right Support Row */}
           <div className="mb-10 flex flex-wrap items-center justify-end gap-3 text-xs sm:text-sm">
             <span className="text-white/80">Need help? Please contact</span>
-            <button
+            <Button
               type="button"
               onClick={() => openModal("Vidya Helpdesk")}
-              className="rounded-full bg-[#f5cf00] px-4 py-1.5 text-xs font-bold text-[#111111] transition hover:bg-[#ffe033] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              className="h-auto rounded-full bg-[#f5cf00] px-4 py-1.5 text-xs font-bold text-[#111111] hover:bg-[#ffe033]"
             >
               Support
-            </button>
+            </Button>
           </div>
 
           {/* Main 2-Column Editorial Split */}
@@ -66,7 +68,7 @@ export function SiteFooter() {
                 </span>
               </Link>
 
-              <hr className="my-7 border-white/25" />
+              <Separator className="my-7 bg-white/25" />
 
               <p className="font-display text-2xl leading-snug font-bold tracking-tight text-white sm:text-[1.7rem]">
                 Unit Campaign 2026
@@ -74,15 +76,16 @@ export function SiteFooter() {
                 Down Hill, Malappuram
               </p>
 
-              <hr className="my-7 border-white/25" />
+              <Separator className="my-7 bg-white/25" />
 
-              <button
+              <Button
                 type="button"
+                variant="outline"
                 onClick={() => openModal("College Unit")}
-                className="inline-flex min-w-[220px] items-center justify-center rounded-full border border-white/45 px-9 py-3.5 text-sm font-semibold text-white transition hover:border-white hover:bg-white hover:text-[#161616] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f5cf00]"
+                className="h-auto min-w-[220px] rounded-full border-white/45 bg-transparent px-9 py-3.5 text-sm font-semibold text-white hover:border-white hover:bg-white hover:text-[#161616]"
               >
                 Register Now
-              </button>
+              </Button>
             </div>
 
             {/* Right Column: Organization Title + Address + Phones + Email */}

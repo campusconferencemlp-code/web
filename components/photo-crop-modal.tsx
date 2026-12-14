@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Check, Crop, RotateCw, ZoomIn, ZoomOut, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 export type CropAspectKey = "stamp" | "square" | "portrait";
 
@@ -269,14 +270,16 @@ export function PhotoCropModal({
           </h2>
         </div>
 
-        <button
+        <Button
           type="button"
+          variant="outline"
+          size="icon-sm"
           onClick={() => dialogRef.current?.close()}
           aria-label="Cancel crop"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+          className="rounded-full border-slate-200 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
         >
           <X className="h-4 w-4" />
-        </button>
+        </Button>
       </div>
 
       <div className="space-y-4 p-6">
@@ -284,36 +287,38 @@ export function PhotoCropModal({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap gap-1.5">
             {(Object.keys(ASPECT_PRESETS) as CropAspectKey[]).map((key) => (
-              <button
+              <Button
                 key={key}
                 type="button"
+                variant={aspect === key ? "default" : "outline"}
                 onClick={() => {
                   setAspect(key);
                   setPan({ x: 0, y: 0 });
                 }}
-                className={`rounded-full px-3 py-1 text-xs font-bold transition ${
+                className={`h-auto rounded-full px-3 py-1 text-xs font-bold ${
                   aspect === key
-                    ? "bg-[#161616] text-white"
-                    : "border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                    ? "bg-[#161616] text-white hover:bg-[#161616]/90"
+                    : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
                 }`}
               >
                 {ASPECT_PRESETS[key].label}
-              </button>
+              </Button>
             ))}
           </div>
 
-          <button
+          <Button
             type="button"
+            variant="outline"
             onClick={() => {
               const nextRot = (rotation + 90) % 360;
               setRotation(nextRot);
               setPan((p) => clampPan(p.x, p.y, zoom, nextRot));
             }}
-            className="inline-flex items-center gap-1 rounded-full border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+            className="h-auto rounded-full border-slate-200 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
           >
             <RotateCw className="h-3.5 w-3.5" />
             <span>Rotate</span>
-          </button>
+          </Button>
         </div>
 
         {/* Interactive drag-to-pan crop stage */}
@@ -389,18 +394,20 @@ export function PhotoCropModal({
 
         {/* Zoom controls */}
         <div className="flex items-center gap-3">
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="icon-sm"
             aria-label="Zoom out"
             onClick={() => {
               const next = Math.max(1, Math.round((zoom - 0.15) * 100) / 100);
               setZoom(next);
               setPan((p) => clampPan(p.x, p.y, next, rotation));
             }}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-700 hover:bg-slate-100"
+            className="rounded-full border-slate-200 text-slate-700 hover:bg-slate-100"
           >
             <ZoomOut className="h-4 w-4" />
-          </button>
+          </Button>
 
           <input
             type="range"
@@ -417,18 +424,20 @@ export function PhotoCropModal({
             className="h-2 flex-1 cursor-pointer accent-[#056037]"
           />
 
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="icon-sm"
             aria-label="Zoom in"
             onClick={() => {
               const next = Math.min(3.5, Math.round((zoom + 0.15) * 100) / 100);
               setZoom(next);
               setPan((p) => clampPan(p.x, p.y, next, rotation));
             }}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-700 hover:bg-slate-100"
+            className="rounded-full border-slate-200 text-slate-700 hover:bg-slate-100"
           >
             <ZoomIn className="h-4 w-4" />
-          </button>
+          </Button>
 
           <span className="w-12 text-right font-mono text-xs font-bold text-slate-600">
             {zoom.toFixed(2)}×
@@ -437,8 +446,10 @@ export function PhotoCropModal({
 
         {/* Footer actions */}
         <div className="flex items-center justify-between border-t border-slate-200 pt-4">
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="xs"
             onClick={() => {
               setZoom(1.1);
               setPan({ x: 0, y: 0 });
@@ -447,25 +458,26 @@ export function PhotoCropModal({
             className="text-xs font-semibold text-slate-500 hover:text-slate-900"
           >
             Reset framing
-          </button>
+          </Button>
 
           <div className="flex items-center gap-2.5">
-            <button
+            <Button
               type="button"
+              variant="outline"
               onClick={() => dialogRef.current?.close()}
-              className="rounded-full border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100"
+              className="h-auto rounded-full border-slate-200 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100"
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               disabled={!loaded}
               onClick={handleApplyCrop}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#056037] px-5 py-2 text-xs font-bold text-white hover:bg-[#0a7f4b] disabled:opacity-50"
+              className="h-auto rounded-full bg-[#056037] px-5 py-2 text-xs font-bold text-white hover:bg-[#0a7f4b]"
             >
               <Check className="h-3.5 w-3.5" />
               <span>Apply Crop</span>
-            </button>
+            </Button>
           </div>
         </div>
       </div>

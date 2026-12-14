@@ -29,6 +29,10 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { JoinModal } from "@/components/join-modal";
 import { FilmReel, type ReelItem } from "@/components/ui/film-reel";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
 
 const ARCHIVE_REEL_ITEMS: ReelItem[] = DISTRICT_ARCHIVE_LEADERS.map((leader) => ({
   src: leader.photoSrc,
@@ -106,41 +110,38 @@ export function MsfPortal({
 
     if (!cleanHref || cleanHref === "#join") {
       return (
-        <button
+        <Button
           type="button"
           onClick={() => openJoinWith()}
           className={className}
         >
           {content}
-        </button>
+        </Button>
       );
     }
 
     if (/^https?:\/\//i.test(cleanHref)) {
       return (
-        <a
-          href={cleanHref}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={className}
-        >
-          {content}
-        </a>
+        <Button asChild className={className}>
+          <a href={cleanHref} target="_blank" rel="noopener noreferrer">
+            {content}
+          </a>
+        </Button>
       );
     }
 
     if (cleanHref.startsWith("#")) {
       return (
-        <a href={cleanHref} className={className}>
-          {content}
-        </a>
+        <Button asChild className={className}>
+          <a href={cleanHref}>{content}</a>
+        </Button>
       );
     }
 
     return (
-      <Link href={cleanHref} className={className}>
-        {content}
-      </Link>
+      <Button asChild className={className}>
+        <Link href={cleanHref}>{content}</Link>
+      </Button>
     );
   };
 
@@ -444,7 +445,7 @@ export function MsfPortal({
                 {renderConfiguredCta(
                   aboutData.heroCtaLabel?.trim() || "Join MSF Unit",
                   aboutData.heroCtaHref?.trim() || "#join",
-                  "inline-flex items-center gap-2 rounded-full bg-[#e1341e] px-6 py-3 text-xs font-bold text-white shadow-xs transition hover:bg-[#c82315] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#161616]",
+                  "h-auto rounded-full bg-[#e1341e] px-6 py-3 text-xs font-bold text-white shadow-xs hover:bg-[#c82315] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#161616]",
                   true,
                 )}
               </div>
@@ -531,7 +532,7 @@ export function MsfPortal({
                 </p>
               </div>
 
-              <div className="w-full max-w-md rounded-2xl border-[1.5px] border-[#141414] bg-white px-5 py-3 shadow-2xs">
+              <Card className="w-full max-w-md gap-0 rounded-2xl border-[1.5px] border-[#141414] bg-white px-5 py-3 shadow-2xs">
                 <div className="flex items-center justify-between text-xs font-bold text-[#141414]">
                   <span>District Unit Campaign</span>
                   <span>
@@ -541,26 +542,21 @@ export function MsfPortal({
                     % Formed
                   </span>
                 </div>
-                <div
-                  aria-hidden="true"
-                  className="mt-2 h-3 w-full overflow-hidden rounded-full bg-slate-200"
-                >
-                  <div
-                    className="h-full rounded-full bg-[#e1341e] transition-all duration-500"
-                    style={{
-                      width: `${unitTarget > 0
-                        ? Math.min(100, Math.round((formedUnits / unitTarget) * 100))
-                        : 0
-                        }%`,
-                    }}
-                  />
-                </div>
-              </div>
+                <Progress
+                  aria-label="District unit campaign progress"
+                  value={
+                    unitTarget > 0
+                      ? Math.min(100, Math.round((formedUnits / unitTarget) * 100))
+                      : 0
+                  }
+                  className="mt-2 h-3 bg-slate-200 [&>[data-slot=progress-indicator]]:rounded-full [&>[data-slot=progress-indicator]]:bg-[#e1341e]"
+                />
+              </Card>
 
               {renderConfiguredCta(
                 aboutData.campaignCtaLabel?.trim() || "Explore Unit Tally",
                 aboutData.campaignCtaHref?.trim() || "/units",
-                "inline-flex shrink-0 items-center justify-center rounded-full bg-white px-6 py-2.5 text-xs font-bold text-[#141414] shadow-xs transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#141414]",
+                "h-auto shrink-0 rounded-full bg-white px-6 py-2.5 text-xs font-bold text-[#141414] shadow-xs hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#141414]",
               )}
             </div>
           </div>
@@ -623,40 +619,47 @@ export function MsfPortal({
                 </h2>
 
                 <div className="flex items-center gap-2.5">
-                  <button
+                  <Button
                     type="button"
+                    variant="outline"
                     onClick={() => setShowAllFeatured((prev) => !prev)}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--surface-border)] bg-[var(--surface-card)] px-4 py-2 text-xs font-semibold text-[var(--ink-primary)] shadow-2xs transition hover:border-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring-focus)]"
+                    className="h-auto rounded-full border-[var(--surface-border)] bg-[var(--surface-card)] px-4 py-2 text-xs font-semibold text-[var(--ink-primary)] shadow-2xs hover:border-[var(--ink-primary)]"
                   >
                     <span>{showAllFeatured ? "carousel view" : "grid view"}</span>
-                  </button>
+                  </Button>
 
-                  <Link
-                    href="/events"
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--surface-border)] bg-[var(--surface-card)] px-4 py-2 text-xs font-semibold text-[var(--ink-primary)] shadow-2xs transition hover:border-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring-focus)]"
+                  <Button
+                    asChild
+                    variant="outline"
+                    className="h-auto rounded-full border-[var(--surface-border)] bg-[var(--surface-card)] px-4 py-2 text-xs font-semibold text-[var(--ink-primary)] shadow-2xs hover:border-[var(--ink-primary)]"
                   >
-                    <span>all events</span>
-                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Link>
+                    <Link href="/events">
+                      <span>all events</span>
+                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  </Button>
 
                   {!showAllFeatured && (
                     <>
-                      <button
+                      <Button
                         type="button"
+                        variant="outline"
+                        size="icon"
                         onClick={() => scrollCarousel(-1)}
                         aria-label="Previous featured events"
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--surface-border)] bg-[var(--surface-card)] text-[var(--ink-secondary)] transition hover:border-[var(--ink-primary)] hover:text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring-focus)]"
+                        className="rounded-full border-[var(--surface-border)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:border-[var(--ink-primary)] hover:text-[var(--ink-primary)]"
                       >
                         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
+                        size="icon"
                         onClick={() => scrollCarousel(1)}
                         aria-label="Next featured events"
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#0f172a] text-white transition hover:bg-[#1e293b] dark:bg-[#f5cf00] dark:text-[#0d1117] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring-focus)]"
+                        className="rounded-full bg-[#0f172a] text-white hover:bg-[#1e293b] dark:bg-[#f5cf00] dark:text-[#0d1117]"
                       >
                         <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                      </button>
+                      </Button>
                     </>
                   )}
                 </div>
@@ -680,21 +683,23 @@ export function MsfPortal({
                 className={showAllFeatured ? "" : "-my-6 overflow-x-clip py-8"}
               >
                 {eventsList.length === 0 ? (
-                  <div className="rounded-3xl border border-dashed border-[var(--surface-border)] bg-[var(--surface-card)] p-10 text-center">
+                  <Card className="gap-0 rounded-3xl border-dashed border-[var(--surface-border)] bg-[var(--surface-card)] p-10 text-center shadow-none">
                     <p className="font-display text-lg font-bold text-[var(--ink-primary)]">
                       No featured events published yet
                     </p>
                     <p className="mt-1 text-xs text-[var(--ink-secondary)]">
                       Add events and reports in the Admin Portal to feature them here.
                     </p>
-                    <Link
-                      href="/admin"
-                      className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#0f172a] px-4 py-2 text-xs font-bold text-white hover:bg-[#1e293b] dark:bg-[#f5cf00] dark:text-[#0d1117]"
+                    <Button
+                      asChild
+                      className="mx-auto mt-4 h-auto rounded-full bg-[#0f172a] px-4 py-2 text-xs font-bold text-white hover:bg-[#1e293b] dark:bg-[#f5cf00] dark:text-[#0d1117]"
                     >
-                      <span>Open Admin</span>
-                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Link>
-                  </div>
+                      <Link href="/admin">
+                        <span>Open Admin</span>
+                        <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Link>
+                    </Button>
+                  </Card>
                 ) : (
                   <div
                     ref={trackRef}
@@ -704,10 +709,10 @@ export function MsfPortal({
                         : "flex gap-6 will-change-transform"
                     }
                   >
-                    {eventsList.map((item) => (
-                      <article
+                    {eventsList.map((item, idx) => (
+                      <Card
                         key={item.id}
-                        className={`msf-card flex flex-col overflow-hidden rounded-[24px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-3.5 shadow-xs ${showAllFeatured
+                        className={`msf-card gap-0 overflow-hidden rounded-[24px] border-[var(--surface-border)] bg-[var(--surface-card)] p-3.5 shadow-xs ${showAllFeatured
                           ? "transition hover:-translate-y-0.5 hover:shadow-md"
                           : "programme-slide w-[78%] shrink-0 sm:w-[44%] lg:w-[30.5%]"
                           }`}
@@ -716,12 +721,13 @@ export function MsfPortal({
                           <img
                             src={item.imageSrc}
                             alt={item.imageAlt}
-                            loading="lazy"
+                            loading={idx < 3 ? "eager" : "lazy"}
+                            decoding="async"
                             className="h-full w-full object-cover"
                           />
-                          <span className="absolute top-3 left-3 rounded-full bg-[#0b101b]/80 px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#f5cf00] backdrop-blur-sm">
+                          <Badge className="absolute top-3 left-3 bg-[#0b101b]/80 px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#f5cf00] backdrop-blur-sm hover:bg-[#0b101b]/80">
                             {item.tag}
-                          </span>
+                          </Badge>
                         </div>
 
                         <div className="flex flex-1 flex-col justify-between px-1.5 pt-4 pb-1.5">
@@ -730,18 +736,21 @@ export function MsfPortal({
                               <h3 className="text-2xl font-extrabold tracking-tight text-[var(--ink-primary)]">
                                 {item.title}
                               </h3>
-                              <p className="mt-1.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
-                                {item.subtitle}
-                              </p>
                             </div>
 
-                            <Link
-                              href={`/events#${item.id}`}
-                              aria-label={`Open full report for ${item.title}`}
-                              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#eff4ff] text-[#1d63dc] transition hover:bg-[#dbeafe] dark:bg-[#1e293b] dark:text-[#60a5fa] dark:hover:bg-[#334155] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring-focus)]"
+                            <Button
+                              asChild
+                              variant="ghost"
+                              size="icon"
+                              className="shrink-0 rounded-full bg-[#eff4ff] text-[#1d63dc] hover:bg-[#dbeafe] dark:bg-[#1e293b] dark:text-[#60a5fa] dark:hover:bg-[#334155]"
                             >
-                              <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                            </Link>
+                              <Link
+                                href={`/events#${item.id}`}
+                                aria-label={`Open full report for ${item.title}`}
+                              >
+                                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                              </Link>
+                            </Button>
                           </div>
 
                           <div className="mt-4 flex items-center justify-between border-t border-[var(--surface-border)] pt-3 font-mono text-[11px] text-[var(--ink-secondary)]">
@@ -749,7 +758,7 @@ export function MsfPortal({
                             <span>{item.photos.length} photos · Report</span>
                           </div>
                         </div>
-                      </article>
+                      </Card>
                     ))}
                   </div>
                 )}
@@ -778,20 +787,25 @@ export function MsfPortal({
                   {aboutData.summary}
                 </p>
                 <div className="flex flex-wrap gap-3">
-                  <Link
-                    href="/committee"
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#0f172a] px-5 py-2.5 text-xs font-bold text-white transition hover:bg-[#1e293b] dark:bg-[#f5cf00] dark:text-[#0d1117]"
+                  <Button
+                    asChild
+                    className="h-auto rounded-full bg-[#0f172a] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#1e293b] dark:bg-[#f5cf00] dark:text-[#0d1117]"
                   >
-                    <span>Meet District Committee</span>
-                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Link>
-                  <Link
-                    href="/units"
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--surface-border)] px-5 py-2.5 text-xs font-semibold hover:bg-[var(--surface-muted)]"
+                    <Link href="/committee">
+                      <span>Meet District Committee</span>
+                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  </Button>
+                  <Button
+                    asChild
+                    variant="outline"
+                    className="h-auto rounded-full border-[var(--surface-border)] px-5 py-2.5 text-xs font-semibold hover:bg-[var(--surface-muted)]"
                   >
-                    <span>Live Unit Campaign</span>
-                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Link>
+                    <Link href="/units">
+                      <span>Live Unit Campaign</span>
+                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  </Button>
                 </div>
               </div>
             </div>
@@ -838,47 +852,55 @@ export function MsfPortal({
               </div>
 
               <div className="flex items-center gap-2.5">
-                <a
-                  href={INSTAGRAM_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-full border border-[var(--surface-border)] bg-[var(--surface-card)] px-4 py-2 text-xs font-semibold text-[var(--ink-primary)] transition hover:border-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring-focus)]"
+                <Button
+                  asChild
+                  variant="outline"
+                  className="h-auto rounded-full border-[var(--surface-border)] bg-[var(--surface-card)] px-4 py-2 text-xs font-semibold text-[var(--ink-primary)] hover:border-[var(--ink-primary)]"
                 >
-                  <InstagramIcon className="h-3.5 w-3.5" />
-                  <span>{INSTAGRAM_HANDLE}</span>
-                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </a>
+                  <a
+                    href={INSTAGRAM_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <InstagramIcon className="h-3.5 w-3.5" />
+                    <span>{INSTAGRAM_HANDLE}</span>
+                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </a>
+                </Button>
 
-                <button
+                <Button
                   type="button"
+                  variant="outline"
+                  size="icon"
                   onClick={() => scrollIgFeed(-1)}
                   aria-label="Nudge district feed tracks"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--surface-border)] bg-[var(--surface-card)] text-[var(--ink-secondary)] transition hover:border-[var(--ink-primary)] hover:text-[var(--ink-primary)]"
+                  className="rounded-full border-[var(--surface-border)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:border-[var(--ink-primary)] hover:text-[var(--ink-primary)]"
                 >
                   <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
+                  size="icon"
                   onClick={() => scrollIgFeed(1)}
                   aria-label="Nudge district feed tracks forward"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#0f172a] text-white transition hover:bg-[#1e293b]"
+                  className="rounded-full bg-[#0f172a] text-white hover:bg-[#1e293b]"
                 >
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </button>
+                </Button>
               </div>
             </div>
           </div>
 
           {igPosts.length === 0 ? (
             <div className="mx-auto max-w-7xl px-5 sm:px-8">
-              <div className="rounded-3xl border border-dashed border-[var(--surface-border)] bg-[var(--surface-bg)] p-10 text-center">
+              <Card className="gap-0 rounded-3xl border-dashed border-[var(--surface-border)] bg-[var(--surface-bg)] p-10 text-center shadow-none">
                 <p className="font-display text-lg font-bold">
                   No district feed posters uploaded yet
                 </p>
                 <p className="mt-1 text-xs text-[var(--ink-secondary)]">
                   Upload posters in Admin or configure `INSTAGRAM_ACCESS_TOKEN` for live Instagram sync.
                 </p>
-              </div>
+              </Card>
             </div>
           ) : (
             <div
@@ -959,21 +981,21 @@ export function MsfPortal({
               Featured news &amp; articles
             </h2>
 
-            <button
+            <Button
               type="button"
               onClick={() => openJoinWith("Malappuram", "College Unit")}
-              className="inline-flex items-center gap-2 rounded-full bg-[#f5cf00] px-5 py-2.5 text-xs font-bold text-[#0d1117] transition hover:bg-[#ffe033]"
+              className="h-auto rounded-full bg-[#f5cf00] px-5 py-2.5 text-xs font-bold text-[#0d1117] hover:bg-[#ffe033]"
             >
               <Users className="h-4 w-4" aria-hidden="true" />
               <span>Join MSF Unit</span>
-            </button>
+            </Button>
           </div>
 
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {NEWS_ARTICLES.map((article) => (
-              <article
+              <Card
                 key={article.id}
-                className="msf-card flex flex-col overflow-hidden rounded-[24px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-3.5 shadow-xs transition hover:-translate-y-0.5 hover:shadow-md"
+                className="msf-card gap-0 overflow-hidden rounded-[24px] border-[var(--surface-border)] bg-[var(--surface-card)] p-3.5 shadow-xs transition hover:-translate-y-0.5 hover:shadow-md"
               >
                 <a
                   href={article.url}
@@ -1008,15 +1030,20 @@ export function MsfPortal({
                         </h3>
                       </div>
 
-                      <a
-                        href={article.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={`Read article on ${article.publisherName}: ${article.title}`}
-                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#1453d4] text-white transition hover:bg-[#1e40af] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring-focus)]"
+                      <Button
+                        asChild
+                        size="icon"
+                        className="shrink-0 rounded-full bg-[#1453d4] text-white hover:bg-[#1e40af]"
                       >
-                        <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                      </a>
+                        <a
+                          href={article.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Read article on ${article.publisherName}: ${article.title}`}
+                        >
+                          <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                        </a>
+                      </Button>
                     </div>
 
                     <p className="mt-2.5 text-xs leading-relaxed text-[var(--ink-secondary)] line-clamp-3">
@@ -1028,7 +1055,7 @@ export function MsfPortal({
                     {article.date}
                   </p>
                 </div>
-              </article>
+              </Card>
             ))}
           </div>
         </section>

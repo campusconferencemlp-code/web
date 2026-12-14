@@ -6,12 +6,14 @@ import {
   DEFAULT_COMMITTEE_MEMBERS,
   DISTRICT_METRICS,
   EVENTS_DATA,
+  GALLERY_FOLDERS,
   GALLERY_PHOTOS,
   INITIAL_UNIT_CONFERENCES,
   INSTAGRAM_POSTS,
   UNIT_CAMPAIGN_TOTAL_TARGET,
   type CommitteeMemberRecord,
   type EventItem,
+  type GalleryFolder,
   type GalleryPhoto,
   type InstagramPost,
   type UnitConferenceItem,
@@ -71,6 +73,7 @@ export interface CmsSnapshot {
   about: AboutSettings;
   events: EventItem[];
   feedPosts: InstagramPost[];
+  galleryFolders: GalleryFolder[];
   gallery: GalleryPhoto[];
   constituencies: ConstituencyRecord[];
   panchayaths: PanchayathRecord[];
@@ -194,6 +197,12 @@ CREATE TABLE IF NOT EXISTS events (
 );
 
 CREATE TABLE IF NOT EXISTS feed_posts (
+  id TEXT PRIMARY KEY,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  payload TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS gallery_folders (
   id TEXT PRIMARY KEY,
   sort_order INTEGER NOT NULL DEFAULT 0,
   payload TEXT NOT NULL
@@ -332,11 +341,11 @@ async function ensureInitialized(): Promise<void> {
       if (isD1Configured()) {
         // Fast check: 1 query instead of running full DDL + 7 count queries on warm DBs
         try {
-          const check = await d1Query<{ k: string }>(
-            "SELECT key as k FROM site_settings WHERE key = ? LIMIT 1",
+          const check = await d1Query<{ ok: number | string; gf: number | string }>(
+            "SELECT (SELECT COUNT(*) FROM site_settings WHERE key = ?) as ok, (SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='gallery_folders') as gf",
             ["about"],
           );
-          if (check.length > 0) return;
+          if (Number(check[0]?.ok) > 0 && Number(check[0]?.gf) > 0) return;
         } catch {
           // Table does not exist yet — fall through to schema creation & seed
         }
@@ -349,6 +358,7 @@ async function ensureInitialized(): Promise<void> {
         settingsCount,
         eventsCount,
         feedCount,
+        folderCount,
         galleryCount,
         constCount,
         ucCount,
@@ -357,6 +367,7 @@ async function ensureInitialized(): Promise<void> {
         countTable("site_settings"),
         countTable("events"),
         countTable("feed_posts"),
+        countTable("gallery_folders"),
         countTable("gallery_photos"),
         countTable("constituencies"),
         countTable("unit_conferences"),
@@ -386,6 +397,15 @@ async function ensureInitialized(): Promise<void> {
           seedStatements.push({
             sql: "INSERT INTO feed_posts (id, sort_order, payload) VALUES (?, ?, ?)",
             params: [p.id, idx, JSON.stringify(p)],
+          });
+        });
+      }
+
+      if (folderCount === 0) {
+        GALLERY_FOLDERS.forEach((f, idx) => {
+          seedStatements.push({
+            sql: "INSERT INTO gallery_folders (id, sort_order, payload) VALUES (?, ?, ?)",
+            params: [f.id, idx, JSON.stringify(f)],
           });
         });
       }
@@ -520,6 +540,7 @@ export async function getCmsSnapshot(): Promise<CmsSnapshot> {
       aboutRows,
       eventRows,
       feedRows,
+      folderRows,
       galleryRows,
       constRows,
       panchayathRows,
@@ -533,6 +554,7 @@ export async function getCmsSnapshot(): Promise<CmsSnapshot> {
       },
       { sql: "SELECT payload FROM events ORDER BY sort_order ASC" },
       { sql: "SELECT payload FROM feed_posts ORDER BY sort_order ASC" },
+      { sql: "SELECT payload FROM gallery_folders ORDER BY sort_order ASC" },
       { sql: "SELECT payload FROM gallery_photos ORDER BY sort_order ASC" },
       { sql: "SELECT * FROM constituencies ORDER BY name ASC" },
       {
@@ -553,6 +575,9 @@ export async function getCmsSnapshot(): Promise<CmsSnapshot> {
       events: eventRows.map((r) => JSON.parse(String(r.payload)) as EventItem),
       feedPosts: feedRows.map(
         (r) => JSON.parse(String(r.payload)) as InstagramPost,
+      ),
+      galleryFolders: folderRows.map(
+        (r) => JSON.parse(String(r.payload)) as GalleryFolder,
       ),
       gallery: galleryRows.map(
         (r) => JSON.parse(String(r.payload)) as GalleryPhoto,
@@ -664,14 +689,28 @@ export async function getEventsPageData(): Promise<EventItem[]> {
   return rows.map((r) => JSON.parse(String(r.payload)) as EventItem);
 }
 
-export async function getGalleryPageData(): Promise<GalleryPhoto[]> {
+export async function getGalleryPageData(): Promise<{
+  folders: GalleryFolder[];
+  photos: GalleryPhoto[];
+}> {
   if (cachedSnapshot && Date.now() < cacheExpiresAt) {
-    return cachedSnapshot.gallery;
+    return {
+      folders: cachedSnapshot.galleryFolders,
+      photos: cachedSnapshot.gallery,
+    };
   }
-  const rows = await dbQuery<{ payload: string }>(
-    "SELECT payload FROM gallery_photos ORDER BY sort_order ASC",
-  );
-  return rows.map((r) => JSON.parse(String(r.payload)) as GalleryPhoto);
+  const [folderRows, photoRows] = await dbReadBatch([
+    { sql: "SELECT payload FROM gallery_folders ORDER BY sort_order ASC" },
+    { sql: "SELECT payload FROM gallery_photos ORDER BY sort_order ASC" },
+  ]);
+  return {
+    folders: folderRows.map(
+      (r) => JSON.parse(String(r.payload)) as GalleryFolder,
+    ),
+    photos: photoRows.map(
+      (r) => JSON.parse(String(r.payload)) as GalleryPhoto,
+    ),
+  };
 }
 
 export async function getUnitsPageData(): Promise<{
@@ -725,6 +764,7 @@ async function upsertOrderedJson(
   table:
     | "events"
     | "feed_posts"
+    | "gallery_folders"
     | "gallery_photos"
     | "unit_conferences"
     | "committee_members",
@@ -767,12 +807,82 @@ export async function deleteFeedPost(id: string): Promise<void> {
   await dbQuery("DELETE FROM feed_posts WHERE id = ?", [id]);
 }
 
+async function deleteRowsById(
+  table: "feed_posts" | "gallery_photos",
+  ids: string[],
+): Promise<number> {
+  const uniqueIds = Array.from(
+    new Set(ids.map((id) => id.trim()).filter(Boolean)),
+  );
+  if (uniqueIds.length === 0) return 0;
+  const statements: D1Statement[] = uniqueIds.map((id) => ({
+    sql: `DELETE FROM ${table} WHERE id = ?`,
+    params: [id],
+  }));
+  await dbBatch(statements);
+  return uniqueIds.length;
+}
+
+export async function deleteFeedPosts(ids: string[]): Promise<number> {
+  return deleteRowsById("feed_posts", ids);
+}
+
+export async function upsertGalleryFolder(
+  folder: GalleryFolder,
+): Promise<void> {
+  await upsertOrderedJson("gallery_folders", folder.id, folder);
+}
+
+export async function deleteGalleryFolder(id: string): Promise<void> {
+  const rows = await dbQuery<{ id: string; payload: string }>(
+    "SELECT id, payload FROM gallery_photos",
+  );
+  const matchingIds = rows
+    .filter((r) => {
+      try {
+        const parsed = JSON.parse(String(r.payload)) as GalleryPhoto;
+        return parsed.folderId === id;
+      } catch {
+        return false;
+      }
+    })
+    .map((r) => r.id);
+
+  const stmts: D1Statement[] = [
+    { sql: "DELETE FROM gallery_folders WHERE id = ?", params: [id] },
+    ...matchingIds.map((pid) => ({
+      sql: "DELETE FROM gallery_photos WHERE id = ?",
+      params: [pid],
+    })),
+  ];
+  await dbBatch(stmts);
+}
+
 export async function upsertGalleryPhoto(photo: GalleryPhoto): Promise<void> {
   await upsertOrderedJson("gallery_photos", photo.id, photo);
+  if (photo.folderId) {
+    const folderRows = await dbQuery<{ payload: string }>(
+      "SELECT payload FROM gallery_folders WHERE id = ?",
+      [photo.folderId],
+    );
+    if (folderRows[0]) {
+      const folder = JSON.parse(String(folderRows[0].payload)) as GalleryFolder;
+      if (!folder.coverSrc) {
+        await upsertOrderedJson("gallery_folders", folder.id, {
+          ...folder,
+          coverSrc: photo.src,
+        });
+      }
+    }
+  }
 }
 
 export async function deleteGalleryPhoto(id: string): Promise<void> {
   await dbQuery("DELETE FROM gallery_photos WHERE id = ?", [id]);
+}
+
+export async function deleteGalleryPhotos(ids: string[]): Promise<number> {
+  return deleteRowsById("gallery_photos", ids);
 }
 
 export async function upsertConstituency(

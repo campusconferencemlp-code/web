@@ -8,7 +8,6 @@ import {
   MapPin,
   Plus,
   Users,
-  X,
 } from "lucide-react";
 import {
   CONSTITUENCY_COMMITTEES,
@@ -20,6 +19,18 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { JoinModal } from "@/components/join-modal";
 import { PhotoLightbox } from "@/components/photo-lightbox";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Progress } from "@/components/ui/progress";
 
 const CONFERENCE_WINGS = ["All", "College", "Higher Secondary", "Haritha"] as const;
 
@@ -46,8 +57,6 @@ export function UnitsClient({
   const [wingFilter, setWingFilter] = React.useState<(typeof CONFERENCE_WINGS)[number]>("All");
 
   const [logOpen, setLogOpen] = React.useState(false);
-  const logDialogRef = React.useRef<HTMLDialogElement | null>(null);
-  const logTitleId = React.useId();
 
   const [lightboxIdx, setLightboxIdx] = React.useState<number | null>(null);
 
@@ -80,24 +89,6 @@ export function UnitsClient({
     () => conferences.filter((c) => c.wing === "Haritha").length,
     [conferences],
   );
-
-  React.useEffect(() => {
-    const dialog = logDialogRef.current;
-    if (!dialog) return;
-    if (logOpen && !dialog.open) dialog.showModal();
-    else if (!logOpen && dialog.open) dialog.close();
-  }, [logOpen]);
-
-  React.useEffect(() => {
-    const dialog = logDialogRef.current;
-    if (!dialog) return;
-    const onClose = () => {
-      dialog.returnValue = "";
-      setLogOpen(false);
-    };
-    dialog.addEventListener("close", onClose);
-    return () => dialog.removeEventListener("close", onClose);
-  }, []);
 
   const handleLogConference = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -169,18 +160,18 @@ export function UnitsClient({
               </p>
             </div>
 
-            <button
+            <Button
               type="button"
               onClick={() => setLogOpen(true)}
-              className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#f5cf00] px-5 py-3 text-xs font-bold text-[#0d1117] transition hover:bg-[#ffe033] sm:text-sm"
+              className="h-auto shrink-0 rounded-full bg-[#f5cf00] px-5 py-3 text-xs font-bold text-[#0d1117] hover:bg-[#ffe033] sm:text-sm"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
               <span>Report Unit Conference</span>
-            </button>
+            </Button>
           </div>
 
           {/* Prominent Loading Status Bar Card */}
-          <div className="mt-9 rounded-3xl border border-white/15 bg-white/5 p-6 backdrop-blur-md sm:p-8">
+          <Card className="mt-9 gap-0 rounded-3xl border-white/15 bg-white/5 p-6 text-white shadow-none backdrop-blur-md sm:p-8">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
                 <p className="font-mono text-xs uppercase tracking-widest text-white/70">
@@ -208,52 +199,40 @@ export function UnitsClient({
               </div>
             </div>
 
-            {/* Accessible native progress paired with animated loading bar */}
+            {/* Accessible progress bar */}
             <div className="mt-5">
-              <progress
-                value={totalUnits}
-                max={targetGoal}
-                className="visually-hidden"
-              >
-                {completionPct}%
-              </progress>
-
-              <div
-                aria-hidden="true"
-                className="relative h-4 w-full overflow-hidden rounded-full bg-white/12 p-0.5"
-              >
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#10b981] via-[#34d399] to-[#f5cf00] transition-all duration-500 ease-out"
-                  style={{ width: `${completionPct}%` }}
-                />
-              </div>
+              <Progress
+                aria-label="Malappuram District Unit Campaign Progress"
+                value={completionPct}
+                className="h-4 bg-white/12 p-0.5 [&>[data-slot=progress-indicator]]:rounded-full [&>[data-slot=progress-indicator]]:bg-gradient-to-r [&>[data-slot=progress-indicator]]:from-[#10b981] [&>[data-slot=progress-indicator]]:via-[#34d399] [&>[data-slot=progress-indicator]]:to-[#f5cf00]"
+              />
 
               <div className="mt-3 grid grid-cols-2 gap-3 pt-2 text-xs sm:grid-cols-4">
-                <div className="rounded-2xl border border-white/10 bg-black/25 px-4 py-3">
+                <Card className="gap-0 rounded-2xl border-white/10 bg-black/25 px-4 py-3 text-white shadow-none">
                   <span className="font-mono text-[10px] uppercase text-white/60">
                     College Units
                   </span>
                   <p className="mt-0.5 font-mono text-lg font-bold text-white">
                     {collegeCount}
                   </p>
-                </div>
-                <div className="rounded-2xl border border-white/10 bg-black/25 px-4 py-3">
+                </Card>
+                <Card className="gap-0 rounded-2xl border-white/10 bg-black/25 px-4 py-3 text-white shadow-none">
                   <span className="font-mono text-[10px] uppercase text-white/60">
                     Higher Secondary
                   </span>
                   <p className="mt-0.5 font-mono text-lg font-bold text-white">
                     {hssCount}
                   </p>
-                </div>
-                <div className="rounded-2xl border border-white/10 bg-black/25 px-4 py-3">
+                </Card>
+                <Card className="gap-0 rounded-2xl border-white/10 bg-black/25 px-4 py-3 text-white shadow-none">
                   <span className="font-mono text-[10px] uppercase text-white/60">
                     Haritha Units
                   </span>
                   <p className="mt-0.5 font-mono text-lg font-bold text-white">
                     {harithaCount}
                   </p>
-                </div>
-                <div className="rounded-2xl border border-white/10 bg-black/25 px-4 py-3">
+                </Card>
+                <Card className="gap-0 rounded-2xl border-white/10 bg-black/25 px-4 py-3 text-white shadow-none">
                   <span className="font-mono text-[10px] uppercase text-white/60">
                     Status
                   </span>
@@ -261,10 +240,10 @@ export function UnitsClient({
                     <Activity className="h-3.5 w-3.5" aria-hidden="true" />
                     Active Campaign
                   </p>
-                </div>
+                </Card>
               </div>
             </div>
-          </div>
+          </Card>
         </div>
       </section>
 
@@ -286,38 +265,39 @@ export function UnitsClient({
 
             <div className="flex flex-wrap gap-2" role="group" aria-label="Filter conferences by wing">
               {CONFERENCE_WINGS.map((w) => (
-                <button
+                <Button
                   key={w}
                   type="button"
+                  variant={wingFilter === w ? "default" : "outline"}
                   aria-pressed={wingFilter === w}
                   onClick={() => setWingFilter(w)}
-                  className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+                  className={`h-auto rounded-full px-4 py-1.5 text-xs font-semibold ${
                     wingFilter === w
-                      ? "bg-[var(--brand-emerald)] text-white"
-                      : "border border-[var(--surface-border)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                      ? "bg-[var(--brand-emerald)] text-white hover:bg-[var(--brand-emerald-bright)]"
+                      : "border-[var(--surface-border)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
                   }`}
                 >
                   {w}
-                </button>
+                </Button>
               ))}
             </div>
           </div>
 
           {visibleConferences.length === 0 ? (
-            <div className="rounded-3xl border border-dashed border-[var(--surface-border)] bg-[var(--surface-card)] p-12 text-center">
+            <Card className="gap-0 rounded-3xl border-dashed border-[var(--surface-border)] bg-[var(--surface-card)] p-12 text-center shadow-none">
               <p className="font-display text-xl font-bold">
                 No unit conferences logged yet
               </p>
               <p className="mt-1 text-xs text-[var(--ink-secondary)]">
                 Log a unit conference above or publish unit conference photos via Admin.
               </p>
-            </div>
+            </Card>
           ) : (
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {visibleConferences.map((conf, idx) => (
-                <article
+                <Card
                   key={conf.id}
-                  className="msf-card flex flex-col overflow-hidden rounded-3xl border border-[var(--surface-border)] bg-[var(--surface-card)] p-3.5 shadow-xs"
+                  className="msf-card gap-0 overflow-hidden rounded-3xl border-[var(--surface-border)] bg-[var(--surface-card)] p-3.5 shadow-xs"
                 >
                   <button
                     type="button"
@@ -330,9 +310,9 @@ export function UnitsClient({
                       loading="lazy"
                       className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                     />
-                    <span className="absolute top-3 left-3 rounded-full bg-[#0b101b]/80 px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#f5cf00]">
+                    <Badge className="absolute top-3 left-3 bg-[#0b101b]/80 px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#f5cf00] hover:bg-[#0b101b]/80">
                       {conf.wing} Unit
-                    </span>
+                    </Badge>
                   </button>
 
                   <div className="flex flex-1 flex-col justify-between px-1.5 pt-4 pb-1.5">
@@ -373,16 +353,18 @@ export function UnitsClient({
                         <Users className="h-3.5 w-3.5" aria-hidden="true" />
                         {conf.delegates} delegates
                       </span>
-                      <button
+                      <Button
                         type="button"
+                        variant="link"
+                        size="xs"
                         onClick={() => setLightboxIdx(idx)}
-                        className="font-semibold text-[var(--brand-emerald)] hover:underline"
+                        className="h-auto p-0 text-[11px] font-semibold text-[var(--brand-emerald)]"
                       >
                         View photo &rarr;
-                      </button>
+                      </Button>
                     </div>
                   </div>
-                </article>
+                </Card>
               ))}
             </div>
           )}
@@ -410,9 +392,9 @@ export function UnitsClient({
                   ? Math.min(100, Math.round((c.charteredUnits / c.targetUnits) * 100))
                   : 0;
               return (
-                <div
+                <Card
                   key={c.id}
-                  className="msf-card flex flex-col justify-between rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-card)] p-5"
+                  className="msf-card justify-between gap-0 rounded-2xl border-[var(--surface-border)] bg-[var(--surface-card)] p-5 shadow-none"
                 >
                   <div>
                     <div className="flex items-center justify-between font-mono text-[11px]">
@@ -430,27 +412,25 @@ export function UnitsClient({
                   </div>
 
                   <div className="mt-4 space-y-3">
-                    <div
-                      aria-hidden="true"
-                      className="h-2 w-full overflow-hidden rounded-full bg-[var(--surface-muted)]"
-                    >
-                      <div
-                        className="h-full rounded-full bg-[var(--brand-emerald)]"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                    <button
+                    <Progress
+                      aria-label={`${c.name} completion`}
+                      value={pct}
+                      className="h-2 bg-[var(--surface-muted)] [&>[data-slot=progress-indicator]]:bg-[var(--brand-emerald)]"
+                    />
+                    <Button
                       type="button"
+                      variant="link"
+                      size="xs"
                       onClick={() => {
                         setJoinConstituency(c.name);
                         setJoinOpen(true);
                       }}
-                      className="text-xs font-semibold text-[var(--brand-emerald)] hover:underline"
+                      className="h-auto p-0 text-xs font-semibold text-[var(--brand-emerald)]"
                     >
                       Form a unit in {c.name} &rarr;
-                    </button>
+                    </Button>
                   </div>
-                </div>
+                </Card>
               );
             })}
           </div>
@@ -466,127 +446,113 @@ export function UnitsClient({
         onChangeIndex={(idx) => setLightboxIdx(idx)}
       />
 
-      {/* Native <dialog> to log a Unit Conference cleanly */}
-      <dialog
-        ref={logDialogRef}
-        {...({ closedby: "any" } as React.DialogHTMLAttributes<HTMLDialogElement>)}
-        aria-labelledby={logTitleId}
-        className="w-full max-w-lg rounded-3xl border border-[var(--surface-border)] bg-[var(--surface-card)] p-0 text-[var(--ink-primary)] shadow-2xl"
-      >
-        <div className="flex items-center justify-between border-b border-[var(--surface-border)] px-6 py-4">
-          <h1 id={logTitleId} className="font-display text-xl font-bold">
-            Report Unit Conference
-          </h1>
-          <form method="dialog">
-            <button
-              type="submit"
-              aria-label="Close modal"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--surface-border)]"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
+      {/* shadcn Dialog to log a Unit Conference cleanly */}
+      <Dialog open={logOpen} onOpenChange={setLogOpen}>
+        <DialogContent className="w-full max-w-lg rounded-3xl border-[var(--surface-border)] bg-[var(--surface-card)] p-0 text-[var(--ink-primary)] shadow-2xl sm:max-w-lg">
+          <DialogHeader className="border-b border-[var(--surface-border)] px-6 py-4 text-left">
+            <DialogTitle className="font-display text-xl font-bold">
+              Report Unit Conference
+            </DialogTitle>
+          </DialogHeader>
+
+          <form onSubmit={handleLogConference} className="space-y-4 p-6 pt-2">
+            <div>
+              <Label htmlFor="uc-name" className="text-sm font-semibold">
+                Unit / Campus Name
+              </Label>
+              <Input
+                id="uc-name"
+                name="unitName"
+                type="text"
+                required
+                autoFocus
+                placeholder="e.g., Unity Women's College Manjeri Unit"
+                className="msf-input mt-1 h-auto rounded-xl border-[var(--surface-border)] bg-[var(--surface-bg)] px-3.5 py-2.5 text-sm focus-visible:border-[var(--brand-emerald)]"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label htmlFor="uc-constituency" className="text-sm font-semibold">
+                  Constituency
+                </Label>
+                <select
+                  id="uc-constituency"
+                  name="constituency"
+                  className="msf-input mt-1 w-full rounded-xl border border-[var(--surface-border)] bg-[var(--surface-bg)] px-3 py-2.5 text-sm"
+                >
+                  {CONSTITUENCY_COMMITTEES.map((c) => (
+                    <option key={c.id} value={c.name}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <Label htmlFor="uc-wing" className="text-sm font-semibold">
+                  Wing
+                </Label>
+                <select
+                  id="uc-wing"
+                  name="wing"
+                  className="msf-input mt-1 w-full rounded-xl border border-[var(--surface-border)] bg-[var(--surface-bg)] px-3 py-2.5 text-sm"
+                >
+                  <option value="College">College</option>
+                  <option value="Higher Secondary">Higher Secondary</option>
+                  <option value="Haritha">Haritha</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label htmlFor="uc-pres" className="text-sm font-semibold">
+                  Elected President
+                </Label>
+                <Input
+                  id="uc-pres"
+                  name="president"
+                  type="text"
+                  required
+                  placeholder="Full name"
+                  className="msf-input mt-1 h-auto rounded-xl border-[var(--surface-border)] bg-[var(--surface-bg)] px-3.5 py-2.5 text-sm"
+                />
+              </div>
+              <div>
+                <Label htmlFor="uc-sec" className="text-sm font-semibold">
+                  Elected Secretary
+                </Label>
+                <Input
+                  id="uc-sec"
+                  name="secretary"
+                  type="text"
+                  required
+                  placeholder="Full name"
+                  className="msf-input mt-1 h-auto rounded-xl border-[var(--surface-border)] bg-[var(--surface-bg)] px-3.5 py-2.5 text-sm"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-3 border-t border-[var(--surface-border)] pt-4">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setLogOpen(false)}
+                className="h-auto rounded-xl border-[var(--surface-border)] px-4 py-2 text-sm font-semibold"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                className="h-auto rounded-xl bg-[var(--brand-emerald)] px-5 py-2 text-sm font-semibold text-white hover:bg-[var(--brand-emerald-bright)]"
+              >
+                Update Live Tally
+              </Button>
+            </div>
           </form>
-        </div>
-
-        <form onSubmit={handleLogConference} className="space-y-4 p-6">
-          <div>
-            <label htmlFor="uc-name" className="block text-sm font-semibold">
-              Unit / Campus Name
-            </label>
-            <input
-              id="uc-name"
-              name="unitName"
-              type="text"
-              required
-              autoFocus
-              placeholder="e.g., Unity Women's College Manjeri Unit"
-              className="msf-input mt-1 w-full rounded-xl border border-[var(--surface-border)] bg-[var(--surface-bg)] px-3.5 py-2.5 text-sm outline-none focus:border-[var(--brand-emerald)]"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label
-                htmlFor="uc-constituency"
-                className="block text-sm font-semibold"
-              >
-                Constituency
-              </label>
-              <select
-                id="uc-constituency"
-                name="constituency"
-                className="msf-input mt-1 w-full rounded-xl border border-[var(--surface-border)] bg-[var(--surface-bg)] px-3 py-2.5 text-sm"
-              >
-                {CONSTITUENCY_COMMITTEES.map((c) => (
-                  <option key={c.id} value={c.name}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="uc-wing" className="block text-sm font-semibold">
-                Wing
-              </label>
-              <select
-                id="uc-wing"
-                name="wing"
-                className="msf-input mt-1 w-full rounded-xl border border-[var(--surface-border)] bg-[var(--surface-bg)] px-3 py-2.5 text-sm"
-              >
-                <option value="College">College</option>
-                <option value="Higher Secondary">Higher Secondary</option>
-                <option value="Haritha">Haritha</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="uc-pres" className="block text-sm font-semibold">
-                Elected President
-              </label>
-              <input
-                id="uc-pres"
-                name="president"
-                type="text"
-                required
-                placeholder="Full name"
-                className="msf-input mt-1 w-full rounded-xl border border-[var(--surface-border)] bg-[var(--surface-bg)] px-3.5 py-2.5 text-sm"
-              />
-            </div>
-            <div>
-              <label htmlFor="uc-sec" className="block text-sm font-semibold">
-                Elected Secretary
-              </label>
-              <input
-                id="uc-sec"
-                name="secretary"
-                type="text"
-                required
-                placeholder="Full name"
-                className="msf-input mt-1 w-full rounded-xl border border-[var(--surface-border)] bg-[var(--surface-bg)] px-3.5 py-2.5 text-sm"
-              />
-            </div>
-          </div>
-
-          <div className="flex justify-end gap-3 border-t border-[var(--surface-border)] pt-4">
-            <button
-              type="button"
-              onClick={() => logDialogRef.current?.close()}
-              className="rounded-xl border border-[var(--surface-border)] px-4 py-2 text-sm font-semibold"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="rounded-xl bg-[var(--brand-emerald)] px-5 py-2 text-sm font-semibold text-white"
-            >
-              Update Live Tally
-            </button>
-          </div>
-        </form>
-      </dialog>
+        </DialogContent>
+      </Dialog>
 
       <JoinModal
         open={joinOpen}

@@ -14,6 +14,10 @@ import {
   MemberPortrait,
   MemberProfileModal,
 } from "@/components/member-profile-modal";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 
 const BLOOD_GROUPS: ("All" | BloodGroup)[] = [
   "All",
@@ -37,6 +41,17 @@ const TICKER_DOT_COLORS = [
 
 function stampFooterInk(stampColor: string): string {
   return stampColor.toLowerCase() === "#eab308" ? "#141414" : "#ffffff";
+}
+
+function committeeRoleRank(role: string): number {
+  const r = role.toLowerCase();
+  if (/president/.test(r) && !/vice/.test(r)) return 0;
+  if (/general\s+secretary/.test(r)) return 1;
+  if (/secretary/.test(r) && !/joint/.test(r)) return 1;
+  if (/treasurer/.test(r)) return 2;
+  if (/vice\s+president/.test(r)) return 3;
+  if (/joint\s+secretary/.test(r)) return 4;
+  return 5;
 }
 
 function StampCard({
@@ -120,15 +135,17 @@ export function CommitteeClient({
     });
   }, [members, levelFilter, bloodFilter, searchQuery]);
 
-  // Organized tiers from filtered list
+  // Organized tiers from filtered list (President -> General Secretary -> Treasurer)
   const executiveMembers = React.useMemo(
     () =>
-      filteredMembers.filter(
-        (m) =>
-          m.level === "district" &&
-          !/vice president/i.test(m.role) &&
-          !/joint secretary/i.test(m.role),
-      ),
+      filteredMembers
+        .filter(
+          (m) =>
+            m.level === "district" &&
+            !/vice president/i.test(m.role) &&
+            !/joint secretary/i.test(m.role),
+        )
+        .sort((a, b) => committeeRoleRank(a.role) - committeeRoleRank(b.role)),
     [filteredMembers],
   );
 
@@ -149,22 +166,40 @@ export function CommitteeClient({
   );
 
   const constituencyMembers = React.useMemo(
-    () => filteredMembers.filter((m) => m.level === "constituency"),
+    () =>
+      filteredMembers
+        .filter((m) => m.level === "constituency")
+        .sort((a, b) => {
+          const constCmp = a.constituency.localeCompare(b.constituency);
+          if (constCmp !== 0) return constCmp;
+          return committeeRoleRank(a.role) - committeeRoleRank(b.role);
+        }),
     [filteredMembers],
   );
 
   // Strictly 3 images in the top banner collage (President, General Secretary, Treasurer)
   const bannerImages = React.useMemo(() => {
-    const topDistrict = members.filter(
-      (m) =>
-        m.level === "district" &&
-        !/vice president/i.test(m.role) &&
-        !/joint secretary/i.test(m.role),
+    const topDistrict = members
+      .filter(
+        (m) =>
+          m.level === "district" &&
+          !/vice president/i.test(m.role) &&
+          !/joint secretary/i.test(m.role),
+      )
+      .sort((a, b) => committeeRoleRank(a.role) - committeeRoleRank(b.role));
+    const orderedFallback = [...members].sort(
+      (a, b) => committeeRoleRank(a.role) - committeeRoleRank(b.role),
     );
-    return (topDistrict.length >= 3 ? topDistrict : members).slice(0, 3);
+    return (topDistrict.length >= 3 ? topDistrict : orderedFallback).slice(0, 3);
   }, [members]);
 
-  const tickerList = members.slice(0, 22);
+  const tickerList = React.useMemo(
+    () =>
+      [...members]
+        .sort((a, b) => committeeRoleRank(a.role) - committeeRoleRank(b.role))
+        .slice(0, 22),
+    [members],
+  );
 
   return (
     <div className="min-h-dvh bg-white text-[#141414]">
@@ -174,9 +209,9 @@ export function CommitteeClient({
       <section className="overflow-x-clip bg-[#faf7ec] px-5 pt-12 pb-16 text-[#141414] sm:px-8 lg:py-20">
         <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 lg:grid-cols-12">
           <div className="lg:col-span-6">
-            <span className="inline-block rounded bg-[#161616] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#f5cf00]">
+            <Badge className="rounded bg-[#161616] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#f5cf00] hover:bg-[#161616]">
               Committee · ജില്ലാ കമ്മിറ്റി
-            </span>
+            </Badge>
 
             <h1 className="mt-5 font-display text-6xl leading-[0.95] font-extrabold tracking-[-0.04em] text-[#141414] sm:text-7xl lg:text-[5.5rem]">
               [{members.length}]
@@ -192,20 +227,20 @@ export function CommitteeClient({
           {/* Right Collage: Strictly 3 Postage-Stamp Images */}
           <div className="relative mx-auto flex w-full max-w-md flex-col items-center justify-center lg:col-span-6 lg:max-w-lg">
             {bannerImages.length === 0 ? (
-              <div className="rounded-3xl border-2 border-dashed border-[#141414]/25 bg-white/70 px-8 py-12 text-center">
+              <Card className="gap-0 rounded-3xl border-2 border-dashed border-[#141414]/25 bg-white/70 px-8 py-12 text-center shadow-none">
                 <p className="font-display text-lg font-extrabold text-[#141414]">
                   Committee Directory Ready
                 </p>
                 <p className="mt-1 text-xs text-slate-600">
                   Add district &amp; constituency office-bearers via Admin.
                 </p>
-                <Link
-                  href="/admin"
-                  className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#161616] px-4 py-2 text-xs font-bold text-white"
+                <Button
+                  asChild
+                  className="mx-auto mt-4 h-auto rounded-full bg-[#161616] px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
                 >
-                  Open Admin Portal
-                </Link>
-              </div>
+                  <Link href="/admin">Open Admin Portal</Link>
+                </Button>
+              </Card>
             ) : (
               <>
             <div className="flex items-center justify-center gap-6 sm:gap-10">
@@ -319,13 +354,13 @@ export function CommitteeClient({
                 className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-slate-500"
                 aria-hidden="true"
               />
-              <input
+              <Input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Looking for someone? Type a name, constituency or blood group"
                 aria-label="Search committee profiles"
-                className="w-full rounded-full border-2 border-[#161616] bg-white py-3 pr-5 pl-11 text-sm text-[#141414] placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-[#056037]/25"
+                className="h-auto w-full rounded-full border-2 border-[#161616] bg-white py-3 pr-5 pl-11 text-sm text-[#141414] placeholder:text-slate-400 focus-visible:ring-[#056037]/25"
               />
             </div>
 
@@ -337,13 +372,16 @@ export function CommitteeClient({
                 of {members.length} leaders
               </span>
 
-              <Link
-                href="/admin"
-                className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-slate-50 px-4 py-2 text-xs font-bold text-[#141414] transition hover:border-[#161616] hover:bg-slate-100"
+              <Button
+                asChild
+                variant="outline"
+                className="h-auto rounded-full border-slate-300 bg-slate-50 px-4 py-2 text-xs font-bold text-[#141414] hover:border-[#161616] hover:bg-slate-100"
               >
-                <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Admin · Add / Photo</span>
-              </Link>
+                <Link href="/admin">
+                  <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Admin · Add / Photo</span>
+                </Link>
+              </Button>
             </div>
           </div>
 
@@ -354,23 +392,24 @@ export function CommitteeClient({
                 { key: "district", label: "District Committee" },
                 { key: "constituency", label: "16 Constituencies" },
               ].map((tab) => (
-                <button
+                <Button
                   key={tab.key}
                   type="button"
+                  variant={levelFilter === tab.key ? "default" : "outline"}
                   aria-pressed={levelFilter === tab.key}
                   onClick={() =>
                     setLevelFilter(
                       tab.key as "all" | "district" | "constituency",
                     )
                   }
-                  className={`rounded-full px-4 py-1.5 text-xs font-bold transition ${
+                  className={`h-auto rounded-full px-4 py-1.5 text-xs font-bold ${
                     levelFilter === tab.key
-                      ? "bg-[#161616] text-white"
-                      : "border border-slate-200 bg-white text-slate-600 hover:border-slate-400 hover:text-[#141414]"
+                      ? "bg-[#161616] text-white hover:bg-[#161616]/90"
+                      : "border-slate-200 bg-white text-slate-600 hover:border-slate-400 hover:bg-white hover:text-[#141414]"
                   }`}
                 >
                   {tab.label}
-                </button>
+                </Button>
               ))}
             </div>
 
@@ -380,26 +419,27 @@ export function CommitteeClient({
                 Blood:
               </span>
               {BLOOD_GROUPS.map((bg) => (
-                <button
+                <Button
                   key={bg}
                   type="button"
+                  variant={bloodFilter === bg ? "destructive" : "outline"}
                   aria-pressed={bloodFilter === bg}
                   onClick={() => setBloodFilter(bg)}
-                  className={`rounded-full px-2.5 py-1 font-mono text-[11px] font-bold transition ${
+                  className={`h-auto rounded-full px-2.5 py-1 font-mono text-[11px] font-bold ${
                     bloodFilter === bg
-                      ? "bg-[#e1341e] text-white"
-                      : "border border-slate-200 bg-white text-slate-600 hover:border-slate-400"
+                      ? "bg-[#e1341e] text-white hover:bg-[#e1341e]/90"
+                      : "border-slate-200 bg-white text-slate-600 hover:border-slate-400 hover:bg-white"
                   }`}
                 >
                   {bg}
-                </button>
+                </Button>
               ))}
             </div>
           </div>
         </div>
 
         {filteredMembers.length === 0 ? (
-          <div className="rounded-3xl border border-dashed border-slate-300 p-12 text-center">
+          <Card className="gap-0 rounded-3xl border-dashed border-slate-300 p-12 text-center shadow-none">
             {members.length === 0 ? (
               <>
                 <p className="font-display text-xl font-bold">
@@ -408,32 +448,32 @@ export function CommitteeClient({
                 <p className="mt-1 text-xs text-slate-500">
                   Add district and constituency office-bearers through the Admin Portal.
                 </p>
-                <Link
-                  href="/admin"
-                  className="mt-4 inline-flex rounded-full bg-[#161616] px-5 py-2 text-xs font-bold text-white"
+                <Button
+                  asChild
+                  className="mx-auto mt-4 h-auto rounded-full bg-[#161616] px-5 py-2 text-xs font-bold text-white hover:bg-slate-800"
                 >
-                  Open Admin Portal
-                </Link>
+                  <Link href="/admin">Open Admin Portal</Link>
+                </Button>
               </>
             ) : (
               <>
                 <p className="font-display text-xl font-bold">
                   No committee member matches your search.
                 </p>
-                <button
+                <Button
                   type="button"
                   onClick={() => {
                     setSearchQuery("");
                     setLevelFilter("all");
                     setBloodFilter("All");
                   }}
-                  className="mt-4 rounded-full bg-[#161616] px-5 py-2 text-xs font-bold text-white"
+                  className="mx-auto mt-4 h-auto rounded-full bg-[#161616] px-5 py-2 text-xs font-bold text-white hover:bg-slate-800"
                 >
                   Reset filters
-                </button>
+                </Button>
               </>
             )}
-          </div>
+          </Card>
         ) : (
           <div className="space-y-14">
             {/* Section A: President, General Secretary, Treasurer */}
@@ -460,7 +500,7 @@ export function CommitteeClient({
                     />
                   ))}
 
-                  <div className="col-span-2 flex flex-col justify-between rounded-2xl bg-[#d92d20] p-6 text-white shadow-sm lg:col-span-3">
+                  <Card className="col-span-2 justify-between gap-0 rounded-2xl border-transparent bg-[#d92d20] p-6 text-white shadow-sm lg:col-span-3">
                     <div>
                       <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-white/80">
                         MSF Malappuram Secretariat
@@ -474,22 +514,25 @@ export function CommitteeClient({
                     </div>
 
                     <div className="mt-5 flex flex-wrap items-center gap-2.5">
-                      <button
+                      <Button
                         type="button"
                         onClick={() => setJoinOpen(true)}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-bold text-[#141414] transition hover:bg-white/90"
+                        className="h-auto rounded-full bg-white px-4 py-2 text-xs font-bold text-[#141414] hover:bg-white/90"
                       >
                         <span>Register now</span>
                         <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                      <Link
-                        href="/admin"
-                        className="inline-flex items-center gap-1 rounded-full border border-white/40 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/10"
+                      </Button>
+                      <Button
+                        asChild
+                        variant="outline"
+                        className="h-auto rounded-full border-white/40 bg-transparent px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/10 hover:text-white"
                       >
-                        <span>Admin</span>
-                      </Link>
+                        <Link href="/admin">
+                          <span>Admin</span>
+                        </Link>
+                      </Button>
                     </div>
-                  </div>
+                  </Card>
                 </div>
               </section>
             )}

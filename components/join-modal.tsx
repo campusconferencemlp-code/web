@@ -3,6 +3,10 @@
 import * as React from "react";
 import { AlertCircle, CheckCircle2, X } from "lucide-react";
 import { CONSTITUENCY_COMMITTEES } from "@/data/msf-data";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 export interface JoinModalProps {
   open: boolean;
@@ -257,19 +261,21 @@ export function JoinModal({
           </div>
 
           <form method="dialog">
-            <button
+            <Button
               type="submit"
+              variant="outline"
+              size="icon"
               aria-label="Close membership dialog"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--surface-border)] text-[var(--ink-secondary)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring-focus)]"
+              className="rounded-full border-[var(--surface-border)] text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink-primary)]"
             >
               <X className="h-4 w-4" aria-hidden="true" />
-            </button>
+            </Button>
           </form>
         </div>
 
         {receipt ? (
           <div className="space-y-5 p-6">
-            <div className="flex items-start gap-3.5 rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-muted)] p-4">
+            <Card className="flex-row items-start gap-3.5 rounded-2xl border-[var(--surface-border)] bg-[var(--surface-muted)] p-4 shadow-none">
               <CheckCircle2
                 className="mt-0.5 h-5 w-5 shrink-0 text-[var(--brand-emerald)]"
                 aria-hidden="true"
@@ -286,29 +292,31 @@ export function JoinModal({
                   will connect with your unit at {receipt.campus}.
                 </p>
               </div>
-            </div>
+            </Card>
 
-            <dl className="grid grid-cols-2 gap-3 rounded-2xl border border-[var(--surface-border)] p-4 text-xs">
-              <div>
-                <dt className="text-[var(--ink-secondary)]">Reference ID</dt>
-                <dd className="mt-0.5 font-mono font-semibold">
-                  {receipt.referenceId}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[var(--ink-secondary)]">Constituency</dt>
-                <dd className="mt-0.5 font-semibold">{receipt.constituency}</dd>
-              </div>
-            </dl>
+            <Card className="gap-0 rounded-2xl border-[var(--surface-border)] p-4 shadow-none">
+              <dl className="grid grid-cols-2 gap-3 text-xs">
+                <div>
+                  <dt className="text-[var(--ink-secondary)]">Reference ID</dt>
+                  <dd className="mt-0.5 font-mono font-semibold">
+                    {receipt.referenceId}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[var(--ink-secondary)]">Constituency</dt>
+                  <dd className="mt-0.5 font-semibold">{receipt.constituency}</dd>
+                </div>
+              </dl>
+            </Card>
 
             <div className="flex justify-end gap-3 pt-1">
               <form method="dialog">
-                <button
+                <Button
                   type="submit"
-                  className="rounded-xl bg-[var(--brand-emerald)] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--brand-emerald-bright)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring-focus)]"
+                  className="h-auto rounded-xl bg-[var(--brand-emerald)] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[var(--brand-emerald-bright)]"
                 >
                   Done
-                </button>
+                </Button>
               </form>
             </div>
           </div>
@@ -320,19 +328,16 @@ export function JoinModal({
             className="space-y-4 p-6"
           >
             <div>
-              <label
-                htmlFor="msf-full-name"
-                className="block text-sm font-semibold"
-              >
+              <Label htmlFor="msf-full-name" className="text-sm font-semibold">
                 Student Full Name
-              </label>
+              </Label>
               <span
                 id="msf-name-hint"
                 className="mt-0.5 block text-xs text-[var(--ink-secondary)]"
               >
                 Enter at least 2 characters as on campus ID.
               </span>
-              <input
+              <Input
                 id="msf-full-name"
                 name="fullName"
                 type="text"
@@ -343,7 +348,7 @@ export function JoinModal({
                 aria-describedby="msf-name-hint"
                 data-error="msf-name-error"
                 placeholder="e.g., Muhammed Fasil P."
-                className="msf-input mt-1.5 w-full rounded-xl border border-[var(--surface-border)] bg-[var(--surface-card)] px-3.5 py-2.5 text-sm outline-none focus:border-[var(--brand-emerald)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring-focus)]"
+                className="msf-input mt-1.5 h-auto rounded-xl border-[var(--surface-border)] bg-[var(--surface-card)] px-3.5 py-2.5 text-sm focus-visible:border-[var(--brand-emerald)]"
               />
               <div id="msf-name-error" className="msf-error-msg">
                 <AlertCircle
@@ -357,19 +362,16 @@ export function JoinModal({
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label
-                  htmlFor="msf-email"
-                  className="block text-sm font-semibold"
-                >
+                <Label htmlFor="msf-email" className="text-sm font-semibold">
                   Email Address
-                </label>
+                </Label>
                 <span
                   id="msf-email-hint"
                   className="mt-0.5 block text-xs text-[var(--ink-secondary)]"
                 >
                   Format: student@domain.com
                 </span>
-                <input
+                <Input
                   id="msf-email"
                   name="email"
                   type="email"
@@ -378,7 +380,7 @@ export function JoinModal({
                   aria-describedby="msf-email-hint"
                   data-error="msf-email-error"
                   placeholder="you@campus.edu.in"
-                  className="msf-input mt-1.5 w-full rounded-xl border border-[var(--surface-border)] bg-[var(--surface-card)] px-3.5 py-2.5 text-sm outline-none focus:border-[var(--brand-emerald)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring-focus)]"
+                  className="msf-input mt-1.5 h-auto rounded-xl border-[var(--surface-border)] bg-[var(--surface-card)] px-3.5 py-2.5 text-sm focus-visible:border-[var(--brand-emerald)]"
                 />
                 <div id="msf-email-error" className="msf-error-msg">
                   <AlertCircle
@@ -391,12 +393,9 @@ export function JoinModal({
               </div>
 
               <div>
-                <label
-                  htmlFor="msf-constituency"
-                  className="block text-sm font-semibold"
-                >
+                <Label htmlFor="msf-constituency" className="text-sm font-semibold">
                   Constituency
-                </label>
+                </Label>
                 <span className="mt-0.5 block text-xs text-[var(--ink-secondary)]">
                   Select Malappuram block
                 </span>
@@ -419,19 +418,16 @@ export function JoinModal({
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label
-                  htmlFor="msf-campus"
-                  className="block text-sm font-semibold"
-                >
+                <Label htmlFor="msf-campus" className="text-sm font-semibold">
                   College or School Name
-                </label>
+                </Label>
                 <span
                   id="msf-campus-hint"
                   className="mt-0.5 block text-xs text-[var(--ink-secondary)]"
                 >
                   Your current campus or HSS
                 </span>
-                <input
+                <Input
                   id="msf-campus"
                   name="campus"
                   type="text"
@@ -440,7 +436,7 @@ export function JoinModal({
                   aria-describedby="msf-campus-hint"
                   data-error="msf-campus-error"
                   placeholder="e.g., PSMO College Tirurangadi"
-                  className="msf-input mt-1.5 w-full rounded-xl border border-[var(--surface-border)] bg-[var(--surface-card)] px-3.5 py-2.5 text-sm outline-none focus:border-[var(--brand-emerald)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring-focus)]"
+                  className="msf-input mt-1.5 h-auto rounded-xl border-[var(--surface-border)] bg-[var(--surface-card)] px-3.5 py-2.5 text-sm focus-visible:border-[var(--brand-emerald)]"
                 />
                 <div id="msf-campus-error" className="msf-error-msg">
                   <AlertCircle
@@ -453,12 +449,9 @@ export function JoinModal({
               </div>
 
               <div>
-                <label
-                  htmlFor="msf-wing"
-                  className="block text-sm font-semibold"
-                >
+                <Label htmlFor="msf-wing" className="text-sm font-semibold">
                   Preferred Wing
-                </label>
+                </Label>
                 <span className="mt-0.5 block text-xs text-[var(--ink-secondary)]">
                   Student wing or desk
                 </span>
@@ -478,19 +471,20 @@ export function JoinModal({
             </div>
 
             <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[var(--surface-border)] pt-4">
-              <button
+              <Button
                 type="button"
+                variant="outline"
                 onClick={() => dialogRef.current?.requestClose()}
-                className="rounded-xl border border-[var(--surface-border)] px-4 py-2.5 text-sm font-medium text-[var(--ink-secondary)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring-focus)]"
+                className="h-auto rounded-xl border-[var(--surface-border)] px-4 py-2.5 text-sm font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink-primary)]"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="submit"
-                className="rounded-xl bg-[var(--brand-emerald)] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--brand-emerald-bright)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring-focus)]"
+                className="h-auto rounded-xl bg-[var(--brand-emerald)] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[var(--brand-emerald-bright)]"
               >
                 Submit Unit Request
-              </button>
+              </Button>
             </div>
           </form>
         )}

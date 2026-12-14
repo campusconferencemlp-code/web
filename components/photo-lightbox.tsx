@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 export interface LightboxItem {
   id: string;
@@ -96,13 +97,15 @@ export function PhotoLightbox({
               {current.title || current.caption || "Event Photo"}
             </h1>
             <form method="dialog">
-              <button
+              <Button
                 type="submit"
+                variant="outline"
+                size="icon"
                 aria-label="Close photo viewer"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/20 text-white/80 hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f5cf00]"
+                className="rounded-full border-white/20 bg-transparent text-white/80 hover:bg-white/10 hover:text-white"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
-              </button>
+              </Button>
             </form>
           </div>
 
@@ -115,24 +118,26 @@ export function PhotoLightbox({
 
             {items.length > 1 && (
               <>
-                <button
+                <Button
                   type="button"
+                  size="icon-lg"
                   onClick={() =>
                     onChangeIndex((activeIndex - 1 + items.length) % items.length)
                   }
                   aria-label="Previous photo"
-                  className="absolute left-4 inline-flex h-10 w-10 items-center justify-center rounded-full bg-black/70 text-white transition hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f5cf00]"
+                  className="absolute left-4 rounded-full bg-black/70 text-white hover:bg-black"
                 >
                   <ChevronLeft className="h-5 w-5" aria-hidden="true" />
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
+                  size="icon-lg"
                   onClick={() => onChangeIndex((activeIndex + 1) % items.length)}
                   aria-label="Next photo"
-                  className="absolute right-4 inline-flex h-10 w-10 items-center justify-center rounded-full bg-black/70 text-white transition hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f5cf00]"
+                  className="absolute right-4 rounded-full bg-black/70 text-white hover:bg-black"
                 >
                   <ChevronRight className="h-5 w-5" aria-hidden="true" />
-                </button>
+                </Button>
               </>
             )}
           </div>

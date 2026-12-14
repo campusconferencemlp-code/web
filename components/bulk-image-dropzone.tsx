@@ -2,6 +2,11 @@
 
 import * as React from "react";
 import { Upload, X } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Progress } from "@/components/ui/progress";
 
 export interface QueuedUpload {
   id: string;
@@ -170,45 +175,43 @@ export function BulkImageDropzone({
       </div>
 
       {progress && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+        <Card className="gap-0 rounded-xl border-emerald-200 bg-emerald-50 p-3 shadow-none">
           <div className="flex items-center justify-between font-mono text-[11px] font-bold text-emerald-900">
             <span>Uploading to Cloudflare R2 &amp; D1...</span>
             <span>
               {progress.done} / {progress.total}
             </span>
           </div>
-          <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-emerald-200">
-            <div
-              className="h-full rounded-full bg-[#056037] transition-all duration-200"
-              style={{
-                width: `${Math.round((progress.done / Math.max(1, progress.total)) * 100)}%`,
-              }}
-            />
-          </div>
-        </div>
+          <Progress
+            value={Math.round((progress.done / Math.max(1, progress.total)) * 100)}
+            className="mt-1.5 h-2 bg-emerald-200 [&>[data-slot=progress-indicator]]:bg-[#056037]"
+          />
+        </Card>
       )}
 
       {queue.length > 0 && (
-        <div className="space-y-2 rounded-2xl border border-slate-200 bg-slate-50/60 p-3">
+        <Card className="gap-2 rounded-2xl border-slate-200 bg-slate-50/60 p-3 shadow-none">
           <div className="flex items-center justify-between">
             <span className="font-mono text-[11px] font-bold text-slate-700">
               {queue.length} photo{queue.length === 1 ? "" : "s"} queued
             </span>
-            <button
+            <Button
               type="button"
+              variant="link"
+              size="xs"
               disabled={Boolean(progress)}
               onClick={() => onChangeQueue([])}
-              className="font-mono text-[11px] font-semibold text-rose-600 hover:underline disabled:opacity-40"
+              className="h-auto p-0 font-mono text-[11px] font-semibold text-rose-600"
             >
               Clear all
-            </button>
+            </Button>
           </div>
 
           <div className="grid max-h-64 grid-cols-2 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-3">
             {queue.map((item) => (
-              <div
+              <Card
                 key={item.id}
-                className="relative rounded-xl border border-slate-200 bg-white p-1.5 shadow-2xs"
+                className="relative gap-0 rounded-xl border-slate-200 bg-white p-1.5 shadow-2xs"
               >
                 <div className="relative">
                   <img
@@ -216,11 +219,12 @@ export function BulkImageDropzone({
                     alt={item.label}
                     className={`${aspectClass} w-full rounded-lg object-cover`}
                   />
-                  <span className="absolute bottom-1 left-1 rounded bg-black/70 px-1.5 py-0.5 font-mono text-[9px] text-white">
+                  <Badge className="absolute bottom-1 left-1 rounded bg-black/70 px-1.5 py-0.5 font-mono text-[9px] text-white hover:bg-black/70">
                     {item.sizeKb} KB
-                  </span>
-                  <button
+                  </Badge>
+                  <Button
                     type="button"
+                    size="icon-xs"
                     disabled={Boolean(progress)}
                     aria-label={`Remove ${item.name}`}
                     onClick={() =>
@@ -228,13 +232,13 @@ export function BulkImageDropzone({
                         prev.filter((q) => q.id !== item.id),
                       )
                     }
-                    className="absolute top-1 right-1 inline-flex h-5 w-5 items-center justify-center rounded-full bg-black/75 text-white hover:bg-rose-600 disabled:opacity-40"
+                    className="absolute top-1 right-1 h-5 w-5 rounded-full bg-black/75 text-white hover:bg-rose-600"
                   >
                     <X className="h-3 w-3" />
-                  </button>
+                  </Button>
                 </div>
 
-                <input
+                <Input
                   type="text"
                   disabled={Boolean(progress)}
                   value={item.label}
@@ -249,12 +253,12 @@ export function BulkImageDropzone({
                     );
                   }}
                   placeholder={labelPlaceholder}
-                  className="mt-1.5 w-full rounded-lg border border-slate-200 px-2 py-1 text-[11px] text-slate-800 outline-none focus:border-[#056037]"
+                  className="mt-1.5 h-auto rounded-lg border-slate-200 px-2 py-1 text-[11px] text-slate-800 focus-visible:border-[#056037]"
                 />
-              </div>
+              </Card>
             ))}
           </div>
-        </div>
+        </Card>
       )}
     </div>
   );
