@@ -28,7 +28,7 @@ import type {
 
 export async function GET() {
   const session = await getAdminSession();
-  const snapshot = getCmsSnapshot();
+  const snapshot = await getCmsSnapshot();
   return NextResponse.json({
     ...snapshot,
     auditLogs: session ? snapshot.auditLogs : [],
@@ -58,8 +58,8 @@ export async function POST(request: Request) {
     switch (body.type) {
       case "about": {
         const about = body.data as unknown as AboutSettings;
-        updateAboutSettings(about);
-        writeAuditLog(session.email, "UPDATE", "about", about.headline);
+        await updateAboutSettings(about);
+        await writeAuditLog(session.email, "UPDATE", "about", about.headline);
         break;
       }
 
@@ -104,8 +104,8 @@ export async function POST(request: Request) {
                   },
                 ],
         };
-        upsertEvent(event);
-        writeAuditLog(session.email, "UPSERT", "events", event.title);
+        await upsertEvent(event);
+        await writeAuditLog(session.email, "UPSERT", "events", event.title);
         break;
       }
 
@@ -129,8 +129,8 @@ export async function POST(request: Request) {
             d.url || "https://www.instagram.com/msf_malappuram_dc_official/",
           ),
         };
-        upsertFeedPost(post);
-        writeAuditLog(session.email, "UPSERT", "district_feed", post.timestamp);
+        await upsertFeedPost(post);
+        await writeAuditLog(session.email, "UPSERT", "district_feed", post.timestamp);
         break;
       }
 
@@ -150,8 +150,8 @@ export async function POST(request: Request) {
           src,
           alt: String(d.alt || d.title || "MSF Gallery image"),
         };
-        upsertGalleryPhoto(photo);
-        writeAuditLog(session.email, "UPSERT", "gallery", photo.title);
+        await upsertGalleryPhoto(photo);
+        await writeAuditLog(session.email, "UPSERT", "gallery", photo.title);
         break;
       }
 
@@ -173,8 +173,8 @@ export async function POST(request: Request) {
           charteredUnits: Math.max(0, Number(d.charteredUnits ?? 0)),
           targetUnits: Math.max(1, Number(d.targetUnits ?? 15)),
         };
-        upsertConstituency(rec);
-        writeAuditLog(session.email, "UPSERT", "constituencies", rec.name);
+        await upsertConstituency(rec);
+        await writeAuditLog(session.email, "UPSERT", "constituencies", rec.name);
         break;
       }
 
@@ -192,7 +192,7 @@ export async function POST(request: Request) {
         const id =
           d.id?.trim() ||
           `${constituencyId}-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
-        upsertPanchayath({
+        await upsertPanchayath({
           id,
           constituencyId,
           constituencyName,
@@ -203,7 +203,7 @@ export async function POST(request: Request) {
           targetUnits: Math.max(1, Number(d.targetUnits ?? 5)),
           activeCampuses: Math.max(0, Number(d.activeCampuses ?? 1)),
         });
-        writeAuditLog(
+        await writeAuditLog(
           session.email,
           "UPSERT",
           "panchayaths",
@@ -232,8 +232,8 @@ export async function POST(request: Request) {
           photoSrc,
           photoAlt: String(d.photoAlt || `${d.unitName} unit conference`),
         };
-        upsertUnitConference(uc);
-        writeAuditLog(session.email, "UPSERT", "unit_conferences", uc.unitName);
+        await upsertUnitConference(uc);
+        await writeAuditLog(session.email, "UPSERT", "unit_conferences", uc.unitName);
         break;
       }
 
@@ -244,7 +244,7 @@ export async function POST(request: Request) {
         );
     }
 
-    return NextResponse.json(getCmsSnapshot());
+    return NextResponse.json(await getCmsSnapshot());
   } catch (err) {
     return NextResponse.json(
       {
@@ -272,14 +272,14 @@ export async function DELETE(request: Request) {
     );
   }
 
-  if (type === "event") deleteEvent(id);
-  else if (type === "feed") deleteFeedPost(id);
-  else if (type === "gallery") deleteGalleryPhoto(id);
-  else if (type === "constituency") deleteConstituency(id);
+  if (type === "event") await deleteEvent(id);
+  else if (type === "feed") await deleteFeedPost(id);
+  else if (type === "gallery") await deleteGalleryPhoto(id);
+  else if (type === "constituency") await deleteConstituency(id);
   else {
     return NextResponse.json({ error: "Unsupported type" }, { status: 400 });
   }
 
-  writeAuditLog(session.email, "DELETE", type, id);
-  return NextResponse.json(getCmsSnapshot());
+  await writeAuditLog(session.email, "DELETE", type, id);
+  return NextResponse.json(await getCmsSnapshot());
 }

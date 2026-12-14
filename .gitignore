@@ -1,11 +1,12 @@
-cat > .gitignore << 'EOF'
 node_modules/
 .next/
 out/
 dist/
 build/
-.env
-.env.local
+.env*
+!.env.example
 .DS_Store
 *.tsbuildinfo
-EOF
+data/*.db*
+public/uploads/
+

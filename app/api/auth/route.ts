@@ -62,7 +62,7 @@ export async function POST(request: Request) {
 
     clearFailedLogins(ip);
     const token = signSessionToken(expectedEmail);
-    writeAuditLog(
+    await writeAuditLog(
       expectedEmail,
       "LOGIN",
       "admin_session",
@@ -94,7 +94,7 @@ export async function POST(request: Request) {
 export async function DELETE() {
   const session = await getAdminSession();
   if (session) {
-    writeAuditLog(session.email, "LOGOUT", "admin_session", "Signed out");
+    await writeAuditLog(session.email, "LOGOUT", "admin_session", "Signed out");
   }
 
   const response = NextResponse.json({ authenticated: false });

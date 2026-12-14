@@ -16,7 +16,7 @@ import {
 } from "@/lib/cms-db";
 
 export async function GET() {
-  const { committeeMembers } = getCmsSnapshot();
+  const { committeeMembers } = await getCmsSnapshot();
   return NextResponse.json({ members: committeeMembers });
 }
 
@@ -55,7 +55,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const { committeeMembers } = getCmsSnapshot();
+    const { committeeMembers } = await getCmsSnapshot();
     const id = `custom-${Date.now()}`;
     const level = body.level === "district" ? "district" : "constituency";
     const matchedConst = CONSTITUENCY_COMMITTEES.find(
@@ -94,9 +94,9 @@ export async function POST(request: Request) {
       ).padStart(3, "0")}`,
     };
 
-    upsertCommitteeMember(created);
-    writeAuditLog(session.email, "CREATE", "committee", created.name);
-    const updated = getCmsSnapshot();
+    await upsertCommitteeMember(created);
+    await writeAuditLog(session.email, "CREATE", "committee", created.name);
+    const updated = await getCmsSnapshot();
     return NextResponse.json(
       { member: created, members: updated.committeeMembers },
       { status: 201 },
@@ -130,7 +130,7 @@ export async function PUT(request: Request) {
       );
     }
 
-    const { committeeMembers } = getCmsSnapshot();
+    const { committeeMembers } = await getCmsSnapshot();
     const existing = committeeMembers.find((m) => m.id === id);
     if (!existing) {
       return NextResponse.json({ error: "Member not found" }, { status: 404 });
@@ -166,9 +166,9 @@ export async function PUT(request: Request) {
       photoSrc,
     };
 
-    upsertCommitteeMember(updatedRecord);
-    writeAuditLog(session.email, "UPDATE", "committee", updatedRecord.name);
-    const updated = getCmsSnapshot();
+    await upsertCommitteeMember(updatedRecord);
+    await writeAuditLog(session.email, "UPDATE", "committee", updatedRecord.name);
+    const updated = await getCmsSnapshot();
     return NextResponse.json({
       member: updatedRecord,
       members: updated.committeeMembers,
@@ -193,9 +193,10 @@ export async function DELETE(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     if (searchParams.get("action") === "reset") {
-      resetCommitteeMembers();
-      writeAuditLog(session.email, "RESET", "committee", "Restored defaults");
-      return NextResponse.json({ members: getCmsSnapshot().committeeMembers });
+      await resetCommitteeMembers();
+      await writeAuditLog(session.email, "RESET", "committee", "Restored defaults");
+      const snap = await getCmsSnapshot();
+      return NextResponse.json({ members: snap.committeeMembers });
     }
 
     const id = searchParams.get("id");
@@ -206,9 +207,10 @@ export async function DELETE(request: Request) {
       );
     }
 
-    deleteCommitteeMember(id);
-    writeAuditLog(session.email, "DELETE", "committee", id);
-    return NextResponse.json({ members: getCmsSnapshot().committeeMembers });
+    await deleteCommitteeMember(id);
+    await writeAuditLog(session.email, "DELETE", "committee", id);
+    const snap = await getCmsSnapshot();
+    return NextResponse.json({ members: snap.committeeMembers });
   } catch {
     return NextResponse.json(
       { error: "Unable to delete member" },
