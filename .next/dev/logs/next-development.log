@@ -1,3 +1,4 @@
 {"timestamp":"00:00:00.986","source":"Server","level":"LOG","message":""}
 {"timestamp":"00:00:06.410","source":"Browser","level":"INFO","message":"Download the React DevTools for a better development experience: https://react.dev/link/react-devtools"}
 {"timestamp":"00:31:18.299","source":"Server","level":"LOG","message":"  Reload env: .env.local"}
+{"timestamp":"00:58:45.141","source":"Server","level":"LOG","message":"  Reload env: .env.local"}
