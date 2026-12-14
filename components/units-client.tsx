@@ -289,7 +289,7 @@ export function UnitsClient({
                 No unit conferences logged yet
               </p>
               <p className="mt-1 text-xs text-[var(--ink-secondary)]">
-                Log a unit conference above or publish unit conference photos via Admin.
+                Use Report Unit Conference above to log campus and local unit conferences.
               </p>
             </Card>
           ) : (

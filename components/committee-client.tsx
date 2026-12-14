@@ -1,8 +1,7 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
-import { ArrowRight, Droplet, Search, Settings2 } from "lucide-react";
+import { ArrowRight, Droplet, Search } from "lucide-react";
 import type {
   BloodGroup,
   CommitteeMemberRecord,
@@ -232,14 +231,8 @@ export function CommitteeClient({
                   Committee Directory Ready
                 </p>
                 <p className="mt-1 text-xs text-slate-600">
-                  Add district &amp; constituency office-bearers via Admin.
+                  District &amp; 16 constituency office bearers directory across Malappuram.
                 </p>
-                <Button
-                  asChild
-                  className="mx-auto mt-4 h-auto rounded-full bg-[#161616] px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
-                >
-                  <Link href="/admin">Open Admin Portal</Link>
-                </Button>
               </Card>
             ) : (
               <>
@@ -371,17 +364,6 @@ export function CommitteeClient({
                 </strong>{" "}
                 of {members.length} leaders
               </span>
-
-              <Button
-                asChild
-                variant="outline"
-                className="h-auto rounded-full border-slate-300 bg-slate-50 px-4 py-2 text-xs font-bold text-[#141414] hover:border-[#161616] hover:bg-slate-100"
-              >
-                <Link href="/admin">
-                  <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Admin · Add / Photo</span>
-                </Link>
-              </Button>
             </div>
           </div>
 
@@ -446,14 +428,8 @@ export function CommitteeClient({
                   No committee members added yet.
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
-                  Add district and constituency office-bearers through the Admin Portal.
+                  District and constituency office-bearer profiles will appear here soon.
                 </p>
-                <Button
-                  asChild
-                  className="mx-auto mt-4 h-auto rounded-full bg-[#161616] px-5 py-2 text-xs font-bold text-white hover:bg-slate-800"
-                >
-                  <Link href="/admin">Open Admin Portal</Link>
-                </Button>
               </>
             ) : (
               <>
@@ -521,15 +497,6 @@ export function CommitteeClient({
                       >
                         <span>Register now</span>
                         <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                      </Button>
-                      <Button
-                        asChild
-                        variant="outline"
-                        className="h-auto rounded-full border-white/40 bg-transparent px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/10 hover:text-white"
-                      >
-                        <Link href="/admin">
-                          <span>Admin</span>
-                        </Link>
                       </Button>
                     </div>
                   </Card>

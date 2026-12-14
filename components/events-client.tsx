@@ -106,7 +106,7 @@ export function EventsClient({
               No events published yet
             </p>
             <p className="mt-1 text-xs text-[var(--ink-secondary)]">
-              Create event reports and upload photos in the Admin Portal.
+              Upcoming district conventions, reports, and event photographs will appear here soon.
             </p>
           </Card>
         ) : (

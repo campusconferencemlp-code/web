@@ -174,7 +174,7 @@ export function GalleryClient({
                 No gallery folders created yet
               </p>
               <p className="mt-1 text-xs text-[var(--ink-secondary)]">
-                Create a folder or event in Admin Gallery Manager and upload photos inside it.
+                Organized event folders and photo collections will appear here soon.
               </p>
             </Card>
           ) : (
@@ -254,7 +254,7 @@ export function GalleryClient({
                 : "No gallery photographs added yet"}
             </p>
             <p className="mt-1 text-xs text-[var(--ink-secondary)]">
-              Upload photos into this folder through the Admin Gallery Manager.
+              Photographs for this collection will appear here soon.
             </p>
           </Card>
         ) : (

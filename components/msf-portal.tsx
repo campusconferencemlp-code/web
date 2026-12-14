@@ -688,14 +688,14 @@ export function MsfPortal({
                       No featured events published yet
                     </p>
                     <p className="mt-1 text-xs text-[var(--ink-secondary)]">
-                      Add events and reports in the Admin Portal to feature them here.
+                      Featured district events and campaign reports will appear here soon.
                     </p>
                     <Button
                       asChild
                       className="mx-auto mt-4 h-auto rounded-full bg-[#0f172a] px-4 py-2 text-xs font-bold text-white hover:bg-[#1e293b] dark:bg-[#f5cf00] dark:text-[#0d1117]"
                     >
-                      <Link href="/admin">
-                        <span>Open Admin</span>
+                      <Link href="/events">
+                        <span>Explore Events</span>
                         <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                       </Link>
                     </Button>
@@ -898,7 +898,7 @@ export function MsfPortal({
                   No district feed posters uploaded yet
                 </p>
                 <p className="mt-1 text-xs text-[var(--ink-secondary)]">
-                  Upload posters in Admin or configure `INSTAGRAM_ACCESS_TOKEN` for live Instagram sync.
+                  District updates and campaign posters will appear here soon.
                 </p>
               </Card>
             </div>

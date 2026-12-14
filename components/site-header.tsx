@@ -153,17 +153,6 @@ export function SiteHeader({ onOpenJoin }: SiteHeaderProps) {
                   </Link>
                 );
               })}
-              <Link
-                href="/admin"
-                onClick={() => setDrawerOpen(false)}
-                className={`rounded-full border px-4 py-2 text-xs font-bold transition ${
-                  pathname.startsWith("/admin")
-                    ? "border-[#141414] bg-[#fde01c] text-[#141414]"
-                    : "border-[var(--surface-border)] bg-[var(--surface-bg)] text-[var(--ink-primary)] hover:border-[#141414]"
-                }`}
-              >
-                Admin
-              </Link>
             </nav>
 
             <Button
