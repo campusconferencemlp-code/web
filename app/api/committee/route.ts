@@ -1,0 +1,218 @@
+import { NextResponse } from "next/server";
+import { getAdminSession } from "@/lib/auth";
+import {
+  CONSTITUENCY_COMMITTEES,
+  STAMP_PALETTE,
+  type BloodGroup,
+  type CommitteeMemberRecord,
+} from "@/data/msf-data";
+import {
+  deleteCommitteeMember,
+  getCmsSnapshot,
+  resetCommitteeMembers,
+  saveCmsImageUpload,
+  upsertCommitteeMember,
+  writeAuditLog,
+} from "@/lib/cms-db";
+
+export async function GET() {
+  const { committeeMembers } = getCmsSnapshot();
+  return NextResponse.json({ members: committeeMembers });
+}
+
+interface MemberPayload {
+  id?: string;
+  name?: string;
+  role?: string;
+  level?: "district" | "constituency";
+  constituency?: string;
+  phone?: string;
+  bloodGroup?: BloodGroup;
+  email?: string;
+  instagram?: string;
+  facebook?: string;
+  stampColor?: string;
+  photoSrc?: string;
+  photoDataUrl?: string;
+}
+
+export async function POST(request: Request) {
+  const session = await getAdminSession();
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const body = (await request.json()) as MemberPayload;
+    const name = String(body.name || "").trim();
+    const role = String(body.role || "Committee Member").trim();
+    const constituency = String(body.constituency || "Malappuram").trim();
+
+    if (!name) {
+      return NextResponse.json(
+        { error: "Member name is required" },
+        { status: 400 },
+      );
+    }
+
+    const { committeeMembers } = getCmsSnapshot();
+    const id = `custom-${Date.now()}`;
+    const level = body.level === "district" ? "district" : "constituency";
+    const matchedConst = CONSTITUENCY_COMMITTEES.find(
+      (c) => c.name === constituency,
+    );
+
+    let photoSrc = body.photoSrc?.trim() || undefined;
+    if (body.photoDataUrl) {
+      photoSrc = await saveCmsImageUpload("committee", id, body.photoDataUrl);
+    }
+
+    const created: CommitteeMemberRecord = {
+      id,
+      name,
+      role,
+      level,
+      constituency,
+      zone: level === "district" ? "District" : matchedConst?.zone ?? "Central",
+      phone: String(body.phone || "+91 98470 00000").trim(),
+      bloodGroup: body.bloodGroup || "O+",
+      email:
+        String(body.email || "").trim() ||
+        `${name.toLowerCase().replace(/[^a-z0-9]+/g, ".")}@msfmalappuram.org`,
+      instagram:
+        String(body.instagram || "").trim() ||
+        "https://www.instagram.com/msf_malappuram_dc_official/",
+      facebook:
+        String(body.facebook || "").trim() ||
+        "https://facebook.com/msfmalappuram",
+      photoSrc,
+      stampColor:
+        body.stampColor ||
+        STAMP_PALETTE[committeeMembers.length % STAMP_PALETTE.length],
+      qrCodeId: `MSF-MLP-${level === "district" ? "DC" : "AC"}-${String(
+        committeeMembers.length + 1,
+      ).padStart(3, "0")}`,
+    };
+
+    upsertCommitteeMember(created);
+    writeAuditLog(session.email, "CREATE", "committee", created.name);
+    const updated = getCmsSnapshot();
+    return NextResponse.json(
+      { member: created, members: updated.committeeMembers },
+      { status: 201 },
+    );
+  } catch (err) {
+    return NextResponse.json(
+      {
+        error:
+          err instanceof Error
+            ? err.message
+            : "Unable to save committee member",
+      },
+      { status: 500 },
+    );
+  }
+}
+
+export async function PUT(request: Request) {
+  const session = await getAdminSession();
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const body = (await request.json()) as MemberPayload;
+    const id = String(body.id || "").trim();
+    if (!id) {
+      return NextResponse.json(
+        { error: "Member id is required" },
+        { status: 400 },
+      );
+    }
+
+    const { committeeMembers } = getCmsSnapshot();
+    const existing = committeeMembers.find((m) => m.id === id);
+    if (!existing) {
+      return NextResponse.json({ error: "Member not found" }, { status: 404 });
+    }
+
+    let photoSrc =
+      body.photoSrc !== undefined
+        ? body.photoSrc.trim() || undefined
+        : existing.photoSrc;
+    if (body.photoDataUrl) {
+      photoSrc = await saveCmsImageUpload("committee", id, body.photoDataUrl);
+    }
+
+    const constituency = body.constituency?.trim() || existing.constituency;
+    const level = body.level || existing.level;
+    const matchedConst = CONSTITUENCY_COMMITTEES.find(
+      (c) => c.name === constituency,
+    );
+
+    const updatedRecord: CommitteeMemberRecord = {
+      ...existing,
+      name: body.name?.trim() || existing.name,
+      role: body.role?.trim() || existing.role,
+      level,
+      constituency,
+      zone: level === "district" ? "District" : matchedConst?.zone ?? existing.zone,
+      phone: body.phone?.trim() || existing.phone,
+      bloodGroup: body.bloodGroup || existing.bloodGroup,
+      email: body.email?.trim() || existing.email,
+      instagram: body.instagram?.trim() || existing.instagram,
+      facebook: body.facebook?.trim() || existing.facebook,
+      stampColor: body.stampColor || existing.stampColor,
+      photoSrc,
+    };
+
+    upsertCommitteeMember(updatedRecord);
+    writeAuditLog(session.email, "UPDATE", "committee", updatedRecord.name);
+    const updated = getCmsSnapshot();
+    return NextResponse.json({
+      member: updatedRecord,
+      members: updated.committeeMembers,
+    });
+  } catch (err) {
+    return NextResponse.json(
+      {
+        error:
+          err instanceof Error ? err.message : "Unable to update member",
+      },
+      { status: 500 },
+    );
+  }
+}
+
+export async function DELETE(request: Request) {
+  const session = await getAdminSession();
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const { searchParams } = new URL(request.url);
+    if (searchParams.get("action") === "reset") {
+      resetCommitteeMembers();
+      writeAuditLog(session.email, "RESET", "committee", "Restored defaults");
+      return NextResponse.json({ members: getCmsSnapshot().committeeMembers });
+    }
+
+    const id = searchParams.get("id");
+    if (!id) {
+      return NextResponse.json(
+        { error: "Member id is required" },
+        { status: 400 },
+      );
+    }
+
+    deleteCommitteeMember(id);
+    writeAuditLog(session.email, "DELETE", "committee", id);
+    return NextResponse.json({ members: getCmsSnapshot().committeeMembers });
+  } catch {
+    return NextResponse.json(
+      { error: "Unable to delete member" },
+      { status: 500 },
+    );
+  }
+}

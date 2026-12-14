@@ -1,0 +1,33 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/committee/layout,_N_T_/committee/page,_N_T_/committee"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/committee/__PAGE__"
+  ],
+  "prefetchHints": {
+    "hints": 64,
+    "slots": {
+      "children": {
+        "hints": 96,
+        "slots": {
+          "children": {
+            "hints": 160,
+            "slots": null
+          }
+        }
+      }
+    }
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/4e7eda7c380eec582aac0f8028de23a90a757bd86abb2227c6a6df3fcfc1a429/$/committee",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/committee/page"
+    },
+    "isFallback": false
+  }
+}

@@ -1,0 +1,234 @@
+import * as React from "react";
+import type { EventItem } from "@/data/msf-data";
+import type { ConstituencyRecord, PanchayathRecord } from "@/lib/cms-db";
+
+function parseAttendance(att: string): number {
+  const digits = att.replace(/,/g, "").match(/\d+/);
+  return digits ? Number(digits[0]) : 250;
+}
+
+export function CampaignDonut({
+  formed,
+  target,
+}: {
+  formed: number;
+  target: number;
+}) {
+  const pct = target > 0 ? Math.min(100, Math.round((formed / target) * 1000) / 10) : 0;
+  const r = 54;
+  const c = 2 * Math.PI * r;
+  const dash = (pct / 100) * c;
+
+  return (
+    <div className="flex flex-col items-center justify-center sm:flex-row sm:gap-7">
+      <div className="relative h-36 w-36 shrink-0">
+        <svg viewBox="0 0 140 140" className="h-full w-full -rotate-90" aria-hidden="true">
+          <circle
+            cx="70"
+            cy="70"
+            r={r}
+            fill="none"
+            stroke="#e2e8f0"
+            strokeWidth="14"
+          />
+          <circle
+            cx="70"
+            cy="70"
+            r={r}
+            fill="none"
+            stroke="url(#msf-donut-grad)"
+            strokeWidth="14"
+            strokeLinecap="round"
+            strokeDasharray={`${dash} ${c}`}
+          />
+          <defs>
+            <linearGradient id="msf-donut-grad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#056037" />
+              <stop offset="100%" stopColor="#f5cf00" />
+            </linearGradient>
+          </defs>
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+          <span className="font-display text-2xl font-extrabold text-[#0f172a]">
+            {pct}%
+          </span>
+          <span className="font-mono text-[10px] text-slate-500">
+            Campaign Goal
+          </span>
+        </div>
+      </div>
+
+      <dl className="mt-4 space-y-2 text-xs sm:mt-0">
+        <div>
+          <dt className="text-slate-500">Units Chartered</dt>
+          <dd className="font-mono text-lg font-bold text-[#056037]">
+            {formed} units
+          </dd>
+        </div>
+        <div>
+          <dt className="text-slate-500">District Target</dt>
+          <dd className="font-mono text-base font-bold text-[#0f172a]">
+            {target} units
+          </dd>
+        </div>
+        <div>
+          <dt className="text-slate-500">Remaining</dt>
+          <dd className="font-mono text-sm font-semibold text-amber-700">
+            {Math.max(0, target - formed)} units
+          </dd>
+        </div>
+      </dl>
+    </div>
+  );
+}
+
+export function ZoneProgressBars({
+  constituencies,
+}: {
+  constituencies: ConstituencyRecord[];
+}) {
+  const zones = (["Central", "Coastal", "North", "East"] as const).map((z) => {
+    const items = constituencies.filter((c) => c.zone === z);
+    const formed = items.reduce((s, x) => s + x.charteredUnits, 0);
+    const target = items.reduce((s, x) => s + x.targetUnits, 0);
+    const pct = target > 0 ? Math.min(100, Math.round((formed / target) * 100)) : 0;
+    return { zone: z, formed, target, pct, count: items.length };
+  });
+
+  return (
+    <div className="space-y-4">
+      {zones.map((z) => (
+        <div key={z.zone} className="space-y-1.5">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-bold text-[#0f172a]">
+              {z.zone} Zone{" "}
+              <span className="font-normal text-slate-500">
+                ({z.count} blocks)
+              </span>
+            </span>
+            <span className="font-mono font-semibold text-[#056037]">
+              {z.formed}/{z.target} ({z.pct}%)
+            </span>
+          </div>
+          <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-[#056037] to-[#10b981] transition-all duration-500"
+              style={{ width: `${z.pct}%` }}
+            />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function EventStatsChart({ events }: { events: EventItem[] }) {
+  const categories = (
+    ["Convention", "Academic", "Haritha", "Solidarity"] as const
+  ).map((cat) => {
+    const matching = events.filter((e) => e.category === cat);
+    const delegates = matching.reduce(
+      (s, e) => s + parseAttendance(e.attendance),
+      0,
+    );
+    const photos = matching.reduce((s, e) => s + e.photos.length, 0);
+    return { cat, count: matching.length, delegates, photos };
+  });
+
+  const maxDel = Math.max(1, ...categories.map((c) => c.delegates));
+
+  return (
+    <div className="space-y-3.5">
+      {categories.map((c) => {
+        const w = Math.max(8, Math.round((c.delegates / maxDel) * 100));
+        return (
+          <div key={c.cat} className="space-y-1">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-bold text-[#0f172a]">
+                {c.cat}{" "}
+                <span className="font-normal text-slate-500">
+                  · {c.count} events · {c.photos} photos
+                </span>
+              </span>
+              <span className="font-mono font-bold text-[#1453d4]">
+                {c.delegates.toLocaleString()} delegates
+              </span>
+            </div>
+            <div className="h-3 w-full overflow-hidden rounded-full bg-slate-100">
+              <div
+                className="h-full rounded-full bg-[#1453d4] transition-all duration-500"
+                style={{ width: `${w}%` }}
+              />
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function ConstituencyComparisonChart({
+  constituencies,
+  panchayaths,
+}: {
+  constituencies: ConstituencyRecord[];
+  panchayaths: PanchayathRecord[];
+}) {
+  const sorted = [...constituencies].sort((a, b) => {
+    const pa = a.targetUnits ? a.charteredUnits / a.targetUnits : 0;
+    const pb = b.targetUnits ? b.charteredUnits / b.targetUnits : 0;
+    return pb - pa;
+  });
+
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {sorted.map((c) => {
+        const pct =
+          c.targetUnits > 0
+            ? Math.min(100, Math.round((c.charteredUnits / c.targetUnits) * 100))
+            : 0;
+        const pCount = panchayaths.filter(
+          (p) => p.constituencyId === c.id,
+        ).length;
+        return (
+          <div
+            key={c.id}
+            className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5"
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-display text-sm font-bold text-[#0f172a]">
+                {c.name}
+              </span>
+              <span
+                className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold ${
+                  pct >= 75
+                    ? "bg-emerald-100 text-emerald-800"
+                    : pct >= 55
+                      ? "bg-blue-100 text-blue-800"
+                      : "bg-amber-100 text-amber-800"
+                }`}
+              >
+                {pct}%
+              </span>
+            </div>
+            <p className="mt-0.5 font-mono text-[10px] text-slate-500">
+              {c.charteredUnits}/{c.targetUnits} units · {pCount} local bodies
+            </p>
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+              <div
+                className={`h-full rounded-full ${
+                  pct >= 75
+                    ? "bg-emerald-600"
+                    : pct >= 55
+                      ? "bg-[#1453d4]"
+                      : "bg-amber-500"
+                }`}
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

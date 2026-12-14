@@ -1,0 +1,14 @@
+{
+  "/_global-error/page": "/_global-error",
+  "/_not-found/page": "/_not-found",
+  "/admin/page": "/admin",
+  "/api/auth/route": "/api/auth",
+  "/api/cms/route": "/api/cms",
+  "/api/committee/route": "/api/committee",
+  "/api/instagram/route": "/api/instagram",
+  "/committee/page": "/committee",
+  "/events/page": "/events",
+  "/gallery/page": "/gallery",
+  "/page": "/",
+  "/units/page": "/units"
+}

@@ -1,0 +1,14 @@
+{
+  "/_global-error/page": "app/_global-error/page.js",
+  "/_not-found/page": "app/_not-found/page.js",
+  "/admin/page": "app/admin/page.js",
+  "/api/auth/route": "app/api/auth/route.js",
+  "/api/cms/route": "app/api/cms/route.js",
+  "/api/committee/route": "app/api/committee/route.js",
+  "/api/instagram/route": "app/api/instagram/route.js",
+  "/committee/page": "app/committee/page.js",
+  "/events/page": "app/events/page.js",
+  "/gallery/page": "app/gallery/page.js",
+  "/page": "app/page.js",
+  "/units/page": "app/units/page.js"
+}

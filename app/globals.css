@@ -1,0 +1,234 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *, .system-dark .dark-auto));
+
+:root {
+  color-scheme: light;
+  --surface-bg: #ffffff;
+  --surface-card: #ffffff;
+  --surface-muted: #f8fafc;
+  --surface-border: #e5e7eb;
+  --ink-primary: #101828;
+  --ink-secondary: #475467;
+  --brand-emerald: #056037;
+  --brand-emerald-bright: #0a7f4b;
+  --brand-gold: #f5cf00;
+  --brand-gold-soft: #fef9c3;
+  --accent-link: #1d63dc;
+  --ring-focus: #0a7f4b;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface-bg: #080d14;
+  --surface-card: #0f1722;
+  --surface-muted: #16202e;
+  --surface-border: #233044;
+  --ink-primary: #f1f5f9;
+  --ink-secondary: #94a3b8;
+  --brand-emerald: #179b5e;
+  --brand-emerald-bright: #22b872;
+  --brand-gold: #f5cf00;
+  --brand-gold-soft: #2b260b;
+  --accent-link: #60a5fa;
+  --ring-focus: #f5cf00;
+}
+
+@theme inline {
+  --font-display: "Gilroy", "Product Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: "Gilroy", "Product Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-serif: "Gilroy", Georgia, serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-display);
+}
+
+html {
+  scroll-behavior: smooth;
+  scrollbar-gutter: stable;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  background-color: var(--surface-bg);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Native top-layer modal scroll containment & backdrop */
+dialog:modal {
+  overscroll-behavior: contain;
+  margin: auto;
+  max-inline-size: min(36rem, calc(100dvw - 2rem));
+  max-block-size: calc(100dvh - 2rem);
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: color-mix(in oklab, #03150c 68%, transparent);
+  backdrop-filter: blur(6px);
+}
+
+/* Top-layer entry & exit animation only when user allows motion */
+@media (prefers-reduced-motion: no-preference) {
+  dialog:modal {
+    transition:
+      opacity 0.22s ease-out,
+      transform 0.22s ease-out,
+      display 0.22s allow-discrete,
+      overlay 0.22s allow-discrete;
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+
+  dialog:modal[open] {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  @starting-style {
+    dialog:modal[open] {
+      opacity: 0;
+      transform: translateY(10px) scale(0.98);
+    }
+  }
+
+  .reveal-rise {
+    animation: msf-rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+@keyframes msf-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Subgrid alignment for equal-track feature cards */
+.subgrid-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  grid-template-rows: auto;
+  gap: 1.25rem;
+}
+
+.subgrid-card {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  grid-row: span 1;
+}
+
+@supports (grid-template-rows: subgrid) {
+  .subgrid-cards {
+    grid-auto-rows: auto;
+  }
+}
+
+/* Deferred form validation (:user-invalid / :user-valid + JS fallback classes) */
+.msf-input:is(:user-invalid, .user-invalid-fallback) {
+  border-color: #c92a2a;
+  background-color: color-mix(in oklab, #c92a2a 8%, var(--surface-card));
+}
+
+.msf-input:is(:user-valid, .user-valid-fallback) {
+  border-color: var(--brand-emerald);
+}
+
+.msf-error-msg {
+  display: none;
+  color: #b42318;
+  font-size: 0.8125rem;
+  margin-block-start: 0.375rem;
+}
+
+:root[data-theme="dark"] .msf-error-msg {
+  color: #ff8a80;
+}
+
+.msf-input:is(:user-invalid, .user-invalid-fallback) + .msf-error-msg {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+/* High contrast / Forced Colors fallback */
+@media (forced-colors: active) {
+  .msf-card,
+  dialog:modal {
+    border: 1px solid CanvasText;
+  }
+}
+
+/* Accessible visually hidden utility */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* Perforated postage-stamp edge cutout */
+.stamp-perforated {
+  position: relative;
+  padding: 9px;
+  background-color: var(--stamp-color, #0f8a3c);
+  background-image:
+    radial-gradient(circle, var(--stamp-cut, #ffffff) 4.1px, transparent 4.6px),
+    radial-gradient(circle, var(--stamp-cut, #ffffff) 4.1px, transparent 4.6px),
+    radial-gradient(circle, var(--stamp-cut, #ffffff) 4.1px, transparent 4.6px),
+    radial-gradient(circle, var(--stamp-cut, #ffffff) 4.1px, transparent 4.6px);
+  background-size:
+    14px 10px,
+    14px 10px,
+    10px 14px,
+    10px 14px;
+  background-position:
+    0 -5px,
+    0 calc(100% + 5px),
+    -5px 0,
+    calc(100% + 5px) 0;
+  background-repeat: repeat-x, repeat-x, repeat-y, repeat-y;
+}
+
+/* Committee ticker marquee */
+@keyframes msf-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .animate-marquee {
+    animation: msf-marquee 42s linear infinite;
+  }
+
+  .animate-marquee:hover {
+    animation-play-state: paused;
+  }
+}
