@@ -181,17 +181,19 @@ export function MemberProfileModal({
                     </dd>
                   </div>
 
-                  <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                    <dt className="inline-flex items-center gap-2 font-medium text-slate-600">
-                      <Droplet className="h-4 w-4 text-rose-600" aria-hidden="true" />
-                      Blood Group
-                    </dt>
-                    <dd>
-                      <Badge className="bg-rose-100 px-3 py-0.5 font-mono text-xs font-bold text-rose-700 hover:bg-rose-100">
-                        {member.bloodGroup}
-                      </Badge>
-                    </dd>
-                  </div>
+                  {member.bloodGroup ? (
+                    <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
+                      <dt className="inline-flex items-center gap-2 font-medium text-slate-600">
+                        <Droplet className="h-4 w-4 text-rose-600" aria-hidden="true" />
+                        Blood Group
+                      </dt>
+                      <dd>
+                        <Badge className="bg-rose-100 px-3 py-0.5 font-mono text-xs font-bold text-rose-700 hover:bg-rose-100">
+                          {member.bloodGroup}
+                        </Badge>
+                      </dd>
+                    </div>
+                  ) : null}
 
                   <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
                     <dt className="inline-flex items-center gap-2 font-medium text-slate-600">

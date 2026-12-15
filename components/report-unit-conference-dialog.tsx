@@ -4,6 +4,7 @@ import * as React from "react";
 import {
   Award,
   CheckCircle2,
+  Crop,
   Download,
   FileImage,
   Plus,
@@ -18,6 +19,7 @@ import type {
 } from "@/data/msf-data";
 import type { ConstituencyRecord } from "@/lib/cms-db";
 import { filesToUploadQueue } from "@/components/bulk-image-dropzone";
+import { PhotoCropModal } from "@/components/photo-crop-modal";
 import {
   downloadAffiliationCertificate,
   downloadUnitCommitteePoster,
@@ -77,19 +79,38 @@ function PrimaryOfficerCard({
   onChange: (next: PrimaryOfficerState) => void;
 }) {
   const fileId = `${idPrefix}-photo`;
+  const [rawPhotoSrc, setRawPhotoSrc] = React.useState<string | null>(null);
+  const [cropSrc, setCropSrc] = React.useState<string | null>(null);
+
   return (
     <Card className="gap-3 rounded-2xl border-slate-200 bg-slate-50/60 p-4 shadow-none">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-mono text-xs font-bold uppercase tracking-wider text-[#056037]">
           {title} *
         </span>
-        <label
-          htmlFor={fileId}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-1 text-[11px] font-semibold text-slate-700 hover:border-[#056037]"
-        >
-          <Upload className="h-3 w-3" aria-hidden="true" />
-          <span>{value.photoDataUrl ? "Change Photo ✓" : "Upload Photo"}</span>
-        </label>
+        <div className="flex items-center gap-1.5">
+          {value.photoDataUrl && (
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              onClick={() =>
+                setCropSrc(rawPhotoSrc || value.photoDataUrl || null)
+              }
+              className="rounded-full border-slate-300 bg-white text-[11px] font-semibold text-slate-700 hover:border-[#056037]"
+            >
+              <Crop className="h-3 w-3" aria-hidden="true" />
+              <span>Crop</span>
+            </Button>
+          )}
+          <label
+            htmlFor={fileId}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-1 text-[11px] font-semibold text-slate-700 hover:border-[#056037]"
+          >
+            <Upload className="h-3 w-3" aria-hidden="true" />
+            <span>{value.photoDataUrl ? "Change Photo ✓" : "Upload Photo"}</span>
+          </label>
+        </div>
         <input
           id={fileId}
           type="file"
@@ -99,11 +120,23 @@ function PrimaryOfficerCard({
             e.target.value = "";
             if (!f) return;
             const url = await compressSingleImage(f);
-            if (url) onChange({ ...value, photoDataUrl: url });
+            if (url) {
+              setRawPhotoSrc(url);
+              setCropSrc(url);
+            }
           }}
           className="sr-only"
         />
       </div>
+
+      <PhotoCropModal
+        src={cropSrc}
+        onCancel={() => setCropSrc(null)}
+        onApply={(croppedDataUrl) => {
+          onChange({ ...value, photoDataUrl: croppedDataUrl });
+          setCropSrc(null);
+        }}
+      />
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
         {value.photoDataUrl && (

@@ -33,6 +33,12 @@ import type {
   UnitConferenceItem,
   UnitTemplateSettings,
 } from "@/data/msf-data";
+import {
+  generateBulkConstituencyAccounts,
+  listAllOrgAccountsSummary,
+  resetSingleOrgAccountPassword,
+  type GeneratedCredentialRow,
+} from "@/lib/org-portal-db";
 
 export async function GET() {
   const session = await getAdminSession();
@@ -40,6 +46,7 @@ export async function GET() {
   return NextResponse.json({
     ...snapshot,
     auditLogs: session ? snapshot.auditLogs : [],
+    orgAccounts: session ? await listAllOrgAccountsSummary() : [],
   });
 }
 
@@ -62,7 +69,9 @@ export async function POST(request: Request) {
         | "constituency"
         | "panchayath"
         | "unitConference"
-        | "unitTemplates";
+        | "unitTemplates"
+        | "generateBulkConstituencyAccounts"
+        | "resetConstituencyPassword";
       data: Record<string, unknown>;
       photoDataUrl?: string;
     };
@@ -360,6 +369,53 @@ export async function POST(request: Request) {
         break;
       }
 
+      case "generateBulkConstituencyAccounts": {
+        const generatedCredentials = await generateBulkConstituencyAccounts();
+        await writeAuditLog(
+          session.email,
+          "GENERATE_CREDENTIALS",
+          "org_accounts",
+          `Bulk generated ${generatedCredentials.length} constituency login accounts`,
+        );
+        const [snapshot, orgAccounts] = await Promise.all([
+          getCmsSnapshot(),
+          listAllOrgAccountsSummary(),
+        ]);
+        return NextResponse.json({
+          ...snapshot,
+          orgAccounts,
+          generatedCredentials,
+        });
+      }
+
+      case "resetConstituencyPassword": {
+        const d = body.data as {
+          accountId?: string;
+          constituencyId?: string;
+          constituencyName?: string;
+        };
+        const cred: GeneratedCredentialRow = await resetSingleOrgAccountPassword(
+          String(d.accountId || ""),
+          d.constituencyId ? String(d.constituencyId) : undefined,
+          d.constituencyName ? String(d.constituencyName) : undefined,
+        );
+        await writeAuditLog(
+          session.email,
+          "RESET_PASSWORD",
+          "org_accounts",
+          `Reset login password for ${cred.username} (${cred.panchayathName || cred.constituencyName})`,
+        );
+        const [snapshot, orgAccounts] = await Promise.all([
+          getCmsSnapshot(),
+          listAllOrgAccountsSummary(),
+        ]);
+        return NextResponse.json({
+          ...snapshot,
+          orgAccounts,
+          generatedCredentials: [cred],
+        });
+      }
+
       default:
         return NextResponse.json(
           { error: "Unsupported CMS entity type" },
@@ -367,13 +423,16 @@ export async function POST(request: Request) {
         );
     }
 
-    const snapshot = await getCmsSnapshot();
+    const [snapshot, orgAccounts] = await Promise.all([
+      getCmsSnapshot(),
+      listAllOrgAccountsSummary(),
+    ]);
     revalidatePath("/");
     revalidatePath("/events");
     revalidatePath("/gallery");
     revalidatePath("/units");
     revalidatePath("/committee");
-    return NextResponse.json(snapshot);
+    return NextResponse.json({ ...snapshot, orgAccounts });
   } catch (err) {
     return NextResponse.json(
       {

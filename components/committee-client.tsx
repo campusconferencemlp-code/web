@@ -211,10 +211,10 @@ export function CommitteeClient({
       <SiteHeader onOpenJoin={() => setJoinOpen(true)} />
 
       {/* 1. Editorial Warm-Cream Collage Hero (Strictly 3 Images) */}
-      <section className="overflow-x-clip bg-[#faf7ec] px-5 pt-12 pb-16 text-[#141414] sm:px-8 lg:py-20">
-        <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 lg:grid-cols-12">
+      <section className="overflow-x-clip bg-[#faf7ec] px-4 pt-8 pb-12 text-[#141414] sm:px-8 sm:pt-12 sm:pb-16 lg:py-20">
+        <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-8 sm:gap-12 lg:grid-cols-12">
           <div className="lg:col-span-6">
-            <h1 className="font-vaaka text-5xl leading-[1.12] font-normal tracking-normal text-[#141414] sm:text-6xl lg:text-[4.75rem]">
+            <h1 className="font-vaaka text-[2.6rem] leading-[1.12] font-normal tracking-normal text-[#141414] sm:text-6xl lg:text-[4.75rem]">
               <span className="block">എം എസ് എഫ്</span>
               <span className="block">മലപ്പുറം</span>
               <span className="block text-[#056037]">ജില്ലാ കമ്മിറ്റി</span>
@@ -238,7 +238,7 @@ export function CommitteeClient({
               </Card>
             ) : (
               <>
-            <div className="flex items-center justify-center gap-6 sm:gap-10">
+            <div className="flex items-center justify-center gap-4 sm:gap-10">
               {bannerImages[0] && (
                 <button
                   type="button"
@@ -249,7 +249,7 @@ export function CommitteeClient({
                       "--stamp-cut": "#faf7ec",
                     } as React.CSSProperties
                   }
-                  className="stamp-perforated w-36 -rotate-6 text-left shadow-xl transition hover:scale-105 sm:w-44"
+                  className="stamp-perforated w-28 -rotate-6 text-left shadow-xl transition hover:scale-105 sm:w-44"
                 >
                   <div className="aspect-[4/4.3] w-full overflow-hidden bg-slate-200">
                     <MemberPortrait member={bannerImages[0]} />
@@ -267,7 +267,7 @@ export function CommitteeClient({
                       "--stamp-cut": "#faf7ec",
                     } as React.CSSProperties
                   }
-                  className="stamp-perforated w-36 translate-y-4 rotate-6 text-left shadow-xl transition hover:scale-105 sm:w-44"
+                  className="stamp-perforated w-28 translate-y-3 rotate-6 text-left shadow-xl transition hover:scale-105 sm:w-44 sm:translate-y-4"
                 >
                   <div className="aspect-[4/4.3] w-full overflow-hidden bg-slate-200">
                     <MemberPortrait member={bannerImages[1]} />
@@ -277,7 +277,7 @@ export function CommitteeClient({
             </div>
 
             {bannerImages[2] && (
-              <div className="-mt-4">
+              <div className="-mt-3 sm:-mt-4">
                 <button
                   type="button"
                   onClick={() => setSelectedMember(bannerImages[2])}
@@ -287,7 +287,7 @@ export function CommitteeClient({
                       "--stamp-cut": "#faf7ec",
                     } as React.CSSProperties
                   }
-                  className="stamp-perforated w-36 -rotate-2 text-left shadow-2xl transition hover:scale-105 sm:w-44"
+                  className="stamp-perforated w-28 -rotate-2 text-left shadow-2xl transition hover:scale-105 sm:w-44"
                 >
                   <div className="aspect-[4/4.3] w-full overflow-hidden bg-slate-200">
                     <MemberPortrait member={bannerImages[2]} />

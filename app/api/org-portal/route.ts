@@ -1,0 +1,250 @@
+import { revalidatePath } from "next/cache";
+import { NextResponse } from "next/server";
+import { getOrgSession } from "@/lib/auth";
+import { writeAuditLog } from "@/lib/cms-db";
+import {
+  generateBulkLocalBodyAccounts,
+  getConstituencyPortalSnapshot,
+  getLocalBodyPortalSnapshot,
+  getOrgAccountById,
+  resetSingleOrgAccountPassword,
+  saveConstituencyCommitteeAndSync,
+  saveConstituencyLocalBodies,
+  saveLocalBodyCommittee,
+  saveLocalBodyUnits,
+  toggleUnitWardFormed,
+  type CommitteeSetupPayload,
+} from "@/lib/org-portal-db";
+
+export async function GET(request: Request) {
+  const session = await getOrgSession();
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { searchParams } = new URL(request.url);
+  const requestedRole = searchParams.get("role");
+  if (requestedRole && requestedRole !== session.role) {
+    return NextResponse.json(
+      {
+        error: `Signed in as ${session.role} (${session.username}). Sign out first to switch portals.`,
+      },
+      { status: 403 },
+    );
+  }
+
+  if (session.role === "constituency") {
+    const snapshot = await getConstituencyPortalSnapshot(session.accountId);
+    if (!snapshot) {
+      return NextResponse.json({ error: "Account not found" }, { status: 404 });
+    }
+    return NextResponse.json(snapshot);
+  }
+
+  const snapshot = await getLocalBodyPortalSnapshot(session.accountId);
+  if (!snapshot) {
+    return NextResponse.json({ error: "Account not found" }, { status: 404 });
+  }
+  return NextResponse.json(snapshot);
+}
+
+export async function POST(request: Request) {
+  const session = await getOrgSession();
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const account = await getOrgAccountById(session.accountId);
+  if (!account) {
+    return NextResponse.json({ error: "Account not found" }, { status: 401 });
+  }
+
+  try {
+    const body = (await request.json()) as {
+      action:
+        | "saveCommittee"
+        | "saveLocalBodies"
+        | "generateBulkLocalBodyAccounts"
+        | "resetLocalBodyPassword"
+        | "saveUnitsWards"
+        | "toggleWardFormed";
+      data: Record<string, unknown>;
+    };
+
+    switch (body.action) {
+      case "saveCommittee": {
+        const payload = body.data as unknown as CommitteeSetupPayload;
+        if (
+          !payload?.president?.name?.trim() ||
+          !payload?.president?.phone?.trim() ||
+          !payload?.generalSecretary?.name?.trim() ||
+          !payload?.generalSecretary?.phone?.trim() ||
+          !payload?.treasurer?.name?.trim() ||
+          !payload?.treasurer?.phone?.trim()
+        ) {
+          return NextResponse.json(
+            {
+              error:
+                "President, General Secretary, and Treasurer names and phone numbers are required.",
+            },
+            { status: 400 },
+          );
+        }
+
+        if (account.role === "constituency") {
+          await saveConstituencyCommitteeAndSync(account, payload);
+          await writeAuditLog(
+            account.username,
+            "SAVE_COMMITTEE",
+            "constituency_committee",
+            account.constituencyName,
+          );
+          revalidatePath("/committee");
+        } else {
+          await saveLocalBodyCommittee(account, payload);
+          await writeAuditLog(
+            account.username,
+            "SAVE_COMMITTEE",
+            "localbody_committee",
+            account.panchayathName || account.constituencyName,
+          );
+        }
+        break;
+      }
+
+      case "saveLocalBodies": {
+        if (account.role !== "constituency") {
+          return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+        }
+        const rawBodies = Array.isArray(body.data?.bodies)
+          ? (body.data.bodies as Array<{
+              name: string;
+              kind: "Municipality" | "Grama Panchayath";
+              targetUnits?: number;
+            }>)
+          : [];
+        const saved = await saveConstituencyLocalBodies(account, rawBodies);
+        await writeAuditLog(
+          account.username,
+          "SAVE_LOCAL_BODIES",
+          "panchayaths",
+          `${saved.length} local bodies under ${account.constituencyName}`,
+        );
+        revalidatePath("/");
+        revalidatePath("/units");
+        break;
+      }
+
+      case "generateBulkLocalBodyAccounts": {
+        if (account.role !== "constituency") {
+          return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+        }
+        const generatedCredentials = await generateBulkLocalBodyAccounts(
+          account.constituencyId,
+        );
+        await writeAuditLog(
+          account.username,
+          "GENERATE_CREDENTIALS",
+          "localbody_accounts",
+          `Bulk generated ${generatedCredentials.length} local body logins for ${account.constituencyName}`,
+        );
+        const snapshot = await getConstituencyPortalSnapshot(account.id);
+        return NextResponse.json({ snapshot, generatedCredentials });
+      }
+
+      case "resetLocalBodyPassword": {
+        if (account.role !== "constituency") {
+          return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+        }
+        const targetId = String(body.data?.accountId || "");
+        const target = await getOrgAccountById(targetId);
+        if (
+          !target ||
+          target.role !== "localbody" ||
+          target.constituencyId !== account.constituencyId
+        ) {
+          return NextResponse.json(
+            { error: "Local body account not found in your constituency." },
+            { status: 404 },
+          );
+        }
+        const cred = await resetSingleOrgAccountPassword(target.id);
+        await writeAuditLog(
+          account.username,
+          "RESET_PASSWORD",
+          "localbody_accounts",
+          `Reset login password for ${cred.username}`,
+        );
+        const snapshot = await getConstituencyPortalSnapshot(account.id);
+        return NextResponse.json({ snapshot, generatedCredentials: [cred] });
+      }
+
+      case "saveUnitsWards": {
+        if (account.role !== "localbody") {
+          return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+        }
+        const rawUnits = Array.isArray(body.data?.units)
+          ? (body.data.units as Array<{
+              wardName: string;
+              wardNumber: string;
+              formed?: boolean;
+            }>)
+          : [];
+        const saved = await saveLocalBodyUnits(account, rawUnits);
+        await writeAuditLog(
+          account.username,
+          "SAVE_WARDS",
+          "units_wards",
+          `${saved.length} units/wards under ${account.panchayathName || ""}`,
+        );
+        revalidatePath("/");
+        revalidatePath("/units");
+        break;
+      }
+
+      case "toggleWardFormed": {
+        if (account.role !== "localbody") {
+          return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+        }
+        const wardId = String(body.data?.wardId || "");
+        const formed = Boolean(body.data?.formed);
+        if (!wardId) {
+          return NextResponse.json(
+            { error: "Ward ID is required." },
+            { status: 400 },
+          );
+        }
+        await toggleUnitWardFormed(account, wardId, formed);
+        await writeAuditLog(
+          account.username,
+          "UPDATE_WARD_STATUS",
+          "units_wards",
+          `${wardId} -> ${formed ? "formed" : "pending"}`,
+        );
+        revalidatePath("/");
+        revalidatePath("/units");
+        break;
+      }
+
+      default:
+        return NextResponse.json(
+          { error: "Unsupported portal action." },
+          { status: 400 },
+        );
+    }
+
+    const snapshot =
+      account.role === "constituency"
+        ? await getConstituencyPortalSnapshot(account.id)
+        : await getLocalBodyPortalSnapshot(account.id);
+    return NextResponse.json({ snapshot });
+  } catch (err) {
+    return NextResponse.json(
+      {
+        error:
+          err instanceof Error ? err.message : "Failed to save portal update.",
+      },
+      { status: 500 },
+    );
+  }
+}

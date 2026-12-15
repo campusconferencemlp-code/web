@@ -406,11 +406,11 @@ export function MsfPortal({
       <div className="bg-[var(--surface-bg)] text-[var(--ink-primary)]">
         <SiteHeader onOpenJoin={() => router.push("/units?report=1")} />
 
-        <section className="relative overflow-x-clip px-5 pt-12 pb-16 sm:px-8 lg:pt-16 lg:pb-20">
-          <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 lg:grid-cols-12">
+        <section className="relative overflow-x-clip px-4 pt-8 pb-12 sm:px-8 sm:pt-12 sm:pb-16 lg:pt-16 lg:pb-20">
+          <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-8 sm:gap-12 lg:grid-cols-12">
             {/* Hero Left Column */}
             <div className="reveal-rise lg:col-span-6">
-              <h1 className="font-display text-5xl leading-[0.94] font-extrabold tracking-[-0.04em] text-[var(--ink-primary)] sm:text-6xl lg:text-[4.5rem]">
+              <h1 className="font-display text-[2.5rem] leading-[0.96] font-extrabold tracking-[-0.04em] text-[var(--ink-primary)] sm:text-6xl lg:text-[4.5rem]">
                 Learn. Struggle.
                 <span className="block">Serve Together.</span>
               </h1>
@@ -443,7 +443,7 @@ export function MsfPortal({
             </div>
 
             {/* Hero Right Column: 3D Perspective Portrait Poster Frame */}
-            <div className="relative mx-auto w-full max-w-[360px] sm:max-w-[410px] lg:col-span-6">
+            <div className="relative mx-auto w-full max-w-[300px] sm:max-w-[410px] lg:col-span-6">
               <HeroAccentDragonfly className="pointer-events-none absolute -bottom-8 -left-9 z-20 hidden h-14 w-14 -rotate-12 sm:block" />
 
               <div
@@ -565,7 +565,7 @@ export function MsfPortal({
               <Link
                 key={item.id}
                 href={item.href}
-                className="group flex items-center justify-between px-6 py-7 transition hover:bg-[var(--surface-muted)] sm:px-8 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[var(--ring-focus)]"
+                className="group flex items-center justify-between px-5 py-4 transition hover:bg-[var(--surface-muted)] sm:px-8 sm:py-7 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[var(--ring-focus)]"
               >
                 <div>
                   <span className="font-display block text-xl font-bold tracking-tight text-[var(--ink-primary)] sm:text-2xl">

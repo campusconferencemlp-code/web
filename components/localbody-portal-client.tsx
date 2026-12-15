@@ -1,0 +1,916 @@
+"use client";
+
+import * as React from "react";
+import {
+  Activity,
+  CalendarCheck,
+  Check,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  ListChecks,
+  Lock,
+  LogOut,
+  MapPin,
+  Plus,
+  Trash2,
+  Users,
+} from "lucide-react";
+import type { UnitConferenceItem } from "@/data/msf-data";
+import type { PanchayathRecord } from "@/lib/cms-db";
+import type { PublicOrgAccount, UnitWardRecord } from "@/lib/org-portal-db";
+import { SiteHeader } from "@/components/site-header";
+import {
+  OrgCommitteeForm,
+  type CommitteeFormSubmitPayload,
+} from "@/components/org-committee-form";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Progress } from "@/components/ui/progress";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
+interface LocalBodySnapshot {
+  account: PublicOrgAccount;
+  panchayath: PanchayathRecord | null;
+  unitsWards: UnitWardRecord[];
+  unitConferences: UnitConferenceItem[];
+}
+
+interface WardDraftRow {
+  wardName: string;
+  wardNumber: string;
+  formed?: boolean;
+}
+
+export function LocalBodyPortalClient() {
+  const [checked, setChecked] = React.useState(false);
+  const [wrongRole, setWrongRole] = React.useState<string | null>(null);
+  const [snapshot, setSnapshot] = React.useState<LocalBodySnapshot | null>(
+    null,
+  );
+
+  // Login form
+  const [username, setUsername] = React.useState("");
+  const [password, setPassword] = React.useState("");
+  const [showPassword, setShowPassword] = React.useState(false);
+  const [loginError, setLoginError] = React.useState("");
+  const [loggingIn, setLoggingIn] = React.useState(false);
+
+  // Onboarding / Units & Wards builder
+  const [setupStep, setSetupStep] = React.useState<1 | 2>(1);
+  const [wardsDraft, setWardsDraft] = React.useState<WardDraftRow[]>([
+    { wardName: "", wardNumber: "1", formed: false },
+  ]);
+  const [saving, setSaving] = React.useState(false);
+  const [banner, setBanner] = React.useState<{
+    kind: "ok" | "err";
+    text: string;
+  } | null>(null);
+
+  const notify = (kind: "ok" | "err", text: string) => {
+    setBanner({ kind, text });
+    window.setTimeout(() => setBanner(null), 5000);
+  };
+
+  const loadSnapshot = React.useCallback(async () => {
+    setWrongRole(null);
+    const res = await fetch("/api/org-portal?role=localbody", {
+      cache: "no-store",
+    });
+    if (res.status === 401) {
+      setSnapshot(null);
+      return;
+    }
+    if (res.status === 403) {
+      const data = await res.json();
+      setWrongRole(data.error || "Signed in under another portal role.");
+      setSnapshot(null);
+      return;
+    }
+    if (!res.ok) return;
+    const data = (await res.json()) as LocalBodySnapshot;
+    setSnapshot(data);
+    if (data.account.committee && !data.account.setupCompleted) {
+      setSetupStep(2);
+    }
+    if (data.unitsWards.length > 0) {
+      setWardsDraft(
+        data.unitsWards.map((w) => ({
+          wardName: w.wardName,
+          wardNumber: w.wardNumber,
+          formed: w.formed,
+        })),
+      );
+    }
+  }, []);
+
+  React.useEffect(() => {
+    void loadSnapshot().finally(() => setChecked(true));
+  }, [loadSnapshot]);
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoggingIn(true);
+    setLoginError("");
+    try {
+      const res = await fetch("/api/org-auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: username.trim().toLowerCase(),
+          password,
+          expectedRole: "localbody",
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setLoginError(data.error || "Invalid credentials.");
+        return;
+      }
+      setPassword("");
+      await loadSnapshot();
+    } catch {
+      setLoginError("Could not reach authentication service.");
+    } finally {
+      setLoggingIn(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    await fetch("/api/org-auth", { method: "DELETE" });
+    setSnapshot(null);
+    setWrongRole(null);
+  };
+
+  const postPortal = async (
+    action: string,
+    data: Record<string, unknown>,
+    successMsg?: string,
+  ) => {
+    setSaving(true);
+    try {
+      const res = await fetch("/api/org-portal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, data }),
+      });
+      const payload = await res.json();
+      if (!res.ok) {
+        notify("err", payload.error || "Action failed.");
+        return null;
+      }
+      if (payload.snapshot) {
+        const snap = payload.snapshot as LocalBodySnapshot;
+        setSnapshot(snap);
+        if (snap.unitsWards.length > 0) {
+          setWardsDraft(
+            snap.unitsWards.map((w) => ({
+              wardName: w.wardName,
+              wardNumber: w.wardNumber,
+              formed: w.formed,
+            })),
+          );
+        }
+      }
+      if (successMsg) notify("ok", successMsg);
+      return payload;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveCommittee = async (payload: CommitteeFormSubmitPayload) => {
+    const res = await postPortal(
+      "saveCommittee",
+      payload as unknown as Record<string, unknown>,
+      "Local body committee saved.",
+    );
+    if (res && !res.snapshot?.account?.setupCompleted) {
+      setSetupStep(2);
+    }
+  };
+
+  const handleSaveUnitsWards = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = wardsDraft.filter((w) => w.wardName.trim().length > 0);
+    if (cleaned.length === 0) {
+      notify("err", "Add at least one Unit / Ward.");
+      return;
+    }
+    await postPortal(
+      "saveUnitsWards",
+      { units: cleaned },
+      `Saved ${cleaned.length} units / wards under ${snapshot?.account.panchayathName || "local body"}.`,
+    );
+  };
+
+  if (!checked) {
+    return (
+      <div className="min-h-screen bg-[#f8fafc]">
+        <SiteHeader />
+        <div className="mx-auto max-w-md px-5 py-24 text-center text-sm text-slate-500">
+          Verifying local body session...
+        </div>
+      </div>
+    );
+  }
+
+  // Sign-In Screen
+  if (!snapshot) {
+    return (
+      <div className="min-h-screen bg-[#f8fafc] text-[#111827]">
+        <SiteHeader />
+        <main className="mx-auto max-w-md px-5 py-16">
+          <Card className="gap-5 rounded-3xl border-slate-200 bg-white p-7 shadow-none">
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#056037]/10 text-[#056037]">
+                <Lock className="h-5 w-5" />
+              </div>
+              <div>
+                <Badge className="bg-emerald-50 font-mono text-[10px] font-bold uppercase tracking-wider text-[#056037] hover:bg-emerald-50">
+                  Local Body Portal
+                </Badge>
+                <h1 className="mt-1 font-display text-2xl font-extrabold">
+                  Panchayath / Municipal Sign In
+                </h1>
+              </div>
+            </div>
+
+            {wrongRole && (
+              <div className="space-y-2 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900">
+                <p>{wrongRole}</p>
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  onClick={handleLogout}
+                  className="rounded-full bg-white"
+                >
+                  <LogOut className="h-3 w-3" />
+                  <span>Sign Out Current Session</span>
+                </Button>
+              </div>
+            )}
+
+            <p className="text-xs leading-relaxed text-slate-600">
+              Sign in with the Panchayath or Municipality username and password issued by your Constituency Committee.
+            </p>
+
+            {loginError && (
+              <div className="rounded-2xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800">
+                {loginError}
+              </div>
+            )}
+
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div>
+                <Label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                  Local Body Username
+                </Label>
+                <Input
+                  type="text"
+                  required
+                  autoComplete="username"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="e.g. anakkayam-mal"
+                  className="h-auto rounded-xl border-slate-300 px-3.5 py-2.5 font-mono text-sm"
+                />
+              </div>
+
+              <div>
+                <Label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                  Password
+                </Label>
+                <div className="relative">
+                  <Input
+                    type={showPassword ? "text" : "password"}
+                    required
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Enter portal password"
+                    className="h-auto rounded-xl border-slate-300 px-3.5 py-2.5 pr-10 text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="absolute top-1/2 right-3 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <Button
+                type="submit"
+                disabled={loggingIn}
+                className="h-auto w-full rounded-full bg-[#056037] py-3 text-sm font-bold text-white hover:bg-[#044d2c]"
+              >
+                {loggingIn ? "Signing In..." : "Sign In to Local Body Portal"}
+              </Button>
+            </form>
+          </Card>
+        </main>
+      </div>
+    );
+  }
+
+  const { account, panchayath, unitsWards, unitConferences } = snapshot;
+  const formedCount = unitsWards.filter((w) => w.formed).length;
+  const targetUnits = panchayath?.targetUnits || Math.max(1, unitsWards.length);
+  const progressPct =
+    targetUnits > 0
+      ? Math.min(100, Math.round(((panchayath?.formedUnits ?? formedCount) / targetUnits) * 100))
+      : 0;
+
+  return (
+    <div className="min-h-screen bg-[#f8fafc] text-[#111827]">
+      <SiteHeader />
+
+      <main className="mx-auto max-w-6xl space-y-5 px-4 py-6 sm:space-y-6 sm:px-6 sm:py-10">
+        {/* Top Portal Header */}
+        <Card className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-slate-200 bg-white p-4 shadow-none sm:flex-row sm:gap-4 sm:rounded-3xl sm:p-6">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge className="bg-[#056037] font-mono text-[10px] font-bold uppercase tracking-wider text-white hover:bg-[#056037]">
+                {account.panchayathKind || "Local Body"} Portal
+              </Badge>
+              <span className="inline-flex items-center gap-1 font-mono text-xs text-slate-500">
+                <MapPin className="h-3 w-3 text-[#056037]" />
+                {account.constituencyName} Constituency
+              </span>
+              <span className="font-mono text-xs text-slate-400">
+                @{account.username}
+              </span>
+              {account.setupCompleted ? (
+                <Badge className="bg-emerald-50 text-[10px] font-bold text-emerald-700 hover:bg-emerald-50">
+                  <CheckCircle2 className="h-3 w-3" />
+                  Setup Complete
+                </Badge>
+              ) : (
+                <Badge className="bg-amber-50 text-[10px] font-bold text-amber-800 hover:bg-amber-50">
+                  Onboarding Required
+                </Badge>
+              )}
+            </div>
+            <h1 className="mt-1.5 font-display text-2xl font-extrabold tracking-tight text-[#111827] sm:mt-2 sm:text-3xl">
+              {account.panchayathName || panchayath?.name}
+            </h1>
+          </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleLogout}
+            className="rounded-full"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            <span>Sign Out</span>
+          </Button>
+        </Card>
+
+        {banner && (
+          <div
+            className={`rounded-2xl border px-4 py-3 text-xs font-semibold ${
+              banner.kind === "ok"
+                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                : "border-rose-200 bg-rose-50 text-rose-800"
+            }`}
+          >
+            {banner.text}
+          </div>
+        )}
+
+        {/* ONBOARDING GATE */}
+        {!account.setupCompleted ? (
+          <Card className="gap-6 rounded-3xl border-slate-200 bg-white p-6 shadow-none sm:p-8">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+              <div className="flex items-center gap-2.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={setupStep === 1 ? "default" : "outline"}
+                  onClick={() => setSetupStep(1)}
+                  className={
+                    setupStep === 1
+                      ? "rounded-full bg-[#056037] text-white"
+                      : "rounded-full"
+                  }
+                >
+                  Step 1 · Panchayath / Municipal Committee
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={setupStep === 2 ? "default" : "outline"}
+                  disabled={!account.committee}
+                  onClick={() => setSetupStep(2)}
+                  className={
+                    setupStep === 2
+                      ? "rounded-full bg-[#056037] text-white"
+                      : "rounded-full"
+                  }
+                >
+                  Step 2 · Units / Wards List
+                </Button>
+              </div>
+              <span className="font-mono text-[11px] text-slate-500">
+                Complete both steps to unlock your performance dashboard
+              </span>
+            </div>
+
+            {setupStep === 1 ? (
+              <OrgCommitteeForm
+                scopeTitle={`${account.panchayathName || ""} Committee`}
+                subtitle="Enter details & photos for President, General Secretary, and Treasurer, plus Vice Presidents and Joint Secretaries."
+                initialCommittee={account.committee}
+                submitLabel="Save Committee & Continue to Step 2"
+                saving={saving}
+                onSubmit={handleSaveCommittee}
+              />
+            ) : (
+              <form onSubmit={handleSaveUnitsWards} className="space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="font-display text-xl font-bold">
+                      List Units / Wards in {account.panchayathName}
+                    </h2>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Add every Ward Name and Ward Number under your local body. Once saved, setup is complete.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      setWardsDraft((prev) => [
+                        ...prev,
+                        {
+                          wardName: "",
+                          wardNumber: String(prev.length + 1),
+                          formed: false,
+                        },
+                      ])
+                    }
+                    className="rounded-full"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Add Ward / Unit</span>
+                  </Button>
+                </div>
+
+                <div className="space-y-2.5">
+                  {wardsDraft.map((row, idx) => (
+                    <div
+                      key={idx}
+                      className="grid grid-cols-12 items-center gap-2.5 rounded-2xl border border-slate-200 bg-slate-50/70 p-3"
+                    >
+                      <div className="col-span-4 sm:col-span-3">
+                        <Input
+                          type="text"
+                          required
+                          value={row.wardNumber}
+                          onChange={(e) =>
+                            setWardsDraft((prev) =>
+                              prev.map((r, rIdx) =>
+                                rIdx === idx
+                                  ? { ...r, wardNumber: e.target.value }
+                                  : r,
+                              ),
+                            )
+                          }
+                          placeholder="Ward No."
+                          className="h-auto rounded-xl border-slate-300 bg-white px-3 py-2 font-mono text-sm"
+                        />
+                      </div>
+                      <div className="col-span-7 sm:col-span-8">
+                        <Input
+                          type="text"
+                          required
+                          value={row.wardName}
+                          onChange={(e) =>
+                            setWardsDraft((prev) =>
+                              prev.map((r, rIdx) =>
+                                rIdx === idx
+                                  ? { ...r, wardName: e.target.value }
+                                  : r,
+                              ),
+                            )
+                          }
+                          placeholder="Unit / Ward Name"
+                          className="h-auto rounded-xl border-slate-300 bg-white px-3 py-2 text-sm"
+                        />
+                      </div>
+                      <div className="col-span-1 flex justify-end">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          disabled={wardsDraft.length <= 1}
+                          onClick={() =>
+                            setWardsDraft((prev) =>
+                              prev.filter((_, rIdx) => rIdx !== idx),
+                            )
+                          }
+                          className="text-slate-400 hover:text-rose-600"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex justify-end gap-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setSetupStep(1)}
+                    className="rounded-full"
+                  >
+                    Back to Committee
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={saving}
+                    className="h-auto rounded-full bg-[#056037] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#044d2c]"
+                  >
+                    {saving
+                      ? "Completing Setup..."
+                      : "Complete Setup & Open Dashboard"}
+                  </Button>
+                </div>
+              </form>
+            )}
+          </Card>
+        ) : (
+          /* LOCAL BODY DASHBOARD (strictly scoped to own Panchayath/Municipality) */
+          <div className="space-y-5 sm:space-y-6">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+              <Card className="col-span-2 gap-1.5 rounded-2xl border-slate-200 bg-white p-4 shadow-none sm:col-span-1 sm:gap-2 sm:rounded-3xl sm:p-5">
+                <span className="font-mono text-[10px] font-semibold uppercase text-slate-500 sm:text-[11px]">
+                  Units Formed
+                </span>
+                <p className="font-display text-2xl font-extrabold text-[#056037] sm:text-3xl">
+                  {panchayath?.formedUnits ?? formedCount}{" "}
+                  <span className="text-sm font-normal text-slate-500 sm:text-base">
+                    / {targetUnits}
+                  </span>
+                </p>
+                <Progress value={progressPct} className="h-1.5 bg-slate-100 sm:h-2" />
+              </Card>
+
+              <Card className="gap-1 rounded-2xl border-slate-200 bg-white p-4 shadow-none sm:gap-1.5 sm:rounded-3xl sm:p-5">
+                <span className="font-mono text-[10px] font-semibold uppercase text-slate-500 sm:text-[11px]">
+                  Wards / Units
+                </span>
+                <p className="font-display text-2xl font-extrabold text-[#111827] sm:text-3xl">
+                  {unitsWards.length}
+                </p>
+                <p className="text-[11px] text-slate-500 sm:text-xs">
+                  {formedCount} formed
+                </p>
+              </Card>
+
+              <Card className="gap-1 rounded-2xl border-slate-200 bg-white p-4 shadow-none sm:gap-1.5 sm:rounded-3xl sm:p-5">
+                <span className="font-mono text-[10px] font-semibold uppercase text-slate-500 sm:text-[11px]">
+                  Conferences
+                </span>
+                <p className="font-display text-2xl font-extrabold text-[#1453d4] sm:text-3xl">
+                  {unitConferences.length}
+                </p>
+                <p className="text-[11px] text-slate-500 sm:text-xs">
+                  {account.panchayathName}
+                </p>
+              </Card>
+            </div>
+
+            <Tabs defaultValue="performance" className="space-y-5 sm:space-y-6">
+              <TabsList className="grid h-auto w-full grid-cols-3 gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5 sm:flex sm:w-auto sm:flex-wrap sm:justify-start sm:gap-2">
+                <TabsTrigger
+                  value="performance"
+                  className="rounded-xl px-2.5 py-2 text-[11px] font-bold data-[state=active]:bg-[#056037] data-[state=active]:text-white sm:px-4 sm:text-xs"
+                >
+                  <Activity className="mr-1 h-3.5 w-3.5 sm:mr-1.5" />
+                  <span>Performance</span>
+                </TabsTrigger>
+                <TabsTrigger
+                  value="wards"
+                  className="rounded-xl px-2.5 py-2 text-[11px] font-bold data-[state=active]:bg-[#056037] data-[state=active]:text-white sm:px-4 sm:text-xs"
+                >
+                  <ListChecks className="mr-1 h-3.5 w-3.5 sm:mr-1.5" />
+                  <span>Wards ({unitsWards.length})</span>
+                </TabsTrigger>
+                <TabsTrigger
+                  value="committee"
+                  className="rounded-xl px-2.5 py-2 text-[11px] font-bold data-[state=active]:bg-[#056037] data-[state=active]:text-white sm:px-4 sm:text-xs"
+                >
+                  <Users className="mr-1 h-3.5 w-3.5 sm:mr-1.5" />
+                  <span>Committee</span>
+                </TabsTrigger>
+              </TabsList>
+
+              {/* TAB 1: Scoped Unit Performance & Conferences */}
+              <TabsContent value="performance" className="space-y-6">
+                <Card className="gap-4 rounded-2xl border-slate-200 bg-white p-4 shadow-none sm:rounded-3xl sm:p-6">
+                  <div>
+                    <h2 className="font-display text-lg font-bold sm:text-xl">
+                      Ward / Unit Status in {account.panchayathName}
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      Mark units formed as unit conferences and committee formations complete.
+                    </p>
+                  </div>
+
+                  {/* Minimal Mobile Wards List */}
+                  <div className="space-y-2.5 sm:hidden">
+                    {unitsWards.map((w) => (
+                      <div
+                        key={w.id}
+                        className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-bold text-[#111827]">
+                            {w.wardName}
+                          </p>
+                          <p className="font-mono text-[11px] text-[#056037]">
+                            Ward {w.wardNumber} · {w.formed ? "Formed" : "Pending"}
+                          </p>
+                        </div>
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant={w.formed ? "outline" : "default"}
+                          disabled={saving}
+                          onClick={() =>
+                            postPortal(
+                              "toggleWardFormed",
+                              { wardId: w.id, formed: !w.formed },
+                              `${w.wardName} marked ${!w.formed ? "formed" : "pending"}.`,
+                            )
+                          }
+                          className={
+                            w.formed
+                              ? "shrink-0 rounded-full bg-white"
+                              : "shrink-0 rounded-full bg-[#056037] text-white hover:bg-[#044d2c]"
+                          }
+                        >
+                          <Check className="h-3 w-3" />
+                          <span>{w.formed ? "Formed ✓" : "Mark Formed"}</span>
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Desktop Wards Table */}
+                  <div className="hidden overflow-x-auto sm:block">
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-b border-slate-200 font-mono text-[10px] uppercase text-slate-500">
+                        <tr>
+                          <th className="py-2.5 pr-4">Ward No.</th>
+                          <th className="py-2.5 pr-4">Unit / Ward Name</th>
+                          <th className="py-2.5 pr-4">Status</th>
+                          <th className="py-2.5 text-right">Update</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {unitsWards.map((w) => (
+                          <tr key={w.id}>
+                            <td className="py-3 pr-4 font-mono font-bold text-[#056037]">
+                              Ward {w.wardNumber}
+                            </td>
+                            <td className="py-3 pr-4 font-semibold text-[#111827]">
+                              {w.wardName}
+                            </td>
+                            <td className="py-3 pr-4">
+                              {w.formed ? (
+                                <Badge className="bg-emerald-50 text-[10px] font-bold text-emerald-700 hover:bg-emerald-50">
+                                  Unit Formed
+                                </Badge>
+                              ) : (
+                                <Badge
+                                  variant="secondary"
+                                  className="text-[10px] text-slate-600"
+                                >
+                                  Pending
+                                </Badge>
+                              )}
+                            </td>
+                            <td className="py-3 text-right">
+                              <Button
+                                type="button"
+                                size="xs"
+                                variant={w.formed ? "outline" : "default"}
+                                disabled={saving}
+                                onClick={() =>
+                                  postPortal(
+                                    "toggleWardFormed",
+                                    { wardId: w.id, formed: !w.formed },
+                                    `${w.wardName} marked ${!w.formed ? "formed" : "pending"}.`,
+                                  )
+                                }
+                                className={
+                                  w.formed
+                                    ? "rounded-full"
+                                    : "rounded-full bg-[#056037] text-white hover:bg-[#044d2c]"
+                                }
+                              >
+                                <Check className="h-3 w-3" />
+                                <span>
+                                  {w.formed ? "Mark Pending" : "Mark Formed"}
+                                </span>
+                              </Button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </Card>
+
+                {/* Local Body Unit Conferences */}
+                <Card className="gap-4 rounded-3xl border-slate-200 bg-white p-6 shadow-none">
+                  <div className="flex items-center gap-2">
+                    <CalendarCheck className="h-5 w-5 text-[#056037]" />
+                    <h2 className="font-display text-xl font-bold">
+                      Unit Conferences in {account.panchayathName}
+                    </h2>
+                  </div>
+
+                  {unitConferences.length === 0 ? (
+                    <p className="rounded-2xl border border-dashed border-slate-200 py-8 text-center text-xs text-slate-500">
+                      No unit conferences submitted for {account.panchayathName} yet.
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                      {unitConferences.map((uc) => (
+                        <Card
+                          key={uc.id}
+                          className="gap-3 rounded-2xl border-slate-200 bg-slate-50/70 p-4 shadow-none"
+                        >
+                          <img
+                            src={uc.audiencePhotoSrc || uc.photoSrc}
+                            alt={uc.unitName}
+                            className="aspect-[16/10] w-full rounded-xl object-cover"
+                          />
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <Badge className="bg-[#056037] text-[10px] text-white">
+                                {uc.wing}
+                              </Badge>
+                              {uc.wardNo && (
+                                <span className="font-mono text-[10px] text-slate-500">
+                                  Ward {uc.wardNo}
+                                </span>
+                              )}
+                            </div>
+                            <h3 className="font-display text-base font-bold text-[#111827]">
+                              {uc.unitName}
+                            </h3>
+                            <p className="text-xs text-slate-600">
+                              Pres: {uc.president} · Sec: {uc.secretary}
+                            </p>
+                            <p className="font-mono text-[11px] text-slate-500">
+                              {uc.delegates} delegates · {uc.date}
+                            </p>
+                          </div>
+                        </Card>
+                      ))}
+                    </div>
+                  )}
+                </Card>
+              </TabsContent>
+
+              {/* TAB 2: Add / Edit Units & Wards */}
+              <TabsContent value="wards">
+                <Card className="gap-5 rounded-3xl border-slate-200 bg-white p-6 shadow-none">
+                  <form onSubmit={handleSaveUnitsWards} className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h2 className="font-display text-xl font-bold">
+                          Manage Units &amp; Wards
+                        </h2>
+                        <p className="text-xs text-slate-500">
+                          Add new wards or rename existing units in {account.panchayathName}.
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          setWardsDraft((prev) => [
+                            ...prev,
+                            {
+                              wardName: "",
+                              wardNumber: String(prev.length + 1),
+                              formed: false,
+                            },
+                          ])
+                        }
+                        className="rounded-full"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        <span>Add Ward / Unit</span>
+                      </Button>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      {wardsDraft.map((row, idx) => (
+                        <div
+                          key={idx}
+                          className="grid grid-cols-12 items-center gap-2.5 rounded-2xl border border-slate-200 bg-slate-50/70 p-2.5"
+                        >
+                          <Input
+                            type="text"
+                            required
+                            value={row.wardNumber}
+                            onChange={(e) =>
+                              setWardsDraft((prev) =>
+                                prev.map((r, rIdx) =>
+                                  rIdx === idx
+                                    ? { ...r, wardNumber: e.target.value }
+                                    : r,
+                                ),
+                              )
+                            }
+                            placeholder="Ward No."
+                            className="col-span-3 h-auto rounded-xl border-slate-300 bg-white px-3 py-2 font-mono text-sm"
+                          />
+                          <Input
+                            type="text"
+                            required
+                            value={row.wardName}
+                            onChange={(e) =>
+                              setWardsDraft((prev) =>
+                                prev.map((r, rIdx) =>
+                                  rIdx === idx
+                                    ? { ...r, wardName: e.target.value }
+                                    : r,
+                                ),
+                              )
+                            }
+                            placeholder="Unit / Ward Name"
+                            className="col-span-8 h-auto rounded-xl border-slate-300 bg-white px-3 py-2 text-sm"
+                          />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            disabled={wardsDraft.length <= 1}
+                            onClick={() =>
+                              setWardsDraft((prev) =>
+                                prev.filter((_, rIdx) => rIdx !== idx),
+                              )
+                            }
+                            className="col-span-1 text-slate-400 hover:text-rose-600"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="flex justify-end">
+                      <Button
+                        type="submit"
+                        disabled={saving}
+                        className="h-auto rounded-full bg-[#056037] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#044d2c]"
+                      >
+                        {saving ? "Saving..." : "Save Units / Wards"}
+                      </Button>
+                    </div>
+                  </form>
+                </Card>
+              </TabsContent>
+
+              {/* TAB 3: Update Local Body Committee */}
+              <TabsContent value="committee">
+                <Card className="gap-5 rounded-3xl border-slate-200 bg-white p-6 shadow-none">
+                  <OrgCommitteeForm
+                    scopeTitle={`${account.panchayathName || ""} Committee`}
+                    initialCommittee={account.committee}
+                    submitLabel="Update Committee"
+                    saving={saving}
+                    onSubmit={handleSaveCommittee}
+                  />
+                </Card>
+              </TabsContent>
+            </Tabs>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}

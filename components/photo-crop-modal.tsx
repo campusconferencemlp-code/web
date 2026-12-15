@@ -257,9 +257,9 @@ export function PhotoCropModal({
       ref={dialogRef}
       {...({ closedby: "any" } as React.DialogHTMLAttributes<HTMLDialogElement>)}
       aria-labelledby={titleId}
-      className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl"
+      className="w-[calc(100%-1.5rem)] max-w-lg max-h-[92dvh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl sm:rounded-3xl"
     >
-      <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+      <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 sm:px-6 sm:py-4">
         <div>
           <p className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-widest text-[#056037]">
             <Crop className="h-3.5 w-3.5" />
@@ -282,7 +282,7 @@ export function PhotoCropModal({
         </Button>
       </div>
 
-      <div className="space-y-4 p-6">
+      <div className="space-y-4 p-4 sm:p-6">
         {/* Aspect ratio selector */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap gap-1.5">
@@ -360,15 +360,15 @@ export function PhotoCropModal({
             }}
             style={{
               width: preset.boxW,
-              height: preset.boxH,
+              maxWidth: "100%",
+              aspectRatio: `${preset.boxW} / ${preset.boxH}`,
               touchAction: "none",
             }}
             className="relative cursor-grab overflow-hidden rounded-xl ring-2 ring-[#f5cf00] active:cursor-grabbing"
           >
             <canvas
               ref={previewCanvasRef}
-              style={{ width: preset.boxW, height: preset.boxH }}
-              className="block"
+              className="block h-full w-full"
             />
             {/* Rule-of-thirds overlay guides */}
             <div

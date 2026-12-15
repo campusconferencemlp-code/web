@@ -10,7 +10,7 @@ export interface CommitteeMemberRecord {
   constituency: string;
   zone: "North" | "Central" | "Coastal" | "East" | "District";
   phone: string;
-  bloodGroup: BloodGroup;
+  bloodGroup: BloodGroup | "";
   email: string;
   instagram: string;
   facebook: string;

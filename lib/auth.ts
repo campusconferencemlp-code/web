@@ -1,7 +1,8 @@
-import { createHmac, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 
 export const ADMIN_COOKIE_NAME = "msf_admin_session";
+export const ORG_COOKIE_NAME = "msf_org_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 12; // 12 hours
 
 // In-memory login attempt limiter (per IP)
@@ -14,6 +15,44 @@ export interface AdminSession {
   role: "district_admin";
   iat: number;
   exp: number;
+}
+
+export interface OrgSession {
+  accountId: string;
+  username: string;
+  role: "constituency" | "localbody";
+  constituencyId: string;
+  constituencyName: string;
+  panchayathId?: string;
+  panchayathName?: string;
+  iat: number;
+  exp: number;
+}
+
+export function hashPasswordScrypt(plain: string): string {
+  const salt = randomBytes(16).toString("hex");
+  const derived = scryptSync(plain, salt, 64).toString("hex");
+  return `${salt}:${derived}`;
+}
+
+export function verifyPasswordScrypt(plain: string, stored: string): boolean {
+  if (!stored || !stored.includes(":")) return false;
+  const [salt, expectedHex] = stored.split(":");
+  if (!salt || !expectedHex) return false;
+  const derived = scryptSync(plain, salt, 64);
+  const expected = Buffer.from(expectedHex, "hex");
+  if (derived.length !== expected.length) return false;
+  return timingSafeEqual(derived, expected);
+}
+
+export function generateReadablePassword(prefix = "Msf"): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+  const bytes = randomBytes(6);
+  let tail = "";
+  for (let i = 0; i < 6; i++) {
+    tail += chars[bytes[i] % chars.length];
+  }
+  return `${prefix}@${tail}`;
 }
 
 function getAuthSecret(): string {
@@ -127,4 +166,57 @@ export async function getAdminSession(): Promise<AdminSession | null> {
   const jar = await cookies();
   const token = jar.get(ADMIN_COOKIE_NAME)?.value;
   return verifySessionToken(token);
+}
+
+export function signOrgSessionToken(
+  session: Omit<OrgSession, "iat" | "exp">,
+): string {
+  const now = Math.floor(Date.now() / 1000);
+  const payload: OrgSession = {
+    ...session,
+    iat: now,
+    exp: now + SESSION_TTL_SECONDS,
+  };
+  const encoded = Buffer.from(JSON.stringify(payload), "utf-8").toString(
+    "base64url",
+  );
+  const sig = createHmac("sha256", getAuthSecret())
+    .update(encoded)
+    .digest("base64url");
+  return `${encoded}.${sig}`;
+}
+
+export function verifyOrgSessionToken(token?: string | null): OrgSession | null {
+  if (!token || !token.includes(".")) return null;
+  const [encoded, sig] = token.split(".");
+  if (!encoded || !sig) return null;
+
+  const expectedSig = createHmac("sha256", getAuthSecret())
+    .update(encoded)
+    .digest("base64url");
+
+  const sigBuf = Buffer.from(sig, "utf-8");
+  const expBuf = Buffer.from(expectedSig, "utf-8");
+  if (sigBuf.length !== expBuf.length) return null;
+  if (!timingSafeEqual(sigBuf, expBuf)) return null;
+
+  try {
+    const parsed = JSON.parse(
+      Buffer.from(encoded, "base64url").toString("utf-8"),
+    ) as OrgSession;
+    const now = Math.floor(Date.now() / 1000);
+    if (!parsed.exp || parsed.exp < now) return null;
+    if (parsed.role !== "constituency" && parsed.role !== "localbody") {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export async function getOrgSession(): Promise<OrgSession | null> {
+  const jar = await cookies();
+  const token = jar.get(ORG_COOKIE_NAME)?.value;
+  return verifyOrgSessionToken(token);
 }

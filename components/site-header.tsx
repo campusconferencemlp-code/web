@@ -7,7 +7,7 @@ import { ArrowRight, Menu, Moon, Sun, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export interface SiteHeaderProps {
-  onOpenJoin: () => void;
+  onOpenJoin?: () => void;
   overlay?: boolean;
 }
 
@@ -154,7 +154,8 @@ export function SiteHeader({ onOpenJoin }: SiteHeaderProps) {
               type="button"
               onClick={() => {
                 setDrawerOpen(false);
-                onOpenJoin();
+                if (onOpenJoin) onOpenJoin();
+                else window.location.assign("/units?report=1");
               }}
               className="h-auto gap-2 rounded-full bg-[#e1341e] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#c82315]"
             >

@@ -192,11 +192,11 @@ export function UnitsClient({
         }
       />
 
-      <main className="mx-auto max-w-7xl px-5 py-14 sm:px-8 lg:py-16">
+      <main className="mx-auto max-w-7xl px-4 py-10 sm:px-8 sm:py-14 lg:py-16">
         {/* Section 1: Clean Editorial Unit Campaign Progress */}
         <section id="campaign-tracker">
-          <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-            <h2 className="font-display text-3xl font-extrabold tracking-[-0.03em] text-[#0f172a] sm:text-5xl">
+          <div className="mb-6 flex flex-col justify-between gap-3 sm:mb-8 sm:flex-row sm:items-end sm:gap-4">
+            <h2 className="font-display text-2xl font-extrabold tracking-[-0.03em] text-[#0f172a] sm:text-5xl">
               Live unit campaign
             </h2>
             <p className="max-w-xs text-xs leading-relaxed text-slate-500">
@@ -204,7 +204,7 @@ export function UnitsClient({
             </p>
           </div>
 
-          <Card className="gap-5 rounded-2xl border-slate-200 bg-slate-50/60 p-6 shadow-none sm:p-8">
+          <Card className="gap-4 rounded-2xl border-slate-200 bg-slate-50/60 p-4 shadow-none sm:gap-5 sm:p-8">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
                 <p className="font-mono text-[11px] font-semibold uppercase tracking-widest text-slate-500">
@@ -274,7 +274,7 @@ export function UnitsClient({
           </Card>
         </section>
 
-        <Separator className="my-14 bg-slate-200 lg:my-18" />
+        <Separator className="my-10 bg-slate-200 sm:my-14 lg:my-18" />
 
         {/* Section 2: Unit Conferences (Editorial 3-Column Grid) */}
         <section id="unit-conferences">
@@ -381,7 +381,7 @@ export function UnitsClient({
           )}
         </section>
 
-        <Separator className="my-14 bg-slate-200 lg:my-18" />
+        <Separator className="my-10 bg-slate-200 sm:my-14 lg:my-18" />
 
         {/* Section 3: 16 Constituency Unit Tally */}
         <section id="constituency-unit-tally">

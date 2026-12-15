@@ -20,6 +20,7 @@ import {
   FolderPlus,
   Globe,
   Images,
+  KeyRound,
   Lock,
   LogOut,
   MapPin,
@@ -60,6 +61,11 @@ import {
   BulkImageDropzone,
   type QueuedUpload,
 } from "@/components/bulk-image-dropzone";
+import { CredentialsTableCard } from "@/components/org-committee-form";
+import type {
+  GeneratedCredentialRow,
+  PublicOrgAccount,
+} from "@/lib/org-portal-db";
 import { PhotoCropModal } from "@/components/photo-crop-modal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -241,7 +247,7 @@ export default function AdminDashboardPage() {
     "district",
   );
   const [mConstituency, setMConstituency] = React.useState("Malappuram");
-  const [mBlood, setMBlood] = React.useState<BloodGroup>("O+");
+  const [mBlood, setMBlood] = React.useState<BloodGroup | "">("O+");
   const [mPhone, setMPhone] = React.useState("");
   const [mEmail, setMEmail] = React.useState("");
   const [mInsta, setMInsta] = React.useState(
@@ -315,6 +321,13 @@ export default function AdminDashboardPage() {
   const [ucSecretary, setUcSecretary] = React.useState("");
   const [ucPhotoData, setUcPhotoData] = React.useState<string | undefined>();
 
+  // Constituency Portal Accounts state
+  const [orgAccounts, setOrgAccounts] = React.useState<PublicOrgAccount[]>([]);
+  const [generatedCreds, setGeneratedCreds] = React.useState<
+    GeneratedCredentialRow[]
+  >([]);
+  const [credBusy, setCredBusy] = React.useState(false);
+
   const notify = (kind: "ok" | "err", text: string) => {
     setToast({ kind, text });
     window.setTimeout(() => setToast(null), 4500);
@@ -323,9 +336,14 @@ export default function AdminDashboardPage() {
   const loadSnapshot = React.useCallback(async () => {
     const res = await fetch("/api/cms", { cache: "no-store" });
     if (!res.ok) return;
-    const data = (await res.json()) as CmsSnapshot;
+    const data = (await res.json()) as CmsSnapshot & {
+      orgAccounts?: PublicOrgAccount[];
+    };
     setCms(data);
     setAboutForm(data.about);
+    if (Array.isArray(data.orgAccounts)) {
+      setOrgAccounts(data.orgAccounts);
+    }
     if (data.unitTemplates) {
       setUnitTemplatesForm(data.unitTemplates);
     }
@@ -440,6 +458,86 @@ export default function AdminDashboardPage() {
     setAboutForm(payload.about);
     notify("ok", successText);
     return payload as CmsSnapshot;
+  };
+
+  const handleBulkGenerateConstituencyLogins = async () => {
+    setCredBusy(true);
+    try {
+      const res = await fetch("/api/cms", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "generateBulkConstituencyAccounts",
+          data: {},
+        }),
+      });
+      const payload = await res.json();
+      if (!res.ok) {
+        notify("err", payload.error || "Could not generate constituency logins.");
+        return;
+      }
+      setCms(payload as CmsSnapshot);
+      if (Array.isArray(payload.orgAccounts)) {
+        setOrgAccounts(payload.orgAccounts);
+      }
+      const creds: GeneratedCredentialRow[] = Array.isArray(
+        payload.generatedCredentials,
+      )
+        ? payload.generatedCredentials
+        : [];
+      setGeneratedCreds(creds);
+      if (creds.length > 0) {
+        notify(
+          "ok",
+          `Generated ${creds.length} constituency login account${creds.length === 1 ? "" : "s"}. Copy or download CSV now.`,
+        );
+      } else {
+        notify(
+          "ok",
+          "All constituencies already have login accounts. Use Reset Password on any row to issue new credentials.",
+        );
+      }
+    } finally {
+      setCredBusy(false);
+    }
+  };
+
+  const handleResetConstituencyPassword = async (
+    constituencyId: string,
+    constituencyName: string,
+    accountId?: string,
+  ) => {
+    setCredBusy(true);
+    try {
+      const res = await fetch("/api/cms", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "resetConstituencyPassword",
+          data: { accountId, constituencyId, constituencyName },
+        }),
+      });
+      const payload = await res.json();
+      if (!res.ok) {
+        notify("err", payload.error || "Could not reset password.");
+        return;
+      }
+      setCms(payload as CmsSnapshot);
+      if (Array.isArray(payload.orgAccounts)) {
+        setOrgAccounts(payload.orgAccounts);
+      }
+      const creds: GeneratedCredentialRow[] = Array.isArray(
+        payload.generatedCredentials,
+      )
+        ? payload.generatedCredentials
+        : [];
+      if (creds.length > 0) {
+        setGeneratedCreds(creds);
+        notify("ok", `Issued fresh password for ${constituencyName}.`);
+      }
+    } finally {
+      setCredBusy(false);
+    }
   };
 
   const deleteCms = async (
@@ -2053,10 +2151,11 @@ export default function AdminDashboardPage() {
                       <select
                         value={mBlood}
                         onChange={(e) =>
-                          setMBlood(e.target.value as BloodGroup)
+                          setMBlood(e.target.value as BloodGroup | "")
                         }
                         className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
                       >
+                        <option value="">Blood Group (Optional)</option>
                         {BLOOD_GROUPS.map((bg) => (
                           <option key={bg} value={bg}>
                             {bg}
@@ -2150,10 +2249,12 @@ export default function AdminDashboardPage() {
                           <div>
                             <p className="font-display text-sm font-bold">
                               {m.name}{" "}
-                              <Badge className="ml-1 bg-rose-100 px-1.5 py-0 font-mono text-[10px] font-bold text-rose-700 hover:bg-rose-100">
-                                <Droplet className="h-2.5 w-2.5" />
-                                {m.bloodGroup}
-                              </Badge>
+                              {m.bloodGroup ? (
+                                <Badge className="ml-1 bg-rose-100 px-1.5 py-0 font-mono text-[10px] font-bold text-rose-700 hover:bg-rose-100">
+                                  <Droplet className="h-2.5 w-2.5" />
+                                  {m.bloodGroup}
+                                </Badge>
+                              ) : null}
                             </p>
                             <p className="text-[11px] text-slate-500">
                               {m.role} · {m.constituency} ·{" "}
@@ -2584,6 +2685,180 @@ export default function AdminDashboardPage() {
             {/* TAB 6: CONSTITUENCIES, PANCHAYATHS & UNIT PERFORMANCE */}
             {tab === "units" && (
               <div className="space-y-8">
+                {/* Constituency Portal Logins (/constituency) — Bulk Generator */}
+                <Card className="gap-5 rounded-3xl border-slate-200 bg-white p-6 shadow-none">
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div>
+                      <h2 className="inline-flex items-center gap-2 font-display text-xl font-bold">
+                        <KeyRound className="h-5 w-5 text-[#056037]" />
+                        <span>
+                          Constituency Portal Logins (/constituency)
+                        </span>
+                      </h2>
+                      <p className="mt-1 text-xs text-slate-500">
+                        Generate login credentials for all 16 Assembly Constituencies in one click. Constituency admins complete their committee and Panchayath/Municipality setup on first sign-in.
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      disabled={credBusy}
+                      onClick={handleBulkGenerateConstituencyLogins}
+                      className="h-auto rounded-full bg-[#056037] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#044d2c]"
+                    >
+                      <KeyRound className="h-3.5 w-3.5" />
+                      <span>
+                        {credBusy
+                          ? "Generating..."
+                          : "1-Click Generate All Constituency Logins"}
+                      </span>
+                    </Button>
+                  </div>
+
+                  <CredentialsTableCard
+                    title="Generated Constituency Credentials"
+                    credentials={generatedCreds}
+                    portalUrlHint="/constituency"
+                    onDismiss={() => setGeneratedCreds([])}
+                  />
+
+                  {/* Minimal Mobile List */}
+                  <div className="space-y-2 sm:hidden">
+                    {cms.constituencies.map((c) => {
+                      const acc = orgAccounts.find(
+                        (a) =>
+                          a.role === "constituency" &&
+                          a.constituencyId === c.id,
+                      );
+                      return (
+                        <div
+                          key={c.id}
+                          className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs"
+                        >
+                          <div className="min-w-0 space-y-0.5">
+                            <p className="truncate font-bold text-[#111827]">
+                              {c.name}
+                            </p>
+                            <p className="font-mono text-[11px] text-slate-500">
+                              {acc ? (
+                                <span className="font-bold text-[#056037]">
+                                  @{acc.username}
+                                </span>
+                              ) : (
+                                "No account"
+                              )}{" "}
+                              ·{" "}
+                              {acc?.setupCompleted
+                                ? "Setup Complete"
+                                : acc
+                                  ? "Pending"
+                                  : "Not created"}
+                            </p>
+                          </div>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="xs"
+                            disabled={credBusy}
+                            onClick={() =>
+                              handleResetConstituencyPassword(
+                                c.id,
+                                c.name,
+                                acc?.id,
+                              )
+                            }
+                            className="shrink-0 rounded-full bg-white"
+                          >
+                            <RotateCcw className="h-3 w-3" />
+                            <span>{acc ? "Reset" : "Create"}</span>
+                          </Button>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Desktop Table */}
+                  <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 sm:block">
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-b border-slate-200 bg-slate-50 font-mono text-[10px] uppercase text-slate-500">
+                        <tr>
+                          <th className="px-4 py-2.5">Constituency</th>
+                          <th className="px-4 py-2.5">Username</th>
+                          <th className="px-4 py-2.5">Setup Status</th>
+                          <th className="px-4 py-2.5 text-right">Credentials</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {cms.constituencies.map((c) => {
+                          const acc = orgAccounts.find(
+                            (a) =>
+                              a.role === "constituency" &&
+                              a.constituencyId === c.id,
+                          );
+                          return (
+                            <tr key={c.id}>
+                              <td className="px-4 py-2.5 font-semibold text-[#111827]">
+                                {c.name}
+                              </td>
+                              <td className="px-4 py-2.5 font-mono text-slate-700">
+                                {acc ? (
+                                  <span className="font-bold text-[#056037]">
+                                    {acc.username}
+                                  </span>
+                                ) : (
+                                  <span className="text-slate-400">
+                                    Not created
+                                  </span>
+                                )}
+                              </td>
+                              <td className="px-4 py-2.5">
+                                {acc ? (
+                                  acc.setupCompleted ? (
+                                    <Badge className="bg-emerald-100 text-[10px] font-bold text-emerald-800 hover:bg-emerald-100">
+                                      Setup Complete
+                                    </Badge>
+                                  ) : (
+                                    <Badge className="bg-amber-100 text-[10px] font-bold text-amber-800 hover:bg-amber-100">
+                                      Pending Onboarding
+                                    </Badge>
+                                  )
+                                ) : (
+                                  <Badge
+                                    variant="secondary"
+                                    className="text-[10px] font-semibold text-slate-500"
+                                  >
+                                    No Account
+                                  </Badge>
+                                )}
+                              </td>
+                              <td className="px-4 py-2.5 text-right">
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="xs"
+                                  disabled={credBusy}
+                                  onClick={() =>
+                                    handleResetConstituencyPassword(
+                                      c.id,
+                                      c.name,
+                                      acc?.id,
+                                    )
+                                  }
+                                  className="rounded-full"
+                                >
+                                  <RotateCcw className="h-3 w-3" />
+                                  <span>
+                                    {acc ? "Reset Password" : "Create Login"}
+                                  </span>
+                                </Button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </Card>
+
                 {/* Admin Template Upload: Committee Poster & Affiliation Certificate */}
                 <Card className="gap-5 rounded-3xl border-slate-200 bg-white p-6 shadow-none">
                   <div className="flex flex-wrap items-start justify-between gap-4">
@@ -2993,7 +3268,67 @@ export default function AdminDashboardPage() {
                     </select>
                   </div>
 
-                  <div className="overflow-x-auto">
+                  {/* Minimal Mobile Monitor List */}
+                  <div className="space-y-2.5 sm:hidden">
+                    {filteredPanchayaths.map((p) => {
+                      const pct =
+                        p.targetUnits > 0
+                          ? Math.min(
+                              100,
+                              Math.round((p.formedUnits / p.targetUnits) * 100),
+                            )
+                          : 0;
+                      return (
+                        <div
+                          key={p.id}
+                          className="space-y-2 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <p className="font-bold text-[#0f172a]">
+                                {p.name}
+                              </p>
+                              <p className="font-mono text-[10px] text-slate-500">
+                                {p.constituencyName} · {p.kind}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="icon-xs"
+                                onClick={() => stepPanchayath(p, -1)}
+                                aria-label={`Decrease units for ${p.name}`}
+                                className="h-7 w-7 rounded-full border-slate-200 bg-white"
+                              >
+                                <Minus className="h-3 w-3" />
+                              </Button>
+                              <Button
+                                type="button"
+                                size="icon-xs"
+                                onClick={() => stepPanchayath(p, 1)}
+                                aria-label={`Increase units for ${p.name}`}
+                                className="h-7 w-7 rounded-full bg-[#056037] text-white"
+                              >
+                                <Plus className="h-3 w-3" />
+                              </Button>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Progress
+                              value={pct}
+                              className="h-1.5 flex-1 bg-slate-200 [&>[data-slot=progress-indicator]]:bg-[#056037]"
+                            />
+                            <span className="font-mono text-[11px] font-semibold">
+                              {p.formedUnits}/{p.targetUnits}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="hidden overflow-x-auto sm:block">
                     <table className="w-full text-left text-xs">
                       <thead>
                         <tr className="border-b border-slate-200 font-mono text-[11px] uppercase text-slate-500">

@@ -11,11 +11,13 @@ import {
   INITIAL_UNIT_CONFERENCES,
   INSTAGRAM_POSTS,
   UNIT_CAMPAIGN_TOTAL_TARGET,
+  type BloodGroup,
   type CommitteeMemberRecord,
   type EventItem,
   type GalleryFolder,
   type GalleryPhoto,
   type InstagramPost,
+  type UnitCommitteeMemberInput,
   type UnitConferenceItem,
   type UnitTemplateSettings,
 } from "@/data/msf-data";
@@ -106,92 +108,11 @@ const DEFAULT_ABOUT: AboutSettings = {
   metrics: [...DISTRICT_METRICS],
 };
 
+// Local bodies are populated exclusively by Constituency logins (zero pre-seeded local bodies).
 const SEED_PANCHAYATHS_BY_CONST: Record<
   string,
   Array<[string, "Municipality" | "Grama Panchayath"]>
-> = {
-  malappuram: [
-    ["Malappuram", "Municipality"],
-    ["Anakkayam", "Grama Panchayath"],
-    ["Morayur", "Grama Panchayath"],
-    ["Pookkottur", "Grama Panchayath"],
-  ],
-  manjeri: [
-    ["Manjeri", "Municipality"],
-    ["Pandikkad", "Grama Panchayath"],
-    ["Trikkalangode", "Grama Panchayath"],
-  ],
-  perinthalmanna: [
-    ["Perinthalmanna", "Municipality"],
-    ["Angadippuram", "Grama Panchayath"],
-    ["Melattur", "Grama Panchayath"],
-  ],
-  tirur: [
-    ["Tirur", "Municipality"],
-    ["Thalakkad", "Grama Panchayath"],
-    ["Vettom", "Grama Panchayath"],
-  ],
-  kondotty: [
-    ["Kondotty", "Municipality"],
-    ["Vazhayoor", "Grama Panchayath"],
-    ["Pulikkal", "Grama Panchayath"],
-  ],
-  nilambur: [
-    ["Nilambur", "Municipality"],
-    ["Chungathara", "Grama Panchayath"],
-    ["Edakkara", "Grama Panchayath"],
-  ],
-  kottakkal: [
-    ["Kottakkal", "Municipality"],
-    ["Edarikode", "Grama Panchayath"],
-    ["Ponmala", "Grama Panchayath"],
-  ],
-  ponnani: [
-    ["Ponnani", "Municipality"],
-    ["Maranchery", "Grama Panchayath"],
-    ["Veliyankode", "Grama Panchayath"],
-  ],
-  tirurangadi: [
-    ["Tirurangadi", "Municipality"],
-    ["Parappanangadi", "Municipality"],
-    ["Nannambra", "Grama Panchayath"],
-  ],
-  vengara: [
-    ["Vengara", "Grama Panchayath"],
-    ["A.R. Nagar", "Grama Panchayath"],
-    ["Oorakam", "Grama Panchayath"],
-  ],
-  tanur: [
-    ["Tanur", "Municipality"],
-    ["Ozhur", "Grama Panchayath"],
-    ["Tanalur", "Grama Panchayath"],
-  ],
-  wandoor: [
-    ["Wandoor", "Grama Panchayath"],
-    ["Kalikavu", "Grama Panchayath"],
-    ["Thiruvali", "Grama Panchayath"],
-  ],
-  eranad: [
-    ["Areekode", "Grama Panchayath"],
-    ["Kavanoor", "Grama Panchayath"],
-    ["Urangattiri", "Grama Panchayath"],
-  ],
-  vallikkunnu: [
-    ["Tenhipalam", "Grama Panchayath"],
-    ["Chelembra", "Grama Panchayath"],
-    ["Vallikkunnu", "Grama Panchayath"],
-  ],
-  mankada: [
-    ["Mankada", "Grama Panchayath"],
-    ["Koottilangadi", "Grama Panchayath"],
-    ["Makkaraparamba", "Grama Panchayath"],
-  ],
-  thavanur: [
-    ["Thavanur", "Grama Panchayath"],
-    ["Edappal", "Grama Panchayath"],
-    ["Vattamkulam", "Grama Panchayath"],
-  ],
-};
+> = {};
 
 const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS site_settings (
@@ -253,6 +174,33 @@ CREATE TABLE IF NOT EXISTS committee_members (
   id TEXT PRIMARY KEY,
   sort_order INTEGER NOT NULL DEFAULT 0,
   payload TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS org_accounts (
+  id TEXT PRIMARY KEY,
+  role TEXT NOT NULL,
+  username TEXT UNIQUE NOT NULL,
+  password_hash TEXT NOT NULL,
+  constituency_id TEXT NOT NULL,
+  constituency_name TEXT NOT NULL,
+  panchayath_id TEXT,
+  panchayath_name TEXT,
+  panchayath_kind TEXT,
+  setup_completed INTEGER NOT NULL DEFAULT 0,
+  committee_json TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS units_wards (
+  id TEXT PRIMARY KEY,
+  panchayath_id TEXT NOT NULL,
+  panchayath_name TEXT NOT NULL,
+  constituency_id TEXT NOT NULL,
+  constituency_name TEXT NOT NULL,
+  ward_name TEXT NOT NULL,
+  ward_number TEXT NOT NULL,
+  formed INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS audit_logs (
@@ -350,11 +298,23 @@ async function ensureInitialized(): Promise<void> {
       if (isD1Configured()) {
         // Fast check: 1 query instead of running full DDL + 7 count queries on warm DBs
         try {
-          const check = await d1Query<{ ok: number | string; gf: number | string }>(
-            "SELECT (SELECT COUNT(*) FROM site_settings WHERE key = ?) as ok, (SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='gallery_folders') as gf",
+          const check = await d1Query<{
+            ok: number | string;
+            gf: number | string;
+            oa: number | string;
+            uw: number | string;
+          }>(
+            "SELECT (SELECT COUNT(*) FROM site_settings WHERE key = ?) as ok, (SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='gallery_folders') as gf, (SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='org_accounts') as oa, (SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='units_wards') as uw",
             ["about"],
           );
-          if (Number(check[0]?.ok) > 0 && Number(check[0]?.gf) > 0) return;
+          if (
+            Number(check[0]?.ok) > 0 &&
+            Number(check[0]?.gf) > 0 &&
+            Number(check[0]?.oa) > 0 &&
+            Number(check[0]?.uw) > 0
+          ) {
+            return;
+          }
         } catch {
           // Table does not exist yet — fall through to schema creation & seed
         }
@@ -435,9 +395,7 @@ async function ensureInitialized(): Promise<void> {
             params: [c.id, c.name, c.zone, c.charteredUnits, c.targetUnits],
           });
 
-          const locals = SEED_PANCHAYATHS_BY_CONST[c.id] ?? [
-            [`${c.name} Central`, "Grama Panchayath"],
-          ];
+          const locals = SEED_PANCHAYATHS_BY_CONST[c.id] ?? [];
           locals.forEach(([pName, pKind]) => {
             const target = c.targetUnits;
             const formed = c.charteredUnits;
@@ -491,7 +449,7 @@ async function ensureInitialized(): Promise<void> {
   return initPromise;
 }
 
-async function dbQuery<T = Record<string, unknown>>(
+export async function dbQuery<T = Record<string, unknown>>(
   sql: string,
   params: Array<string | number | null> = [],
 ): Promise<T[]> {
@@ -502,13 +460,13 @@ async function dbQuery<T = Record<string, unknown>>(
   return rawQuery<T>(sql, params);
 }
 
-async function dbBatch(statements: D1Statement[]): Promise<void> {
+export async function dbBatch(statements: D1Statement[]): Promise<void> {
   await ensureInitialized();
   invalidateCmsCache();
   await rawBatch(statements);
 }
 
-async function dbReadBatch(
+export async function dbReadBatch(
   statements: D1Statement[],
 ): Promise<Array<Array<Record<string, unknown>>>> {
   await ensureInitialized();
@@ -978,8 +936,8 @@ export async function upsertPanchayath(
   const targetSum = Number(aggRows[0]?.target ?? 0);
 
   await dbQuery(
-    "UPDATE constituencies SET chartered_units = ?, target_units = ? WHERE id = ?",
-    [formedSum, targetSum, rec.constituencyId],
+    "UPDATE constituencies SET chartered_units = ?, target_units = CASE WHEN ? > 0 THEN ? ELSE target_units END WHERE id = ?",
+    [formedSum, targetSum, targetSum, rec.constituencyId],
   );
 
   return { ...rec, status };
