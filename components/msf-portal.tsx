@@ -68,7 +68,7 @@ export function MsfPortal({
       "Inspired by the educational renaissance championed by Prof. C.H. Muhammed Koya, MSF Malappuram works for Plus One seat parity, transparent Calicut University governance, Haritha women's empowerment, and grassroots student solidarity across 16 constituencies.",
     unitCampaignTarget: 2000,
     heroImageSrc: "/images/hero-showcase.jpg",
-    heroCtaLabel: "Join MSF Unit",
+    heroCtaLabel: "Unit Registration",
     heroCtaHref: "#join",
     campaignCtaLabel: "Explore Unit Tally",
     campaignCtaHref: "/units",
@@ -443,7 +443,11 @@ export function MsfPortal({
 
               <div className="mt-6 flex flex-wrap items-center gap-3">
                 {renderConfiguredCta(
-                  aboutData.heroCtaLabel?.trim() || "Join MSF Unit",
+                  aboutData.heroCtaLabel?.trim() &&
+                  aboutData.heroCtaLabel.trim() !== "Join MSF Unit" &&
+                  aboutData.heroCtaLabel.trim() !== "Register A unit"
+                    ? aboutData.heroCtaLabel.trim()
+                    : "Unit Registration",
                   aboutData.heroCtaHref?.trim() || "#join",
                   "h-auto rounded-full bg-[#e1341e] px-6 py-3 text-xs font-bold text-white shadow-xs hover:bg-[#c82315] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#161616]",
                   true,
@@ -987,7 +991,7 @@ export function MsfPortal({
               className="h-auto rounded-full bg-[#f5cf00] px-5 py-2.5 text-xs font-bold text-[#0d1117] hover:bg-[#ffe033]"
             >
               <Users className="h-4 w-4" aria-hidden="true" />
-              <span>Join MSF Unit</span>
+              <span>Unit Registration</span>
             </Button>
           </div>
 

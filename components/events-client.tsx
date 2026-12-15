@@ -2,21 +2,31 @@
 
 import * as React from "react";
 import {
+  ArrowUpRight,
   Calendar,
   CheckCircle2,
   FileText,
   Images,
   MapPin,
   Users,
+  X,
 } from "lucide-react";
 import type { EventItem, EventPhoto } from "@/data/msf-data";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { JoinModal } from "@/components/join-modal";
 import { PhotoLightbox, type LightboxItem } from "@/components/photo-lightbox";
+import { EditorialPageHero } from "@/components/editorial-page-hero";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Separator } from "@/components/ui/separator";
 
 const CATEGORIES = ["All", "Convention", "Academic", "Haritha", "Solidarity"] as const;
 
@@ -30,6 +40,9 @@ export function EventsClient({
   const [joinWing, setJoinWing] = React.useState("College Unit");
   const [category, setCategory] =
     React.useState<(typeof CATEGORIES)[number]>("All");
+  const [selectedEvent, setSelectedEvent] = React.useState<EventItem | null>(
+    null,
+  );
 
   const [lightboxItems, setLightboxItems] = React.useState<LightboxItem[]>([]);
   const [lightboxIndex, setLightboxIndex] = React.useState<number | null>(null);
@@ -43,7 +56,11 @@ export function EventsClient({
     return eventsList.filter((e) => e.category === category);
   }, [category, eventsList]);
 
-  const openPhotoGallery = (photos: EventPhoto[], startIdx: number, eventTitle: string) => {
+  const openPhotoGallery = (
+    photos: EventPhoto[],
+    startIdx: number,
+    eventTitle: string,
+  ) => {
     setLightboxItems(
       photos.map((p) => ({
         id: p.id,
@@ -57,25 +74,23 @@ export function EventsClient({
   };
 
   return (
-    <div className="min-h-dvh bg-[var(--surface-bg)] text-[var(--ink-primary)]">
+    <div className="min-h-dvh bg-white text-[#0f172a]">
       <SiteHeader onOpenJoin={() => setJoinOpen(true)} />
 
-      {/* Page Header */}
-      <section className="border-b border-white/10 bg-[#0b101b] px-5 py-14 text-white sm:px-8 lg:py-18">
-        <div className="mx-auto max-w-7xl">
-          <p className="inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-[0.18em] text-[#f5cf00]">
-            <Calendar className="h-4 w-4" aria-hidden="true" />
-            <span>District Conventions, Seminars &amp; Campaigns</span>
-          </p>
-          <h1 className="mt-3 text-4xl font-extrabold tracking-[-0.03em] sm:text-6xl">
-            Events, Reports &amp; Photos
-          </h1>
-          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-white/75 sm:text-base">
-            Complete event cards detailing attendance, key resolutions, field outcomes, and click-to-zoom photo documentation from across Malappuram.
-          </p>
-
+      <EditorialPageHero
+        title="Events"
+        subtitle="Explore the workshops, conventions, academic forums and solidarity programmes that bring MSF Malappuram students together."
+        heroImageSrc="/images/page-hero-banner.jpg"
+        heroImageAlt="MSF Malappuram Campus Express rally and student gathering"
+        anchorLabel="browse events"
+        anchorHref="#events-gatherings"
+        links={[
+          { label: "Events and gatherings", href: "#events-gatherings" },
+          { label: "Reports and photos", href: "#event-reports" },
+        ]}
+        subBarRight={
           <div
-            className="mt-7 flex flex-wrap gap-2"
+            className="flex flex-wrap gap-1.5"
             role="group"
             aria-label="Filter events by category"
           >
@@ -83,159 +98,335 @@ export function EventsClient({
               <Button
                 key={cat}
                 type="button"
-                variant={category === cat ? "default" : "outline"}
+                variant={category === cat ? "default" : "ghost"}
                 aria-pressed={category === cat}
                 onClick={() => setCategory(cat)}
-                className={`h-auto rounded-full px-4 py-1.5 text-xs font-semibold ${
+                className={`h-auto rounded-full px-3 py-1 text-[11px] font-semibold ${
                   category === cat
-                    ? "bg-[#f5cf00] text-[#0d1117] hover:bg-[#ffe033]"
-                    : "border-white/20 bg-white/5 text-white/80 hover:bg-white/15 hover:text-white"
+                    ? "bg-[#0f172a] text-white hover:bg-[#1e293b]"
+                    : "text-slate-600 hover:bg-slate-100 hover:text-[#0f172a]"
                 }`}
               >
                 {cat}
               </Button>
             ))}
           </div>
-        </div>
-      </section>
+        }
+      />
 
-      <main className="mx-auto max-w-7xl space-y-8 px-5 py-14 sm:px-8 lg:py-18">
-        {visibleEvents.length === 0 ? (
-          <Card className="gap-0 rounded-3xl border-dashed border-[var(--surface-border)] bg-[var(--surface-card)] p-12 text-center shadow-none">
-            <p className="font-display text-xl font-bold">
-              No events published yet
+      <main className="mx-auto max-w-7xl px-5 py-14 sm:px-8 lg:py-16">
+        {/* Section 1: Editorial 3-Column Events Grid */}
+        <section id="events-gatherings">
+          <div className="mb-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <h2 className="font-display text-3xl font-extrabold tracking-[-0.03em] text-[#0f172a] sm:text-5xl">
+              Events and gatherings
+            </h2>
+            <p className="max-w-xs text-xs leading-relaxed text-slate-500">
+              Open any event card to view full coordinator reports, resolutions, and event photographs.
             </p>
-            <p className="mt-1 text-xs text-[var(--ink-secondary)]">
-              Upcoming district conventions, reports, and event photographs will appear here soon.
-            </p>
-          </Card>
-        ) : (
-        visibleEvents.map((ev, evIdx) => (
-          <Card
-            key={ev.id}
-            id={ev.id}
-            className="msf-card gap-0 overflow-hidden rounded-3xl border-[var(--surface-border)] bg-[var(--surface-card)] py-0 shadow-sm"
-          >
-            <div className="grid grid-cols-1 lg:grid-cols-12">
-              {/* Left Visual Column */}
-              <div className="relative aspect-[16/10] bg-[var(--surface-muted)] lg:col-span-5 lg:aspect-auto">
-                <img
-                  src={ev.imageSrc}
-                  alt={ev.imageAlt}
-                  loading={evIdx < 2 ? "eager" : "lazy"}
-                  decoding="async"
-                  className="h-full w-full object-cover"
-                />
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/35 to-transparent p-5 text-white">
-                  <Badge className="bg-[#f5cf00] px-3 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#0d1117] hover:bg-[#f5cf00]">
-                    {ev.category}
-                  </Badge>
-                  <div className="mt-2 flex flex-wrap items-center gap-4 text-xs text-white/90">
-                    <span className="inline-flex items-center gap-1">
-                      <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-                      {ev.date}
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-                      {ev.venue}
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                      {ev.attendance}
-                    </span>
-                  </div>
-                </div>
-              </div>
+          </div>
 
-              {/* Right Details, Full Event Report & Photo Strip */}
-              <div className="flex flex-col justify-between gap-6 p-6 sm:p-8 lg:col-span-7">
-                <div>
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <p className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--brand-emerald)]">
-                        {ev.tag} · {ev.report.coordinator}
-                      </p>
-                      <h2 className="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">
+          {visibleEvents.length === 0 ? (
+            <Card className="gap-0 rounded-2xl border-dashed border-slate-300 bg-slate-50/50 p-12 text-center shadow-none">
+              <p className="font-display text-xl font-bold text-[#0f172a]">
+                No events published yet
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Upcoming district conventions, reports, and event photographs will appear here soon.
+              </p>
+            </Card>
+          ) : (
+            <div className="grid grid-cols-1 gap-x-7 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+              {visibleEvents.map((ev, evIdx) => (
+                <Card
+                  key={ev.id}
+                  id={ev.id}
+                  className="group gap-0 rounded-none border-0 border-b border-slate-200 bg-transparent p-0 pb-5 shadow-none"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setSelectedEvent(ev)}
+                    className="flex flex-1 flex-col text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#056037]"
+                  >
+                    <div className="relative aspect-[16/10] w-full overflow-hidden rounded-lg bg-slate-100">
+                      <img
+                        src={ev.imageSrc}
+                        alt={ev.imageAlt}
+                        loading={evIdx < 6 ? "eager" : "lazy"}
+                        decoding="async"
+                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                      />
+                    </div>
+
+                    <div className="mt-3.5 flex w-full items-start justify-between gap-3">
+                      <h3 className="font-display text-lg leading-snug font-bold tracking-tight text-[#0f172a] group-hover:text-[#056037] sm:text-xl">
                         {ev.title}
-                      </h2>
-                    </div>
-
-                    <Button
-                      type="button"
-                      onClick={() => {
-                        setJoinWing(ev.wing);
-                        setJoinOpen(true);
-                      }}
-                      className="h-auto rounded-full bg-[#0f172a] px-4 py-2 text-xs font-bold text-white hover:bg-[#1e293b] dark:bg-[#f5cf00] dark:text-[#0d1117]"
-                    >
-                      Join Programme
-                    </Button>
-                  </div>
-
-                  {/* Inside Card: Event Report */}
-                  <Card className="mt-5 gap-0 rounded-2xl border-[var(--surface-border)] bg-[var(--surface-bg)] p-5 shadow-none">
-                    <h3 className="inline-flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-[var(--brand-emerald)]">
-                      <FileText className="h-4 w-4" aria-hidden="true" />
-                      <span>Event Report &amp; Key Outcomes</span>
-                    </h3>
-                    <p className="mt-2.5 text-sm leading-relaxed text-[var(--ink-secondary)]">
-                      {ev.report.overview}
-                    </p>
-                    <ul className="mt-4 space-y-2">
-                      {ev.report.outcomes.map((outcome) => (
-                        <li
-                          key={outcome}
-                          className="flex items-start gap-2.5 text-xs font-medium text-[var(--ink-primary)] sm:text-sm"
-                        >
-                          <CheckCircle2
-                            className="mt-0.5 h-4 w-4 shrink-0 text-[var(--brand-emerald)]"
-                            aria-hidden="true"
-                          />
-                          <span>{outcome}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </Card>
-
-                  {/* Inside Card: Event Photos Strip */}
-                  <div className="mt-5">
-                    <div className="mb-2.5 flex items-center justify-between">
-                      <h3 className="inline-flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-[var(--ink-secondary)]">
-                        <Images className="h-4 w-4 text-[var(--brand-emerald)]" aria-hidden="true" />
-                        <span>Event Photos ({ev.photos.length})</span>
                       </h3>
-                      <span className="text-[11px] text-[var(--ink-secondary)]">
-                        Click any photo to enlarge
-                      </span>
+                      <ArrowUpRight
+                        className="mt-1 h-4 w-4 shrink-0 text-[#1d63dc] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                        aria-hidden="true"
+                      />
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                      {ev.photos.map((photo, idx) => (
-                        <button
-                          key={photo.id}
-                          type="button"
-                          onClick={() => openPhotoGallery(ev.photos, idx, ev.title)}
-                          className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-[var(--surface-border)] bg-[var(--surface-muted)] text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring-focus)]"
-                        >
-                          <img
-                            src={photo.src}
-                            alt={photo.alt}
-                            loading="lazy"
-                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                          />
-                          <span className="sr-only">{photo.caption}</span>
-                        </button>
-                      ))}
+                    <p className="mt-1.5 text-xs leading-relaxed text-slate-500 line-clamp-2">
+                      {ev.report.overview || ev.subtitle}
+                    </p>
+
+                    <div className="mt-3 flex w-full items-center justify-between font-mono text-[11px] text-slate-400">
+                      <span>
+                        {ev.category} · {ev.venue}
+                      </span>
+                      <span>{ev.date}</span>
                     </div>
-                  </div>
-                </div>
-              </div>
+                  </button>
+                </Card>
+              ))}
             </div>
-          </Card>
-        )))}
+          )}
+        </section>
+
+        {visibleEvents.length > 0 && (
+          <>
+            <Separator className="my-14 bg-slate-200 lg:my-18" />
+
+            {/* Section 2: Full Reports & Photo Archives */}
+            <section id="event-reports">
+              <div className="mb-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+                <h2 className="font-display text-3xl leading-[1.05] font-extrabold tracking-[-0.03em] text-[#0f172a] sm:text-5xl">
+                  Reports &amp; photo documentation
+                </h2>
+                <p className="max-w-xs text-xs leading-relaxed text-slate-500">
+                  Detailed outcomes, student attendance, and click-to-enlarge documentation from across Malappuram.
+                </p>
+              </div>
+
+              <div className="space-y-8">
+                {visibleEvents.map((ev) => (
+                  <Card
+                    key={`${ev.id}-report`}
+                    className="gap-5 rounded-2xl border-slate-200 bg-white p-6 shadow-none sm:p-7"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-4">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge className="bg-slate-100 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#056037] hover:bg-slate-100">
+                            {ev.category}
+                          </Badge>
+                          <span className="font-mono text-[11px] text-slate-500">
+                            {ev.tag} · {ev.report.coordinator}
+                          </span>
+                        </div>
+                        <h3 className="mt-2 font-display text-2xl font-extrabold tracking-tight text-[#0f172a] sm:text-3xl">
+                          {ev.title}
+                        </h3>
+                        <div className="mt-2 flex flex-wrap items-center gap-4 font-mono text-xs text-slate-500">
+                          <span className="inline-flex items-center gap-1">
+                            <Calendar className="h-3.5 w-3.5 text-[#056037]" aria-hidden="true" />
+                            {ev.date}
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <MapPin className="h-3.5 w-3.5 text-[#056037]" aria-hidden="true" />
+                            {ev.venue}
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <Users className="h-3.5 w-3.5 text-[#056037]" aria-hidden="true" />
+                            {ev.attendance}
+                          </span>
+                        </div>
+                      </div>
+
+                      <Button
+                        type="button"
+                        onClick={() => {
+                          setJoinWing(ev.wing);
+                          setJoinOpen(true);
+                        }}
+                        className="h-auto rounded-full bg-[#0f172a] px-4 py-2 text-xs font-bold text-white hover:bg-[#1e293b]"
+                      >
+                        Join Programme
+                      </Button>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+                      <div className="space-y-3 lg:col-span-7">
+                        <h4 className="inline-flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-[#056037]">
+                          <FileText className="h-4 w-4" aria-hidden="true" />
+                          <span>Event Report &amp; Key Outcomes</span>
+                        </h4>
+                        <p className="text-sm leading-relaxed text-slate-600">
+                          {ev.report.overview}
+                        </p>
+                        <ul className="space-y-2 pt-1">
+                          {ev.report.outcomes.map((outcome) => (
+                            <li
+                              key={outcome}
+                              className="flex items-start gap-2.5 text-xs font-medium text-[#0f172a] sm:text-sm"
+                            >
+                              <CheckCircle2
+                                className="mt-0.5 h-4 w-4 shrink-0 text-[#056037]"
+                                aria-hidden="true"
+                              />
+                              <span>{outcome}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      <div className="lg:col-span-5">
+                        <div className="mb-2.5 flex items-center justify-between">
+                          <h4 className="inline-flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-slate-600">
+                            <Images className="h-4 w-4 text-[#056037]" aria-hidden="true" />
+                            <span>Photos ({ev.photos.length})</span>
+                          </h4>
+                          <span className="text-[11px] text-slate-400">
+                            Tap to enlarge
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-2">
+                          {ev.photos.map((photo, idx) => (
+                            <button
+                              key={photo.id}
+                              type="button"
+                              onClick={() =>
+                                openPhotoGallery(ev.photos, idx, ev.title)
+                              }
+                              className="group relative aspect-[16/10] overflow-hidden rounded-lg border border-slate-200 bg-slate-100 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#056037]"
+                            >
+                              <img
+                                src={photo.src}
+                                alt={photo.alt}
+                                loading="lazy"
+                                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                              />
+                              <span className="sr-only">{photo.caption}</span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            </section>
+          </>
+        )}
       </main>
 
       <SiteFooter />
+
+      {/* Event Quick Report Dialog */}
+      <Dialog
+        open={Boolean(selectedEvent)}
+        onOpenChange={(open) => {
+          if (!open) setSelectedEvent(null);
+        }}
+      >
+        <DialogContent
+          showCloseButton={false}
+          className="w-full max-w-2xl gap-0 overflow-hidden rounded-3xl border-slate-200 bg-white p-0 text-[#0f172a] shadow-2xl sm:max-w-2xl"
+        >
+          {selectedEvent && (
+            <div className="max-h-[85dvh] overflow-y-auto">
+              <div className="relative aspect-[16/9] w-full bg-slate-100">
+                <img
+                  src={selectedEvent.imageSrc}
+                  alt={selectedEvent.imageAlt}
+                  className="h-full w-full object-cover"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  onClick={() => setSelectedEvent(null)}
+                  aria-label="Close event report"
+                  className="absolute top-4 right-4 rounded-full border-white/30 bg-black/60 text-white hover:bg-black/80 hover:text-white"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </div>
+
+              <div className="space-y-5 p-6">
+                <DialogHeader className="text-left">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge className="bg-[#f5cf00] px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#0f172a] hover:bg-[#f5cf00]">
+                      {selectedEvent.category}
+                    </Badge>
+                    <span className="font-mono text-xs text-slate-500">
+                      {selectedEvent.date} · {selectedEvent.venue}
+                    </span>
+                  </div>
+                  <DialogTitle className="mt-2 font-display text-2xl font-extrabold tracking-tight">
+                    {selectedEvent.title}
+                  </DialogTitle>
+                </DialogHeader>
+
+                <p className="text-sm leading-relaxed text-slate-600">
+                  {selectedEvent.report.overview || selectedEvent.subtitle}
+                </p>
+
+                <ul className="space-y-2">
+                  {selectedEvent.report.outcomes.map((outcome) => (
+                    <li
+                      key={outcome}
+                      className="flex items-start gap-2 text-xs font-medium text-[#0f172a]"
+                    >
+                      <CheckCircle2
+                        className="mt-0.5 h-4 w-4 shrink-0 text-[#056037]"
+                        aria-hidden="true"
+                      />
+                      <span>{outcome}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                {selectedEvent.photos.length > 0 && (
+                  <div className="grid grid-cols-3 gap-2.5 pt-1">
+                    {selectedEvent.photos.map((photo, idx) => (
+                      <button
+                        key={photo.id}
+                        type="button"
+                        onClick={() =>
+                          openPhotoGallery(
+                            selectedEvent.photos,
+                            idx,
+                            selectedEvent.title,
+                          )
+                        }
+                        className="group relative aspect-[16/10] overflow-hidden rounded-lg bg-slate-100"
+                      >
+                        <img
+                          src={photo.src}
+                          alt={photo.alt}
+                          className="h-full w-full object-cover transition-transform group-hover:scale-105"
+                        />
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between border-t border-slate-100 pt-4">
+                  <span className="font-mono text-xs text-slate-500">
+                    {selectedEvent.attendance}
+                  </span>
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      const wing = selectedEvent.wing;
+                      setSelectedEvent(null);
+                      setJoinWing(wing);
+                      setJoinOpen(true);
+                    }}
+                    className="h-auto rounded-full bg-[#056037] px-5 py-2 text-xs font-bold text-white hover:bg-[#0a7f4b]"
+                  >
+                    Join Programme
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       <PhotoLightbox
         items={lightboxItems}

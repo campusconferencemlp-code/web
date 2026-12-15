@@ -90,7 +90,7 @@ const DEFAULT_ABOUT: AboutSettings = {
     "Inspired by the educational renaissance championed by Prof. C.H. Muhammed Koya, MSF Malappuram works for Plus One seat parity, transparent Calicut University governance, Haritha women's empowerment, and grassroots student solidarity across 16 constituencies.",
   unitCampaignTarget: UNIT_CAMPAIGN_TOTAL_TARGET,
   heroImageSrc: "/images/hero-showcase.jpg",
-  heroCtaLabel: "Join MSF Unit",
+  heroCtaLabel: "Unit Registration",
   heroCtaHref: "#join",
   campaignCtaLabel: "Explore Unit Tally",
   campaignCtaHref: "/units",

@@ -1286,14 +1286,14 @@ export default function AdminDashboardPage() {
                           </Label>
                           <Input
                             type="text"
-                            value={aboutForm.heroCtaLabel ?? "Join MSF Unit"}
+                            value={aboutForm.heroCtaLabel ?? "Unit Registration"}
                             onChange={(e) =>
                               setAboutForm({
                                 ...aboutForm,
                                 heroCtaLabel: e.target.value,
                               })
                             }
-                            placeholder="Join MSF Unit"
+                            placeholder="Unit Registration"
                             className="mt-1 h-auto rounded-xl border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold"
                           />
                         </div>

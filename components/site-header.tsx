@@ -43,15 +43,10 @@ export function SiteHeader({ onOpenJoin }: SiteHeaderProps) {
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3.5 sm:px-8">
         <Link
           href="/"
-          className="inline-flex flex-col items-start gap-0.5 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--ring-focus)]"
+          className="inline-flex items-center gap-2.5 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--ring-focus)]"
         >
-          <div className="flex items-center gap-2.5">
-            <span className="font-display text-sm font-extrabold tracking-tight text-[var(--ink-primary)] sm:text-base">
-              MSF Malappuram
-            </span>
-          </div>
-          <span className="font-mono text-[8px] font-bold uppercase tracking-[0.22em] text-[var(--brand-emerald)]">
-            Learn · Struggle · Serve
+          <span className="font-display text-sm font-extrabold tracking-tight text-[var(--ink-primary)] sm:text-base">
+            MSF Malappuram
           </span>
         </Link>
 
@@ -163,7 +158,7 @@ export function SiteHeader({ onOpenJoin }: SiteHeaderProps) {
               }}
               className="h-auto gap-2 rounded-full bg-[#e1341e] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#c82315]"
             >
-              <span>Join MSF Unit</span>
+              <span>Unit Registration</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
           </div>

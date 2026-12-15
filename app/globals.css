@@ -99,11 +99,23 @@
   --color-ring: var(--ring);
 }
 
+@font-face {
+  font-family: "TA-Vaaka";
+  src: url("/fonts/TA-Vaaka.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
 h1,
 h2,
 h3,
 .font-display {
   font-family: var(--font-display);
+}
+
+.font-vaaka {
+  font-family: "TA-Vaaka", var(--font-display), sans-serif;
 }
 
 html {

@@ -3,8 +3,8 @@
 import * as React from "react";
 import {
   Activity,
+  ArrowUpRight,
   Calendar,
-  Flag,
   MapPin,
   Plus,
   Users,
@@ -19,7 +19,7 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { JoinModal } from "@/components/join-modal";
 import { PhotoLightbox } from "@/components/photo-lightbox";
-import { Badge } from "@/components/ui/badge";
+import { EditorialPageHero } from "@/components/editorial-page-hero";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -31,8 +31,14 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
+import { Separator } from "@/components/ui/separator";
 
-const CONFERENCE_WINGS = ["All", "College", "Higher Secondary", "Haritha"] as const;
+const CONFERENCE_WINGS = [
+  "All",
+  "College",
+  "Higher Secondary",
+  "Haritha",
+] as const;
 
 export function UnitsClient({
   initialConstituencies,
@@ -54,10 +60,10 @@ export function UnitsClient({
     initialConferences,
   );
   const [extraUnitsCount, setExtraUnitsCount] = React.useState(0);
-  const [wingFilter, setWingFilter] = React.useState<(typeof CONFERENCE_WINGS)[number]>("All");
+  const [wingFilter, setWingFilter] =
+    React.useState<(typeof CONFERENCE_WINGS)[number]>("All");
 
   const [logOpen, setLogOpen] = React.useState(false);
-
   const [lightboxIdx, setLightboxIdx] = React.useState<number | null>(null);
 
   React.useEffect(() => {
@@ -140,273 +146,251 @@ export function UnitsClient({
   );
 
   return (
-    <div className="min-h-dvh bg-[var(--surface-bg)] text-[var(--ink-primary)]">
+    <div className="min-h-dvh bg-white text-[#0f172a]">
       <SiteHeader onOpenJoin={() => setJoinOpen(true)} />
 
-      {/* Live Unit Campaign Hero & Progress Tracker */}
-      <section className="border-b border-white/10 bg-[#0b101b] px-5 py-14 text-white sm:px-8 lg:py-18">
-        <div className="mx-auto max-w-7xl">
-          <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-            <div>
-              <p className="inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-[0.18em] text-[#f5cf00]">
-                <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 motion-safe:animate-pulse" />
-                <span>Upcoming Unit Campaign · Live Tracker</span>
-              </p>
-              <h1 className="mt-3 text-4xl font-extrabold tracking-[-0.03em] sm:text-6xl">
-                Unit Committees &amp; Conferences
-              </h1>
-              <p className="mt-3 max-w-2xl text-sm leading-relaxed text-white/75 sm:text-base">
-                Real-time campaign progress tracking formed campus and local MSF units across Malappuram&apos;s 16 constituencies alongside verified unit conference photographs.
-              </p>
-            </div>
+      <EditorialPageHero
+        title="Units"
+        subtitle="Real-time unit campaign progress across Malappuram's 16 constituencies alongside verified campus and local unit conference reports."
+        heroImageSrc="/images/page-hero-banner.jpg"
+        heroImageAlt="MSF Malappuram Campus Express rally and unit committees"
+        anchorLabel="explore unit tally"
+        anchorHref="#campaign-tracker"
+        links={[
+          { label: "Campaign tracker", href: "#campaign-tracker" },
+          { label: "Unit conferences", href: "#unit-conferences" },
+          { label: "16 Constituencies", href: "#constituency-unit-tally" },
+        ]}
+        heroAction={
+          <Button
+            type="button"
+            onClick={() => setLogOpen(true)}
+            className="h-auto shrink-0 rounded-full bg-[#f5cf00] px-5 py-2.5 text-xs font-bold text-[#0f172a] hover:bg-[#ffe033]"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>Report Unit Conference</span>
+          </Button>
+        }
+        subBarRight={
+          <div
+            className="flex flex-wrap gap-1.5"
+            role="group"
+            aria-label="Filter conferences by wing"
+          >
+            {CONFERENCE_WINGS.map((w) => (
+              <Button
+                key={w}
+                type="button"
+                variant={wingFilter === w ? "default" : "ghost"}
+                aria-pressed={wingFilter === w}
+                onClick={() => setWingFilter(w)}
+                className={`h-auto rounded-full px-3 py-1 text-[11px] font-semibold ${
+                  wingFilter === w
+                    ? "bg-[#0f172a] text-white hover:bg-[#1e293b]"
+                    : "text-slate-600 hover:bg-slate-100 hover:text-[#0f172a]"
+                }`}
+              >
+                {w}
+              </Button>
+            ))}
+          </div>
+        }
+      />
 
-            <Button
-              type="button"
-              onClick={() => setLogOpen(true)}
-              className="h-auto shrink-0 rounded-full bg-[#f5cf00] px-5 py-3 text-xs font-bold text-[#0d1117] hover:bg-[#ffe033] sm:text-sm"
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              <span>Report Unit Conference</span>
-            </Button>
+      <main className="mx-auto max-w-7xl px-5 py-14 sm:px-8 lg:py-16">
+        {/* Section 1: Clean Editorial Unit Campaign Progress */}
+        <section id="campaign-tracker">
+          <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <h2 className="font-display text-3xl font-extrabold tracking-[-0.03em] text-[#0f172a] sm:text-5xl">
+              Live unit campaign
+            </h2>
+            <p className="max-w-xs text-xs leading-relaxed text-slate-500">
+              Tracking formed campus, higher secondary, and Haritha units towards the {targetGoal}-unit district target.
+            </p>
           </div>
 
-          {/* Prominent Loading Status Bar Card */}
-          <Card className="mt-9 gap-0 rounded-3xl border-white/15 bg-white/5 p-6 text-white shadow-none backdrop-blur-md sm:p-8">
+          <Card className="gap-5 rounded-2xl border-slate-200 bg-slate-50/60 p-6 shadow-none sm:p-8">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
-                <p className="font-mono text-xs uppercase tracking-widest text-white/70">
-                  Malappuram District Unit Campaign Progress
+                <p className="font-mono text-[11px] font-semibold uppercase tracking-widest text-slate-500">
+                  Malappuram District Unit Formation
                 </p>
-                <div className="mt-1 flex items-baseline gap-3">
-                  <span className="font-display text-4xl font-extrabold text-[#f5cf00] sm:text-6xl">
+                <div className="mt-1 flex items-baseline gap-2.5">
+                  <span className="font-display text-4xl font-extrabold text-[#056037] sm:text-5xl">
                     {totalUnits}
                   </span>
-                  <span className="font-mono text-base text-white/75 sm:text-xl">
+                  <span className="font-mono text-sm text-slate-500 sm:text-base">
                     / {targetGoal} units formed
                   </span>
                 </div>
               </div>
 
-              <div className="flex items-center gap-4 text-right">
-                <div>
-                  <span className="block font-mono text-2xl font-bold text-emerald-400 sm:text-3xl">
-                    {completionPct}%
-                  </span>
-                  <span className="font-mono text-[11px] text-white/65">
-                    {remainingUnits} units remaining to target
-                  </span>
-                </div>
+              <div className="text-right">
+                <span className="block font-mono text-2xl font-bold text-[#0f172a] sm:text-3xl">
+                  {completionPct}%
+                </span>
+                <span className="font-mono text-[11px] text-slate-500">
+                  {remainingUnits} units remaining
+                </span>
               </div>
             </div>
 
-            {/* Accessible progress bar */}
-            <div className="mt-5">
-              <Progress
-                aria-label="Malappuram District Unit Campaign Progress"
-                value={completionPct}
-                className="h-4 bg-white/12 p-0.5 [&>[data-slot=progress-indicator]]:rounded-full [&>[data-slot=progress-indicator]]:bg-gradient-to-r [&>[data-slot=progress-indicator]]:from-[#10b981] [&>[data-slot=progress-indicator]]:via-[#34d399] [&>[data-slot=progress-indicator]]:to-[#f5cf00]"
-              />
+            <Progress
+              aria-label="Malappuram District Unit Campaign Progress"
+              value={completionPct}
+              className="h-3 bg-slate-200 [&>[data-slot=progress-indicator]]:rounded-full [&>[data-slot=progress-indicator]]:bg-[#056037]"
+            />
 
-              <div className="mt-3 grid grid-cols-2 gap-3 pt-2 text-xs sm:grid-cols-4">
-                <Card className="gap-0 rounded-2xl border-white/10 bg-black/25 px-4 py-3 text-white shadow-none">
-                  <span className="font-mono text-[10px] uppercase text-white/60">
-                    College Units
-                  </span>
-                  <p className="mt-0.5 font-mono text-lg font-bold text-white">
-                    {collegeCount}
-                  </p>
-                </Card>
-                <Card className="gap-0 rounded-2xl border-white/10 bg-black/25 px-4 py-3 text-white shadow-none">
-                  <span className="font-mono text-[10px] uppercase text-white/60">
-                    Higher Secondary
-                  </span>
-                  <p className="mt-0.5 font-mono text-lg font-bold text-white">
-                    {hssCount}
-                  </p>
-                </Card>
-                <Card className="gap-0 rounded-2xl border-white/10 bg-black/25 px-4 py-3 text-white shadow-none">
-                  <span className="font-mono text-[10px] uppercase text-white/60">
-                    Haritha Units
-                  </span>
-                  <p className="mt-0.5 font-mono text-lg font-bold text-white">
-                    {harithaCount}
-                  </p>
-                </Card>
-                <Card className="gap-0 rounded-2xl border-white/10 bg-black/25 px-4 py-3 text-white shadow-none">
-                  <span className="font-mono text-[10px] uppercase text-white/60">
-                    Status
-                  </span>
-                  <p className="mt-0.5 inline-flex items-center gap-1.5 font-mono text-sm font-bold text-emerald-400">
-                    <Activity className="h-3.5 w-3.5" aria-hidden="true" />
-                    Active Campaign
-                  </p>
-                </Card>
+            <div className="grid grid-cols-2 gap-4 border-t border-slate-200 pt-5 text-xs sm:grid-cols-4">
+              <div>
+                <span className="font-mono text-[10px] uppercase text-slate-500">
+                  College Units
+                </span>
+                <p className="mt-0.5 font-mono text-lg font-bold text-[#0f172a]">
+                  {collegeCount}
+                </p>
+              </div>
+              <div>
+                <span className="font-mono text-[10px] uppercase text-slate-500">
+                  Higher Secondary
+                </span>
+                <p className="mt-0.5 font-mono text-lg font-bold text-[#0f172a]">
+                  {hssCount}
+                </p>
+              </div>
+              <div>
+                <span className="font-mono text-[10px] uppercase text-slate-500">
+                  Haritha Units
+                </span>
+                <p className="mt-0.5 font-mono text-lg font-bold text-[#0f172a]">
+                  {harithaCount}
+                </p>
+              </div>
+              <div>
+                <span className="font-mono text-[10px] uppercase text-slate-500">
+                  Status
+                </span>
+                <p className="mt-0.5 inline-flex items-center gap-1.5 font-mono text-sm font-bold text-[#056037]">
+                  <Activity className="h-3.5 w-3.5" aria-hidden="true" />
+                  Active Campaign
+                </p>
               </div>
             </div>
           </Card>
-        </div>
-      </section>
+        </section>
 
-      <main className="mx-auto max-w-7xl space-y-18 px-5 py-14 sm:px-8 lg:py-18">
-        {/* Unit Conference Photos Grid */}
-        <section aria-labelledby="unit-conferences-heading">
-          <div className="mb-8 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
-            <div>
-              <p className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-[var(--brand-emerald)]">
-                Unit Conferences
-              </p>
-              <h2
-                id="unit-conferences-heading"
-                className="mt-1.5 text-3xl font-extrabold tracking-[-0.03em] sm:text-5xl"
-              >
-                Recent Unit Conference Photos
-              </h2>
-            </div>
+        <Separator className="my-14 bg-slate-200 lg:my-18" />
 
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Filter conferences by wing">
-              {CONFERENCE_WINGS.map((w) => (
-                <Button
-                  key={w}
-                  type="button"
-                  variant={wingFilter === w ? "default" : "outline"}
-                  aria-pressed={wingFilter === w}
-                  onClick={() => setWingFilter(w)}
-                  className={`h-auto rounded-full px-4 py-1.5 text-xs font-semibold ${
-                    wingFilter === w
-                      ? "bg-[var(--brand-emerald)] text-white hover:bg-[var(--brand-emerald-bright)]"
-                      : "border-[var(--surface-border)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
-                  }`}
-                >
-                  {w}
-                </Button>
-              ))}
-            </div>
+        {/* Section 2: Unit Conferences (Editorial 3-Column Grid) */}
+        <section id="unit-conferences">
+          <div className="mb-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <h2 className="font-display text-3xl font-extrabold tracking-[-0.03em] text-[#0f172a] sm:text-5xl">
+              Unit conferences
+            </h2>
+            <p className="max-w-xs text-xs leading-relaxed text-slate-500">
+              Verified campus, higher secondary, and Haritha conferences from across all 16 constituencies.
+            </p>
           </div>
 
           {visibleConferences.length === 0 ? (
-            <Card className="gap-0 rounded-3xl border-dashed border-[var(--surface-border)] bg-[var(--surface-card)] p-12 text-center shadow-none">
-              <p className="font-display text-xl font-bold">
+            <Card className="gap-0 rounded-2xl border-dashed border-slate-300 bg-slate-50/50 p-12 text-center shadow-none">
+              <p className="font-display text-xl font-bold text-[#0f172a]">
                 No unit conferences logged yet
               </p>
-              <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+              <p className="mt-1 text-xs text-slate-500">
                 Use Report Unit Conference above to log campus and local unit conferences.
               </p>
             </Card>
           ) : (
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-x-7 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
               {visibleConferences.map((conf, idx) => (
                 <Card
                   key={conf.id}
-                  className="msf-card gap-0 overflow-hidden rounded-3xl border-[var(--surface-border)] bg-[var(--surface-card)] p-3.5 shadow-xs"
+                  className="group gap-0 rounded-none border-0 border-b border-slate-200 bg-transparent p-0 pb-5 shadow-none"
                 >
                   <button
                     type="button"
                     onClick={() => setLightboxIdx(idx)}
-                    className="group relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-[var(--surface-muted)] text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring-focus)]"
+                    className="flex flex-1 flex-col text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#056037]"
                   >
-                    <img
-                      src={conf.photoSrc}
-                      alt={conf.photoAlt}
-                      loading="lazy"
-                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                    />
-                    <Badge className="absolute top-3 left-3 bg-[#0b101b]/80 px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#f5cf00] hover:bg-[#0b101b]/80">
-                      {conf.wing} Unit
-                    </Badge>
-                  </button>
+                    <div className="relative aspect-[16/10] w-full overflow-hidden rounded-lg bg-slate-100">
+                      <img
+                        src={conf.photoSrc}
+                        alt={conf.photoAlt}
+                        loading={idx < 6 ? "eager" : "lazy"}
+                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                      />
+                    </div>
 
-                  <div className="flex flex-1 flex-col justify-between px-1.5 pt-4 pb-1.5">
-                    <div>
-                      <div className="flex items-center justify-between font-mono text-[11px] text-[var(--ink-secondary)]">
-                        <span className="inline-flex items-center gap-1 text-[var(--brand-emerald)]">
-                          <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-                          {conf.constituency}
-                        </span>
-                        <span className="inline-flex items-center gap-1">
-                          <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-                          {conf.date}
-                        </span>
-                      </div>
-
-                      <h3 className="mt-2 text-xl font-bold tracking-tight">
+                    <div className="mt-3.5 flex w-full items-start justify-between gap-3">
+                      <h3 className="font-display text-lg leading-snug font-bold tracking-tight text-[#0f172a] group-hover:text-[#056037] sm:text-xl">
                         {conf.unitName}
                       </h3>
-
-                      <dl className="mt-3 space-y-1 text-xs text-[var(--ink-secondary)]">
-                        <div className="flex justify-between">
-                          <dt>President</dt>
-                          <dd className="font-semibold text-[var(--ink-primary)]">
-                            {conf.president}
-                          </dd>
-                        </div>
-                        <div className="flex justify-between">
-                          <dt>Secretary</dt>
-                          <dd className="font-semibold text-[var(--ink-primary)]">
-                            {conf.secretary}
-                          </dd>
-                        </div>
-                      </dl>
+                      <ArrowUpRight
+                        className="mt-1 h-4 w-4 shrink-0 text-[#1d63dc] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                        aria-hidden="true"
+                      />
                     </div>
 
-                    <div className="mt-4 flex items-center justify-between border-t border-[var(--surface-border)] pt-3 font-mono text-[11px] text-[var(--ink-secondary)]">
+                    <p className="mt-1.5 text-xs leading-relaxed text-slate-500 line-clamp-2">
+                      {conf.wing} Unit · President: {conf.president} · Secretary: {conf.secretary}
+                    </p>
+
+                    <div className="mt-3 flex w-full items-center justify-between font-mono text-[11px] text-slate-400">
                       <span className="inline-flex items-center gap-1">
-                        <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                        {conf.delegates} delegates
+                        <MapPin className="h-3 w-3 text-[#056037]" aria-hidden="true" />
+                        {conf.constituency} · {conf.delegates} delegates
                       </span>
-                      <Button
-                        type="button"
-                        variant="link"
-                        size="xs"
-                        onClick={() => setLightboxIdx(idx)}
-                        className="h-auto p-0 text-[11px] font-semibold text-[var(--brand-emerald)]"
-                      >
-                        View photo &rarr;
-                      </Button>
+                      <span className="inline-flex items-center gap-1">
+                        <Calendar className="h-3 w-3" aria-hidden="true" />
+                        {conf.date}
+                      </span>
                     </div>
-                  </div>
+                  </button>
                 </Card>
               ))}
             </div>
           )}
         </section>
 
-        {/* Per-Constituency Live Statistics Bars */}
-        <section aria-labelledby="constituency-unit-bars-heading">
-          <div className="mb-8">
-            <p className="inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-[0.18em] text-[var(--brand-emerald)]">
-              <Flag className="h-4 w-4" aria-hidden="true" />
-              <span>Block-Wise Completion</span>
-            </p>
-            <h2
-              id="constituency-unit-bars-heading"
-              className="mt-1.5 text-3xl font-extrabold tracking-[-0.03em] sm:text-5xl"
-            >
-              16 Constituency Unit Tally
+        <Separator className="my-14 bg-slate-200 lg:my-18" />
+
+        {/* Section 3: 16 Constituency Unit Tally */}
+        <section id="constituency-unit-tally">
+          <div className="mb-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <h2 className="font-display text-3xl font-extrabold tracking-[-0.03em] text-[#0f172a] sm:text-5xl">
+              16 Constituency tally
             </h2>
+            <p className="max-w-xs text-xs leading-relaxed text-slate-500">
+              Select your assembly constituency to charter a new campus or local MSF unit.
+            </p>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-x-6 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
             {constituencyList.map((c) => {
               const pct =
                 c.targetUnits > 0
-                  ? Math.min(100, Math.round((c.charteredUnits / c.targetUnits) * 100))
+                  ? Math.min(
+                      100,
+                      Math.round((c.charteredUnits / c.targetUnits) * 100),
+                    )
                   : 0;
               return (
                 <Card
                   key={c.id}
-                  className="msf-card justify-between gap-0 rounded-2xl border-[var(--surface-border)] bg-[var(--surface-card)] p-5 shadow-none"
+                  className="justify-between gap-0 rounded-none border-0 border-b border-slate-200 bg-transparent p-0 pb-5 shadow-none"
                 >
                   <div>
                     <div className="flex items-center justify-between font-mono text-[11px]">
-                      <span className="font-semibold text-[var(--brand-emerald)]">
+                      <span className="font-semibold text-[#056037]">
                         Constituency
                       </span>
-                      <span className="text-[var(--ink-secondary)]">{pct}%</span>
+                      <span className="text-slate-500">{pct}%</span>
                     </div>
-                    <h3 className="mt-1.5 text-xl font-bold tracking-tight">
+                    <h3 className="mt-1.5 font-display text-xl font-bold tracking-tight text-[#0f172a]">
                       {c.name}
                     </h3>
-                    <p className="mt-1 font-mono text-xs text-[var(--ink-secondary)]">
+                    <p className="mt-1 font-mono text-xs text-slate-500">
                       {c.charteredUnits} / {c.targetUnits} units chartered
                     </p>
                   </div>
@@ -415,20 +399,19 @@ export function UnitsClient({
                     <Progress
                       aria-label={`${c.name} completion`}
                       value={pct}
-                      className="h-2 bg-[var(--surface-muted)] [&>[data-slot=progress-indicator]]:bg-[var(--brand-emerald)]"
+                      className="h-1.5 bg-slate-200 [&>[data-slot=progress-indicator]]:bg-[#056037]"
                     />
-                    <Button
+                    <button
                       type="button"
-                      variant="link"
-                      size="xs"
                       onClick={() => {
                         setJoinConstituency(c.name);
                         setJoinOpen(true);
                       }}
-                      className="h-auto p-0 text-xs font-semibold text-[var(--brand-emerald)]"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#1d63dc] hover:underline"
                     >
-                      Form a unit in {c.name} &rarr;
-                    </Button>
+                      <span>Form a unit in {c.name}</span>
+                      <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                    </button>
                   </div>
                 </Card>
               );
@@ -448,8 +431,8 @@ export function UnitsClient({
 
       {/* shadcn Dialog to log a Unit Conference cleanly */}
       <Dialog open={logOpen} onOpenChange={setLogOpen}>
-        <DialogContent className="w-full max-w-lg rounded-3xl border-[var(--surface-border)] bg-[var(--surface-card)] p-0 text-[var(--ink-primary)] shadow-2xl sm:max-w-lg">
-          <DialogHeader className="border-b border-[var(--surface-border)] px-6 py-4 text-left">
+        <DialogContent className="w-full max-w-lg rounded-3xl border-slate-200 bg-white p-0 text-[#0f172a] shadow-2xl sm:max-w-lg">
+          <DialogHeader className="border-b border-slate-200 px-6 py-4 text-left">
             <DialogTitle className="font-display text-xl font-bold">
               Report Unit Conference
             </DialogTitle>
@@ -467,19 +450,22 @@ export function UnitsClient({
                 required
                 autoFocus
                 placeholder="e.g., Unity Women's College Manjeri Unit"
-                className="msf-input mt-1 h-auto rounded-xl border-[var(--surface-border)] bg-[var(--surface-bg)] px-3.5 py-2.5 text-sm focus-visible:border-[var(--brand-emerald)]"
+                className="msf-input mt-1 h-auto rounded-xl border-slate-200 bg-white px-3.5 py-2.5 text-sm focus-visible:border-[#056037]"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <Label htmlFor="uc-constituency" className="text-sm font-semibold">
+                <Label
+                  htmlFor="uc-constituency"
+                  className="text-sm font-semibold"
+                >
                   Constituency
                 </Label>
                 <select
                   id="uc-constituency"
                   name="constituency"
-                  className="msf-input mt-1 w-full rounded-xl border border-[var(--surface-border)] bg-[var(--surface-bg)] px-3 py-2.5 text-sm"
+                  className="msf-input mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"
                 >
                   {CONSTITUENCY_COMMITTEES.map((c) => (
                     <option key={c.id} value={c.name}>
@@ -496,7 +482,7 @@ export function UnitsClient({
                 <select
                   id="uc-wing"
                   name="wing"
-                  className="msf-input mt-1 w-full rounded-xl border border-[var(--surface-border)] bg-[var(--surface-bg)] px-3 py-2.5 text-sm"
+                  className="msf-input mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"
                 >
                   <option value="College">College</option>
                   <option value="Higher Secondary">Higher Secondary</option>
@@ -516,7 +502,7 @@ export function UnitsClient({
                   type="text"
                   required
                   placeholder="Full name"
-                  className="msf-input mt-1 h-auto rounded-xl border-[var(--surface-border)] bg-[var(--surface-bg)] px-3.5 py-2.5 text-sm"
+                  className="msf-input mt-1 h-auto rounded-xl border-slate-200 bg-white px-3.5 py-2.5 text-sm"
                 />
               </div>
               <div>
@@ -529,23 +515,23 @@ export function UnitsClient({
                   type="text"
                   required
                   placeholder="Full name"
-                  className="msf-input mt-1 h-auto rounded-xl border-[var(--surface-border)] bg-[var(--surface-bg)] px-3.5 py-2.5 text-sm"
+                  className="msf-input mt-1 h-auto rounded-xl border-slate-200 bg-white px-3.5 py-2.5 text-sm"
                 />
               </div>
             </div>
 
-            <div className="flex justify-end gap-3 border-t border-[var(--surface-border)] pt-4">
+            <div className="flex justify-end gap-3 border-t border-slate-200 pt-4">
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => setLogOpen(false)}
-                className="h-auto rounded-xl border-[var(--surface-border)] px-4 py-2 text-sm font-semibold"
+                className="h-auto rounded-xl border-slate-200 px-4 py-2 text-sm font-semibold"
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
-                className="h-auto rounded-xl bg-[var(--brand-emerald)] px-5 py-2 text-sm font-semibold text-white hover:bg-[var(--brand-emerald-bright)]"
+                className="h-auto rounded-xl bg-[#056037] px-5 py-2 text-sm font-semibold text-white hover:bg-[#0a7f4b]"
               >
                 Update Live Tally
               </Button>

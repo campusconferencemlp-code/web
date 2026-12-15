@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ArrowRight, Droplet, Search } from "lucide-react";
+import { ArrowRight, Droplet, Search, SlidersHorizontal, X } from "lucide-react";
 import type {
   BloodGroup,
   CommitteeMemberRecord,
@@ -17,6 +17,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Separator } from "@/components/ui/separator";
 
 const BLOOD_GROUPS: ("All" | BloodGroup)[] = [
   "All",
@@ -208,14 +214,10 @@ export function CommitteeClient({
       <section className="overflow-x-clip bg-[#faf7ec] px-5 pt-12 pb-16 text-[#141414] sm:px-8 lg:py-20">
         <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 lg:grid-cols-12">
           <div className="lg:col-span-6">
-            <Badge className="rounded bg-[#161616] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#f5cf00] hover:bg-[#161616]">
-              Committee · ജില്ലാ കമ്മിറ്റി
-            </Badge>
-
-            <h1 className="mt-5 font-display text-6xl leading-[0.95] font-extrabold tracking-[-0.04em] text-[#141414] sm:text-7xl lg:text-[5.5rem]">
-              [{members.length}]
-              <span className="block">leaders.</span>
-              <span className="block text-[#e1341e]">One district.</span>
+            <h1 className="font-vaaka text-5xl leading-[1.12] font-normal tracking-normal text-[#141414] sm:text-6xl lg:text-[4.75rem]">
+              <span className="block">എം എസ് എഫ്</span>
+              <span className="block">മലപ്പുറം</span>
+              <span className="block text-[#056037]">ജില്ലാ കമ്മിറ്റി</span>
             </h1>
 
             <p className="mt-5 text-base font-semibold text-slate-700 sm:text-lg">
@@ -364,58 +366,138 @@ export function CommitteeClient({
                 </strong>{" "}
                 of {members.length} leaders
               </span>
-            </div>
-          </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Filter committee level">
-              {[
-                { key: "all", label: "All Members" },
-                { key: "district", label: "District Committee" },
-                { key: "constituency", label: "16 Constituencies" },
-              ].map((tab) => (
-                <Button
-                  key={tab.key}
-                  type="button"
-                  variant={levelFilter === tab.key ? "default" : "outline"}
-                  aria-pressed={levelFilter === tab.key}
-                  onClick={() =>
-                    setLevelFilter(
-                      tab.key as "all" | "district" | "constituency",
-                    )
-                  }
-                  className={`h-auto rounded-full px-4 py-1.5 text-xs font-bold ${
-                    levelFilter === tab.key
-                      ? "bg-[#161616] text-white hover:bg-[#161616]/90"
-                      : "border-slate-200 bg-white text-slate-600 hover:border-slate-400 hover:bg-white hover:text-[#141414]"
-                  }`}
-                >
-                  {tab.label}
-                </Button>
-              ))}
-            </div>
+              {(() => {
+                const activeCount =
+                  (levelFilter !== "all" ? 1 : 0) +
+                  (bloodFilter !== "All" ? 1 : 0);
+                return (
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button
+                        type="button"
+                        variant={activeCount > 0 ? "default" : "outline"}
+                        className={`h-auto rounded-full px-4 py-2 text-xs font-bold ${
+                          activeCount > 0
+                            ? "bg-[#161616] text-white hover:bg-[#161616]/90"
+                            : "border-2 border-[#161616] bg-white text-[#141414] hover:bg-slate-50"
+                        }`}
+                      >
+                        <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Filters</span>
+                        {activeCount > 0 && (
+                          <Badge className="ml-0.5 bg-[#fde01c] px-1.5 py-0 font-mono text-[10px] font-extrabold text-[#141414] hover:bg-[#fde01c]">
+                            {activeCount}
+                          </Badge>
+                        )}
+                      </Button>
+                    </PopoverTrigger>
 
-            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by blood group">
-              <span className="mr-1 inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-slate-500">
-                <Droplet className="h-3.5 w-3.5 text-rose-600" aria-hidden="true" />
-                Blood:
-              </span>
-              {BLOOD_GROUPS.map((bg) => (
-                <Button
-                  key={bg}
-                  type="button"
-                  variant={bloodFilter === bg ? "destructive" : "outline"}
-                  aria-pressed={bloodFilter === bg}
-                  onClick={() => setBloodFilter(bg)}
-                  className={`h-auto rounded-full px-2.5 py-1 font-mono text-[11px] font-bold ${
-                    bloodFilter === bg
-                      ? "bg-[#e1341e] text-white hover:bg-[#e1341e]/90"
-                      : "border-slate-200 bg-white text-slate-600 hover:border-slate-400 hover:bg-white"
-                  }`}
-                >
-                  {bg}
-                </Button>
-              ))}
+                    <PopoverContent
+                      align="end"
+                      className="w-[min(90vw,22rem)] space-y-4 rounded-2xl border-slate-200 bg-white p-4 text-[#141414] shadow-xl"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-display text-sm font-extrabold">
+                          Filter Committee
+                        </span>
+                        {activeCount > 0 && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="xs"
+                            onClick={() => {
+                              setLevelFilter("all");
+                              setBloodFilter("All");
+                            }}
+                            className="h-auto gap-1 px-2 py-1 text-[11px] font-semibold text-slate-500 hover:text-[#141414]"
+                          >
+                            <X className="h-3 w-3" aria-hidden="true" />
+                            <span>Reset</span>
+                          </Button>
+                        )}
+                      </div>
+
+                      <div className="space-y-2">
+                        <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                          Committee Level
+                        </p>
+                        <div
+                          className="flex flex-wrap gap-1.5"
+                          role="group"
+                          aria-label="Filter committee level"
+                        >
+                          {[
+                            { key: "all", label: "All Members" },
+                            { key: "district", label: "District Committee" },
+                            { key: "constituency", label: "16 Constituencies" },
+                          ].map((tab) => (
+                            <Button
+                              key={tab.key}
+                              type="button"
+                              variant={
+                                levelFilter === tab.key ? "default" : "outline"
+                              }
+                              aria-pressed={levelFilter === tab.key}
+                              onClick={() =>
+                                setLevelFilter(
+                                  tab.key as
+                                    | "all"
+                                    | "district"
+                                    | "constituency",
+                                )
+                              }
+                              className={`h-auto rounded-full px-3 py-1.5 text-xs font-bold ${
+                                levelFilter === tab.key
+                                  ? "bg-[#161616] text-white hover:bg-[#161616]/90"
+                                  : "border-slate-200 bg-white text-slate-600 hover:border-slate-400 hover:bg-white hover:text-[#141414]"
+                              }`}
+                            >
+                              {tab.label}
+                            </Button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <Separator className="bg-slate-100" />
+
+                      <div className="space-y-2">
+                        <p className="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                          <Droplet
+                            className="h-3 w-3 text-rose-600"
+                            aria-hidden="true"
+                          />
+                          <span>Blood Group</span>
+                        </p>
+                        <div
+                          className="flex flex-wrap gap-1.5"
+                          role="group"
+                          aria-label="Filter by blood group"
+                        >
+                          {BLOOD_GROUPS.map((bg) => (
+                            <Button
+                              key={bg}
+                              type="button"
+                              variant={
+                                bloodFilter === bg ? "destructive" : "outline"
+                              }
+                              aria-pressed={bloodFilter === bg}
+                              onClick={() => setBloodFilter(bg)}
+                              className={`h-auto rounded-full px-2.5 py-1 font-mono text-[11px] font-bold ${
+                                bloodFilter === bg
+                                  ? "bg-[#e1341e] text-white hover:bg-[#e1341e]/90"
+                                  : "border-slate-200 bg-white text-slate-600 hover:border-slate-400 hover:bg-white"
+                              }`}
+                            >
+                              {bg}
+                            </Button>
+                          ))}
+                        </div>
+                      </div>
+                    </PopoverContent>
+                  </Popover>
+                );
+              })()}
             </div>
           </div>
         </div>
