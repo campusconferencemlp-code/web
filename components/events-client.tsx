@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import {
-  ArrowUpRight,
   Calendar,
   CheckCircle2,
   FileText,
@@ -28,8 +27,6 @@ import {
 } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
 
-const CATEGORIES = ["All", "Convention", "Academic", "Haritha", "Solidarity"] as const;
-
 export function EventsClient({
   initialEvents,
 }: {
@@ -38,8 +35,6 @@ export function EventsClient({
   const [eventsList, setEventsList] = React.useState(initialEvents);
   const [joinOpen, setJoinOpen] = React.useState(false);
   const [joinWing, setJoinWing] = React.useState("College Unit");
-  const [category, setCategory] =
-    React.useState<(typeof CATEGORIES)[number]>("All");
   const [selectedEvent, setSelectedEvent] = React.useState<EventItem | null>(
     null,
   );
@@ -51,10 +46,7 @@ export function EventsClient({
     setEventsList(initialEvents);
   }, [initialEvents]);
 
-  const visibleEvents = React.useMemo(() => {
-    if (category === "All") return eventsList;
-    return eventsList.filter((e) => e.category === category);
-  }, [category, eventsList]);
+  const visibleEvents = eventsList;
 
   const openPhotoGallery = (
     photos: EventPhoto[],
@@ -88,30 +80,6 @@ export function EventsClient({
           { label: "Events and gatherings", href: "#events-gatherings" },
           { label: "Reports and photos", href: "#event-reports" },
         ]}
-        subBarRight={
-          <div
-            className="flex flex-wrap gap-1.5"
-            role="group"
-            aria-label="Filter events by category"
-          >
-            {CATEGORIES.map((cat) => (
-              <Button
-                key={cat}
-                type="button"
-                variant={category === cat ? "default" : "ghost"}
-                aria-pressed={category === cat}
-                onClick={() => setCategory(cat)}
-                className={`h-auto rounded-full px-3 py-1 text-[11px] font-semibold ${
-                  category === cat
-                    ? "bg-[#0f172a] text-white hover:bg-[#1e293b]"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-[#0f172a]"
-                }`}
-              >
-                {cat}
-              </Button>
-            ))}
-          </div>
-        }
       />
 
       <main className="mx-auto max-w-7xl px-5 py-14 sm:px-8 lg:py-16">
@@ -136,51 +104,93 @@ export function EventsClient({
               </p>
             </Card>
           ) : (
-            <div className="grid grid-cols-1 gap-x-7 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-              {visibleEvents.map((ev, evIdx) => (
-                <Card
-                  key={ev.id}
-                  id={ev.id}
-                  className="group gap-0 rounded-none border-0 border-b border-slate-200 bg-transparent p-0 pb-5 shadow-none"
-                >
-                  <button
-                    type="button"
-                    onClick={() => setSelectedEvent(ev)}
-                    className="flex flex-1 flex-col text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#056037]"
+            <div className="grid grid-cols-1 gap-7 sm:grid-cols-2 lg:grid-cols-3">
+              {visibleEvents.map((ev, evIdx) => {
+                const shortAttendance =
+                  ev.attendance.split(/\s+/)[0] || ev.attendance;
+                return (
+                  <Card
+                    key={ev.id}
+                    id={ev.id}
+                    className="group gap-0 rounded-[30px] border border-slate-200/85 bg-white p-3 shadow-[0_14px_38px_rgba(15,23,42,0.07)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_22px_48px_rgba(15,23,42,0.12)]"
                   >
-                    <div className="relative aspect-[16/10] w-full overflow-hidden rounded-lg bg-slate-100">
-                      <img
-                        src={ev.imageSrc}
-                        alt={ev.imageAlt}
-                        loading={evIdx < 6 ? "eager" : "lazy"}
-                        decoding="async"
-                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                      />
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedEvent(ev)}
+                      className="flex flex-1 flex-col text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#056037]"
+                    >
+                      {/* Top Rounded Hero Photo Frame */}
+                      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[22px] bg-slate-900">
+                        <img
+                          src={ev.imageSrc}
+                          alt={ev.imageAlt}
+                          loading={evIdx < 6 ? "eager" : "lazy"}
+                          decoding="async"
+                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                        />
+                        <div
+                          aria-hidden="true"
+                          className="absolute inset-0 bg-gradient-to-t from-black/82 via-black/25 to-transparent"
+                        />
 
-                    <div className="mt-3.5 flex w-full items-start justify-between gap-3">
-                      <h3 className="font-display text-lg leading-snug font-bold tracking-tight text-[#0f172a] group-hover:text-[#056037] sm:text-xl">
-                        {ev.title}
-                      </h3>
-                      <ArrowUpRight
-                        className="mt-1 h-4 w-4 shrink-0 text-[#1d63dc] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                        aria-hidden="true"
-                      />
-                    </div>
+                        <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4">
+                          <div className="min-w-0 flex-1">
+                            <h3 className="truncate font-display text-base leading-tight font-bold tracking-tight text-white drop-shadow-xs sm:text-lg">
+                              {ev.title}
+                            </h3>
+                            <p className="mt-0.5 truncate text-[11px] font-medium text-white/75">
+                              {ev.venue}
+                            </p>
+                          </div>
 
-                    <p className="mt-1.5 text-xs leading-relaxed text-slate-500 line-clamp-2">
-                      {ev.report.overview || ev.subtitle}
-                    </p>
+                          <span className="shrink-0 rounded-2xl border border-white/20 bg-white/18 px-3.5 py-2 text-[11px] font-semibold tracking-tight text-white backdrop-blur-md transition group-hover:bg-white/28">
+                            Report
+                          </span>
+                        </div>
+                      </div>
 
-                    <div className="mt-3 flex w-full items-center justify-between font-mono text-[11px] text-slate-400">
-                      <span>
-                        {ev.category} · {ev.venue}
-                      </span>
-                      <span>{ev.date}</span>
-                    </div>
-                  </button>
-                </Card>
-              ))}
+                      {/* Lower Info Section */}
+                      <div className="w-full px-2 pt-4 pb-1.5">
+                        <p className="truncate font-display text-sm font-bold text-[#0f172a]">
+                          {ev.category}
+                        </p>
+                        <p className="mt-0.5 truncate text-[11px] font-medium text-slate-400">
+                          {ev.report.coordinator || ev.tag}
+                        </p>
+
+                        <div className="my-3 h-px w-full bg-slate-100" />
+
+                        <div className="grid grid-cols-3 gap-2">
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-bold tracking-tight text-[#0f172a]">
+                              {ev.date}
+                            </p>
+                            <p className="text-[10px] font-medium text-slate-400">
+                              Date
+                            </p>
+                          </div>
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-bold tracking-tight text-[#0f172a]">
+                              {shortAttendance}
+                            </p>
+                            <p className="text-[10px] font-medium text-slate-400">
+                              Attendance
+                            </p>
+                          </div>
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-bold tracking-tight text-[#0f172a]">
+                              {ev.photos.length}
+                            </p>
+                            <p className="text-[10px] font-medium text-slate-400">
+                              {ev.photos.length === 1 ? "Photo" : "Photos"}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    </button>
+                  </Card>
+                );
+              })}
             </div>
           )}
         </section>

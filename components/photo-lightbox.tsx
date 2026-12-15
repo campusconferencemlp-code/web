@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Loader2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export interface LightboxItem {
@@ -10,6 +10,18 @@ export interface LightboxItem {
   alt: string;
   title?: string;
   caption?: string;
+}
+
+function buildDownloadName(item: LightboxItem, index: number): string {
+  const base = (item.title || item.alt || `msf-photo-${index + 1}`)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48);
+  const cleanSrc = item.src.split("?")[0] || "";
+  const extMatch = /\.(png|jpe?g|webp|gif)$/i.exec(cleanSrc);
+  const ext = extMatch ? extMatch[1].toLowerCase() : "jpg";
+  return `${base || "msf-photo"}-${index + 1}.${ext}`;
 }
 
 export function PhotoLightbox({
@@ -25,6 +37,7 @@ export function PhotoLightbox({
 }) {
   const dialogRef = React.useRef<HTMLDialogElement | null>(null);
   const titleId = React.useId();
+  const [downloading, setDownloading] = React.useState(false);
 
   React.useEffect(() => {
     const dialog = dialogRef.current;
@@ -36,6 +49,21 @@ export function PhotoLightbox({
       dialog.close();
     }
   }, [activeIndex]);
+
+  React.useEffect(() => {
+    if (activeIndex === null || items.length <= 1) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        onChangeIndex((activeIndex - 1 + items.length) % items.length);
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        onChangeIndex((activeIndex + 1) % items.length);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [activeIndex, items.length, onChangeIndex]);
 
   React.useEffect(() => {
     const dialog = dialogRef.current;
@@ -83,37 +111,90 @@ export function PhotoLightbox({
   const current =
     activeIndex !== null && items[activeIndex] ? items[activeIndex] : null;
 
+  const handleDownload = async () => {
+    if (!current || activeIndex === null || downloading) return;
+    const filename = buildDownloadName(current, activeIndex);
+    setDownloading(true);
+    try {
+      const res = await fetch(current.src);
+      if (!res.ok) throw new Error("Fetch failed");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      const a = document.createElement("a");
+      a.href = current.src;
+      a.download = filename;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } finally {
+      setDownloading(false);
+    }
+  };
+
   return (
     <dialog
       ref={dialogRef}
       {...({ closedby: "any" } as React.DialogHTMLAttributes<HTMLDialogElement>)}
       aria-labelledby={titleId}
-      className="w-full max-w-4xl rounded-3xl border border-white/15 bg-[#0b101b] p-0 text-white shadow-2xl"
+      className="m-auto w-[calc(100%-2rem)] max-w-4xl rounded-3xl border border-slate-200 bg-white p-0 text-[#0f172a] shadow-2xl"
     >
       {current && activeIndex !== null && (
-        <div className="flex flex-col">
-          <div className="flex items-center justify-between gap-4 border-b border-white/10 px-5 py-4">
-            <h1 id={titleId} className="font-display text-base font-bold sm:text-lg">
+        <div className="flex flex-col bg-white">
+          <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-4">
+            <h1
+              id={titleId}
+              className="min-w-0 truncate font-display text-base font-bold text-[#0f172a] sm:text-lg"
+            >
               {current.title || current.caption || "Event Photo"}
             </h1>
-            <form method="dialog">
+
+            <div className="flex shrink-0 items-center gap-2">
               <Button
-                type="submit"
+                type="button"
                 variant="outline"
                 size="icon"
-                aria-label="Close photo viewer"
-                className="rounded-full border-white/20 bg-transparent text-white/80 hover:bg-white/10 hover:text-white"
+                disabled={downloading}
+                onClick={handleDownload}
+                title="Download photo"
+                aria-label={downloading ? "Downloading photo..." : "Download photo"}
+                className="rounded-full border-slate-300 bg-white text-slate-700 hover:bg-slate-100 hover:text-[#0f172a]"
               >
-                <X className="h-4 w-4" aria-hidden="true" />
+                {downloading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                )}
               </Button>
-            </form>
+
+              <form method="dialog">
+                <Button
+                  type="submit"
+                  variant="outline"
+                  size="icon"
+                  aria-label="Close photo viewer"
+                  className="rounded-full border-slate-300 bg-white text-slate-700 hover:bg-slate-100 hover:text-[#0f172a]"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </form>
+            </div>
           </div>
 
-          <div className="relative flex items-center justify-center bg-black p-4">
+          <div className="relative flex items-center justify-center bg-[#f8fafc] p-4 sm:p-6">
             <img
               src={current.src}
               alt={current.alt}
-              className="max-h-[68dvh] w-auto rounded-xl object-contain"
+              className="max-h-[68dvh] w-auto rounded-2xl object-contain shadow-sm"
             />
 
             {items.length > 1 && (
@@ -125,7 +206,7 @@ export function PhotoLightbox({
                     onChangeIndex((activeIndex - 1 + items.length) % items.length)
                   }
                   aria-label="Previous photo"
-                  className="absolute left-4 rounded-full bg-black/70 text-white hover:bg-black"
+                  className="absolute left-3 rounded-full border border-slate-200 bg-white/95 text-[#0f172a] shadow-md hover:bg-white sm:left-5"
                 >
                   <ChevronLeft className="h-5 w-5" aria-hidden="true" />
                 </Button>
@@ -134,7 +215,7 @@ export function PhotoLightbox({
                   size="icon-lg"
                   onClick={() => onChangeIndex((activeIndex + 1) % items.length)}
                   aria-label="Next photo"
-                  className="absolute right-4 rounded-full bg-black/70 text-white hover:bg-black"
+                  className="absolute right-3 rounded-full border border-slate-200 bg-white/95 text-[#0f172a] shadow-md hover:bg-white sm:right-5"
                 >
                   <ChevronRight className="h-5 w-5" aria-hidden="true" />
                 </Button>
@@ -142,10 +223,10 @@ export function PhotoLightbox({
             )}
           </div>
 
-          {current.caption && (
-            <div className="flex items-center justify-between gap-4 border-t border-white/10 px-5 py-3 text-xs text-white/75">
-              <span>{current.caption}</span>
-              <span className="font-mono">
+          {(current.caption || items.length > 1) && (
+            <div className="flex items-center justify-between gap-4 border-t border-slate-200 bg-white px-5 py-3 text-xs text-slate-600">
+              <span className="truncate">{current.caption || current.alt}</span>
+              <span className="shrink-0 font-mono font-semibold text-[#0f172a]">
                 {activeIndex + 1} / {items.length}
               </span>
             </div>

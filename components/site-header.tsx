@@ -40,94 +40,23 @@ export function SiteHeader({ onOpenJoin }: SiteHeaderProps) {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[var(--surface-border)] bg-[var(--surface-bg)]/95 text-[var(--ink-primary)] backdrop-blur-md">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3.5 sm:px-8">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-2.5 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--ring-focus)]"
-        >
-          <span className="font-display text-sm font-extrabold tracking-tight text-[var(--ink-primary)] sm:text-base">
-            MSF Malappuram
-          </span>
-        </Link>
-
-        {/* Centered Editorial Pill Navigation */}
-        <nav
-          aria-label="Primary"
-          className="hidden items-center gap-1 rounded-full border-[1.5px] border-[#141414]/85 bg-[var(--surface-card)] px-1.5 py-1 shadow-2xs dark:border-white/25 lg:flex"
-        >
-          {PRIMARY_ROUTES.map((item) => {
-            const active =
-              item.href === "/"
-                ? pathname === "/"
-                : pathname.startsWith(item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                className={`rounded-full px-4 py-1.5 text-xs font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring-focus)] ${
-                  active
-                    ? "bg-[#fde01c] text-[#141414] shadow-2xs"
-                    : "text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink-primary)]"
-                }`}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
-
-        {/* Right Controls */}
-        <div className="flex items-center gap-2.5">
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            onClick={toggleTheme}
-            aria-label={
-              theme === "dark" ? "Switch to light mode" : "Switch to dark mode"
-            }
-            className="rounded-full border-[1.5px] border-[var(--surface-border)] bg-[var(--surface-card)] text-[var(--ink-primary)] hover:border-[#141414] dark:hover:border-white/50"
-          >
-            {theme === "dark" ? (
-              <Sun className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <Moon className="h-4 w-4" aria-hidden="true" />
-            )}
-          </Button>
-
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setDrawerOpen((prev) => !prev)}
-            aria-expanded={drawerOpen}
-            aria-controls="msf-nav-drawer"
-            className="h-auto gap-2.5 rounded-full border-[1.5px] border-[#141414] bg-[var(--surface-card)] py-1 pr-1 pl-4 text-xs font-bold text-[var(--ink-primary)] hover:bg-[var(--surface-muted)] dark:border-white/30 lg:hidden"
-          >
-            <span>Menu</span>
-            <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#e1341e] text-white">
-              {drawerOpen ? (
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
-              ) : (
-                <Menu className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-            </span>
-          </Button>
-        </div>
-      </div>
-
-      {/* Expandable Mobile Menu Drawer */}
-      {drawerOpen && (
-        <div
-          id="msf-nav-drawer"
-          className="border-t border-[var(--surface-border)] bg-[var(--surface-card)] px-5 py-5 shadow-md sm:px-8 lg:hidden"
-        >
-          <div className="mx-auto flex max-w-7xl flex-col justify-between gap-4 sm:flex-row sm:items-center">
-            <nav
-              aria-label="Quick pages"
-              className="flex flex-wrap items-center gap-2"
+    <header className="sticky top-0 z-40">
+      <div className="bg-[#fde01c] text-[#141414]">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3.5 sm:px-8">
+          <div className="flex items-center gap-7 lg:gap-9">
+            <Link
+              href="/"
+              className="inline-flex shrink-0 items-center rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#141414]"
             >
+              <img
+                src="/images/msf-malappuram-logo.png"
+                alt="MSF Malappuram"
+                className="h-8 w-auto brightness-0 sm:h-9"
+              />
+            </Link>
+
+            {/* Left-Aligned Inline Navigation Links */}
+            <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
               {PRIMARY_ROUTES.map((item) => {
                 const active =
                   item.href === "/"
@@ -138,11 +67,10 @@ export function SiteHeader({ onOpenJoin }: SiteHeaderProps) {
                     key={item.href}
                     href={item.href}
                     aria-current={active ? "page" : undefined}
-                    onClick={() => setDrawerOpen(false)}
-                    className={`rounded-full border px-4 py-2 text-xs font-bold transition ${
+                    className={`rounded-xl px-3.5 py-1.5 text-[13px] font-semibold tracking-tight transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#141414] ${
                       active
-                        ? "border-[#141414] bg-[#fde01c] text-[#141414]"
-                        : "border-[var(--surface-border)] bg-[var(--surface-bg)] text-[var(--ink-primary)] hover:border-[#141414]"
+                        ? "bg-[#141414] text-white"
+                        : "text-[#141414]/80 hover:bg-[#141414]/10 hover:text-[#141414]"
                     }`}
                   >
                     {item.label}
@@ -150,22 +78,116 @@ export function SiteHeader({ onOpenJoin }: SiteHeaderProps) {
                 );
               })}
             </nav>
+          </div>
+
+          {/* Right Controls: White Rounded Pill CTA + Theme Toggle + Mobile Menu */}
+          <div className="flex items-center gap-2.5">
+            <Button
+              asChild
+              className="hidden h-auto rounded-[14px] bg-white px-5 py-2.5 text-xs font-bold tracking-tight text-[#141414] shadow-xs transition hover:bg-white/90 lg:inline-flex"
+            >
+              <Link href="/units?report=1">Unit Registration</Link>
+            </Button>
 
             <Button
               type="button"
-              onClick={() => {
-                setDrawerOpen(false);
-                if (onOpenJoin) onOpenJoin();
-                else window.location.assign("/units?report=1");
-              }}
-              className="h-auto gap-2 rounded-full bg-[#e1341e] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#c82315]"
+              variant="outline"
+              size="icon"
+              onClick={toggleTheme}
+              aria-label={
+                theme === "dark" ? "Switch to light mode" : "Switch to dark mode"
+              }
+              className="rounded-xl border-[#141414]/20 bg-white/45 text-[#141414] hover:bg-white/80 hover:text-[#141414]"
             >
-              <span>Unit Registration</span>
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              {theme === "dark" ? (
+                <Sun className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Moon className="h-4 w-4" aria-hidden="true" />
+              )}
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDrawerOpen((prev) => !prev)}
+              aria-expanded={drawerOpen}
+              aria-controls="msf-nav-drawer"
+              className="h-auto gap-2 rounded-[14px] border-[#141414]/15 bg-white py-1.5 pr-1.5 pl-3.5 text-xs font-bold text-[#141414] hover:bg-white/90 lg:hidden"
+            >
+              <span>Menu</span>
+              <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-[#141414] text-white">
+                {drawerOpen ? (
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <Menu className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+              </span>
             </Button>
           </div>
         </div>
-      )}
+
+        {/* Expandable Mobile Menu Drawer */}
+        {drawerOpen && (
+          <div
+            id="msf-nav-drawer"
+            className="border-t border-[#141414]/15 bg-[#f5d300] px-5 py-5 sm:px-8 lg:hidden"
+          >
+            <div className="mx-auto flex max-w-7xl flex-col justify-between gap-4 sm:flex-row sm:items-center">
+              <nav
+                aria-label="Quick pages"
+                className="flex flex-wrap items-center gap-2"
+              >
+                {PRIMARY_ROUTES.map((item) => {
+                  const active =
+                    item.href === "/"
+                      ? pathname === "/"
+                      : pathname.startsWith(item.href);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      aria-current={active ? "page" : undefined}
+                      onClick={() => setDrawerOpen(false)}
+                      className={`rounded-xl border px-4 py-2 text-xs font-bold transition ${
+                        active
+                          ? "border-[#141414] bg-[#141414] text-white"
+                          : "border-[#141414]/20 bg-white/55 text-[#141414] hover:bg-white/85"
+                      }`}
+                    >
+                      {item.label}
+                    </Link>
+                  );
+                })}
+              </nav>
+
+              <Button
+                type="button"
+                onClick={() => {
+                  setDrawerOpen(false);
+                  if (onOpenJoin) onOpenJoin();
+                  else window.location.assign("/units?report=1");
+                }}
+                className="h-auto gap-2 rounded-[14px] bg-white px-5 py-2.5 text-xs font-bold text-[#141414] hover:bg-white/90"
+              >
+                <span>Unit Registration</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Crisp Transparent Scalloped Bottom Wave Edge */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none h-[9px] w-full"
+        style={{
+          backgroundImage:
+            "radial-gradient(circle at 9px 9px, transparent 6.5px, #fde01c 7px)",
+          backgroundSize: "18px 9px",
+          backgroundRepeat: "repeat-x",
+        }}
+      />
     </header>
   );
 }

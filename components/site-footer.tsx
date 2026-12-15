@@ -58,10 +58,12 @@ export function SiteFooter() {
                 href="/"
                 className="inline-flex flex-col items-start gap-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f5cf00]"
               >
-                <div className="flex items-center gap-3.5">
-                  <span className="font-display text-5xl leading-none font-black tracking-[-0.04em] text-white sm:text-6xl">
-                    MSF
-                  </span>
+                <div className="flex items-center">
+                  <img
+                    src="/images/msf-malappuram-logo.png"
+                    alt="MSF Malappuram"
+                    className="h-14 w-auto sm:h-16"
+                  />
                 </div>
                 <span className="font-display text-[11px] font-medium uppercase tracking-[0.22em] text-white/85">
                   Malappuram District Committee

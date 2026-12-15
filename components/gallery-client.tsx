@@ -3,8 +3,6 @@
 import * as React from "react";
 import {
   ArrowLeft,
-  ArrowUpRight,
-  Calendar,
   Folder,
   FolderOpen,
   Images,
@@ -213,71 +211,67 @@ export function GalleryClient({
               </p>
             </Card>
           ) : (
-            <div className="grid grid-cols-1 gap-x-7 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-7 sm:grid-cols-2 lg:grid-cols-3">
               {foldersList.map((folder, idx) => {
                 const items = photosByFolder.get(folder.id) ?? [];
                 const cover = folder.coverSrc || items[0]?.src;
                 return (
-                  <Card
+                  <button
                     key={folder.id}
-                    className="group gap-0 rounded-none border-0 border-b border-slate-200 bg-transparent p-0 pb-5 shadow-none"
+                    type="button"
+                    onClick={() => {
+                      setActiveFolderId(folder.id);
+                      setLightboxIdx(null);
+                    }}
+                    className="group flex flex-col rounded-[34px] border border-slate-200/85 bg-gradient-to-b from-white to-[#f6f7f8] p-3.5 text-left shadow-[0_14px_34px_rgba(15,23,42,0.07),inset_0_1px_0_rgba(255,255,255,0.9)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_22px_46px_rgba(15,23,42,0.11)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#056037]"
                   >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveFolderId(folder.id);
-                        setLightboxIdx(null);
-                      }}
-                      className="flex flex-1 flex-col text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#056037]"
-                    >
-                      <div className="relative aspect-[16/10] w-full overflow-hidden rounded-lg bg-slate-100">
-                        {cover ? (
-                          <img
-                            src={cover}
-                            alt={folder.name}
-                            loading={idx < 6 ? "eager" : "lazy"}
-                            decoding="async"
-                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                          />
-                        ) : (
-                          <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-slate-400">
-                            <Folder className="h-9 w-9 opacity-50" />
-                            <span className="font-mono text-[11px]">
-                              Empty Folder
-                            </span>
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="mt-3.5 flex w-full items-start justify-between gap-3">
-                        <h3 className="font-display text-lg leading-snug font-bold tracking-tight text-[#0f172a] group-hover:text-[#056037] sm:text-xl">
-                          {folder.name}
-                        </h3>
-                        <ArrowUpRight
-                          className="mt-1 h-4 w-4 shrink-0 text-[#1d63dc] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                          aria-hidden="true"
+                    {/* Tactile Gloss-Edge Image Window */}
+                    <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[26px] bg-slate-900 shadow-[0_10px_22px_rgba(15,23,42,0.16)]">
+                      {cover ? (
+                        <img
+                          src={cover}
+                          alt={folder.name}
+                          loading={idx < 6 ? "eager" : "lazy"}
+                          decoding="async"
+                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                         />
-                      </div>
-
-                      {folder.description && (
-                        <p className="mt-1.5 text-xs leading-relaxed text-slate-500 line-clamp-2">
-                          {folder.description}
-                        </p>
+                      ) : (
+                        <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-slate-700 via-slate-800 to-slate-950 text-white/70">
+                          <Folder className="h-9 w-9 opacity-60" />
+                          <span className="font-mono text-[11px]">
+                            Empty Folder
+                          </span>
+                        </div>
                       )}
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 rounded-[26px] shadow-[inset_0_2px_8px_rgba(255,255,255,0.34),inset_0_-14px_22px_rgba(0,0,0,0.32)]"
+                      />
+                    </div>
 
-                      <div className="mt-3 flex w-full items-center justify-between font-mono text-[11px] text-slate-400">
-                        <span className="inline-flex items-center gap-1">
-                          <MapPin className="h-3 w-3 text-[#056037]" aria-hidden="true" />
-                          {folder.location || "Malappuram"} · {items.length}{" "}
-                          {items.length === 1 ? "photo" : "photos"}
+                    {/* Minimal Editorial Lower Block */}
+                    <div className="px-2.5 pt-5 pb-2.5">
+                      <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#98a2b3]">
+                        {`Folder ${String(idx + 1).padStart(2, "0")} · ${items.length} ${items.length === 1 ? "Photo" : "Photos"}`}
+                      </p>
+
+                      <h3 className="mt-2.5 font-display text-[1.12rem] leading-[1.35] font-semibold tracking-[-0.02em] sm:text-[1.18rem]">
+                        <span className="text-[#141414]">{folder.name}</span>{" "}
+                        {folder.description ? (
+                          <span className="text-[#7a828e]">
+                            — {folder.description}{" "}
+                          </span>
+                        ) : (
+                          <span className="text-[#7a828e]">
+                            from {folder.location || "Malappuram"},{" "}
+                          </span>
+                        )}
+                        <span className="text-[#141414]">
+                          {folder.date || "2026"}.
                         </span>
-                        <span className="inline-flex items-center gap-1">
-                          <Calendar className="h-3 w-3" aria-hidden="true" />
-                          {folder.date || "2026"}
-                        </span>
-                      </div>
-                    </button>
-                  </Card>
+                      </h3>
+                    </div>
+                  </button>
                 );
               })}
             </div>

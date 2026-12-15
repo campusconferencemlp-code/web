@@ -48,7 +48,10 @@ export function MsfPortal({
   initialCms?: Pick<
     CmsSnapshot,
     "about" | "events" | "feedPosts" | "constituencies"
-  >;
+  > & {
+    unitConferencesCount?: number;
+    panchayathsCount?: number;
+  };
 }) {
   const router = useRouter();
   const [showAllFeatured, setShowAllFeatured] = React.useState(false);
@@ -87,10 +90,56 @@ export function MsfPortal({
       0,
     ),
   );
+  const [constituenciesCount, setConstituenciesCount] = React.useState(
+    () => initialCms?.constituencies?.length ?? 16,
+  );
+  const [conferencesCount, setConferencesCount] = React.useState(
+    () => initialCms?.unitConferencesCount ?? 0,
+  );
+  const [panchayathsCount, setPanchayathsCount] = React.useState(
+    () => initialCms?.panchayathsCount ?? 0,
+  );
   const [unitTarget, setUnitTarget] = React.useState(
     () => Number(initialCms?.about?.unitCampaignTarget ?? 2000),
   );
   const [tilt, setTilt] = React.useState({ rx: 0, ry: 0, active: false });
+
+  const liveHighlightMetrics = React.useMemo(() => {
+    const { label: progressLabel } = formatCampaignProgress(
+      formedUnits,
+      unitTarget,
+    );
+    return [
+      {
+        label: "Assembly Constituencies",
+        value: String(constituenciesCount),
+        detail:
+          panchayathsCount > 0
+            ? `${panchayathsCount} local bodies mapped`
+            : "Malappuram district network",
+      },
+      {
+        label: "Active Units Formed",
+        value: String(formedUnits),
+        detail: `${progressLabel}% of ${unitTarget}-unit goal`,
+      },
+      {
+        label: "Unit Conferences",
+        value: String(conferencesCount),
+        detail:
+          eventsList.length > 0
+            ? `${eventsList.length} district events published`
+            : "Logged this term",
+      },
+    ];
+  }, [
+    constituenciesCount,
+    panchayathsCount,
+    formedUnits,
+    unitTarget,
+    conferencesCount,
+    eventsList.length,
+  ]);
 
   const renderConfiguredCta = (
     label: string,
@@ -148,12 +197,19 @@ export function MsfPortal({
       }
     }
     if (Array.isArray(initialCms.constituencies)) {
+      setConstituenciesCount(initialCms.constituencies.length);
       setFormedUnits(
         initialCms.constituencies.reduce(
           (sum, c) => sum + Number(c.charteredUnits ?? 0),
           0,
         ),
       );
+    }
+    if (typeof initialCms.unitConferencesCount === "number") {
+      setConferencesCount(initialCms.unitConferencesCount);
+    }
+    if (typeof initialCms.panchayathsCount === "number") {
+      setPanchayathsCount(initialCms.panchayathsCount);
     }
     if (Array.isArray(initialCms.events)) {
       setEventsList(initialCms.events);
@@ -176,10 +232,17 @@ export function MsfPortal({
           }
         }
         if (Array.isArray(cms.constituencies)) {
+          setConstituenciesCount(cms.constituencies.length);
           const total = (
             cms.constituencies as Array<{ charteredUnits?: number }>
           ).reduce((sum, c) => sum + Number(c.charteredUnits ?? 0), 0);
           setFormedUnits(total);
+        }
+        if (Array.isArray(cms.unitConferences)) {
+          setConferencesCount(cms.unitConferences.length);
+        }
+        if (Array.isArray(cms.panchayaths)) {
+          setPanchayathsCount(cms.panchayaths.length);
         }
         if (Array.isArray(cms.events)) {
           setEventsList(cms.events);
@@ -823,11 +886,8 @@ export function MsfPortal({
               </div>
             </div>
 
-            <div
-              className={`mt-10 grid grid-cols-1 divide-y divide-[var(--surface-border)] rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-bg)] sm:divide-x sm:divide-y-0 ${aboutData.metrics.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-4"
-                }`}
-            >
-              {aboutData.metrics.map((item) => (
+            <div className="mt-10 grid grid-cols-1 divide-y divide-[var(--surface-border)] rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-bg)] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+              {liveHighlightMetrics.map((item) => (
                 <div key={item.label} className="p-6">
                   <p className="font-mono text-3xl font-bold tracking-tight text-[var(--brand-emerald)] sm:text-4xl">
                     {item.value}

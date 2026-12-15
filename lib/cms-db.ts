@@ -626,7 +626,10 @@ export async function getPublicCmsSnapshot(): Promise<CmsSnapshot> {
 }
 
 export async function getHomePageData(): Promise<
-  Pick<CmsSnapshot, "about" | "events" | "feedPosts" | "constituencies">
+  Pick<CmsSnapshot, "about" | "events" | "feedPosts" | "constituencies"> & {
+    unitConferencesCount: number;
+    panchayathsCount: number;
+  }
 > {
   if (cachedSnapshot && Date.now() < cacheExpiresAt) {
     return {
@@ -634,16 +637,21 @@ export async function getHomePageData(): Promise<
       events: cachedSnapshot.events,
       feedPosts: cachedSnapshot.feedPosts,
       constituencies: cachedSnapshot.constituencies,
+      unitConferencesCount: cachedSnapshot.unitConferences.length,
+      panchayathsCount: cachedSnapshot.panchayaths.length,
     };
   }
-  const [aboutRows, eventRows, feedRows, constRows] = await dbReadBatch([
-    { sql: "SELECT value FROM site_settings WHERE key = ?", params: ["about"] },
-    { sql: "SELECT payload FROM events ORDER BY sort_order ASC" },
-    { sql: "SELECT payload FROM feed_posts ORDER BY sort_order ASC" },
-    {
-      sql: "SELECT id, name, zone, chartered_units, target_units FROM constituencies ORDER BY name ASC",
-    },
-  ]);
+  const [aboutRows, eventRows, feedRows, constRows, ucCountRows, panCountRows] =
+    await dbReadBatch([
+      { sql: "SELECT value FROM site_settings WHERE key = ?", params: ["about"] },
+      { sql: "SELECT payload FROM events ORDER BY sort_order ASC" },
+      { sql: "SELECT payload FROM feed_posts ORDER BY sort_order ASC" },
+      {
+        sql: "SELECT id, name, zone, chartered_units, target_units FROM constituencies ORDER BY name ASC",
+      },
+      { sql: "SELECT COUNT(*) as c FROM unit_conferences" },
+      { sql: "SELECT COUNT(*) as c FROM panchayaths" },
+    ]);
   const aboutRow = aboutRows[0] as { value?: string } | undefined;
   return {
     about: aboutRow?.value
@@ -660,6 +668,12 @@ export async function getHomePageData(): Promise<
       charteredUnits: Number(r.chartered_units),
       targetUnits: Number(r.target_units),
     })),
+    unitConferencesCount: Number(
+      (ucCountRows[0] as { c?: number | string } | undefined)?.c ?? 0,
+    ),
+    panchayathsCount: Number(
+      (panCountRows[0] as { c?: number | string } | undefined)?.c ?? 0,
+    ),
   };
 }
 

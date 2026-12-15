@@ -1945,46 +1945,16 @@ export default function AdminDashboardPage() {
                       </div>
                     </div>
 
-                    <div className="space-y-2 border-t border-slate-100 pt-3">
-                      <p className="text-xs font-bold text-slate-600">
-                        Highlight Metrics
-                      </p>
-                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                        {aboutForm.metrics.map((m, idx) => (
-                          <Card
-                            key={idx}
-                            className="gap-1.5 rounded-xl border-slate-200 p-2.5 shadow-none"
-                          >
-                            <Input
-                              type="text"
-                              value={m.value}
-                              onChange={(e) => {
-                                const next = [...aboutForm.metrics];
-                                next[idx] = { ...m, value: e.target.value };
-                                setAboutForm({ ...aboutForm, metrics: next });
-                              }}
-                              className="h-auto rounded-lg border-slate-200 px-2.5 py-1 font-mono text-xs font-bold"
-                            />
-                            <Input
-                              type="text"
-                              value={m.label}
-                              onChange={(e) => {
-                                const next = [...aboutForm.metrics];
-                                next[idx] = { ...m, label: e.target.value };
-                                setAboutForm({ ...aboutForm, metrics: next });
-                              }}
-                              className="h-auto rounded-lg border-slate-200 px-2.5 py-1 text-xs"
-                            />
-                          </Card>
-                        ))}
-                      </div>
+                    <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 px-3.5 py-2.5 text-xs text-emerald-900">
+                      <span className="font-semibold">Live Highlight Metrics:</span>{" "}
+                      Constituencies, Active Units Formed, and Unit Conferences update automatically on the Home page from live database records.
                     </div>
 
                     <Button
                       type="submit"
                       className="h-auto w-full rounded-full bg-[#056037] px-5 py-3 text-sm font-bold text-white hover:bg-[#0a7f4b]"
                     >
-                      Save About &amp; Metrics
+                      Save Hero &amp; About
                     </Button>
                   </form>
                 </Card>
