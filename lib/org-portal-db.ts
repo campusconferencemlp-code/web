@@ -348,6 +348,7 @@ export interface CommitteeSetupPayload {
   president: {
     name: string;
     phone: string;
+    email?: string;
     bloodGroup?: BloodGroup | "";
     photoDataUrl?: string;
     photoSrc?: string;
@@ -355,6 +356,7 @@ export interface CommitteeSetupPayload {
   generalSecretary: {
     name: string;
     phone: string;
+    email?: string;
     bloodGroup?: BloodGroup | "";
     photoDataUrl?: string;
     photoSrc?: string;
@@ -362,6 +364,7 @@ export interface CommitteeSetupPayload {
   treasurer: {
     name: string;
     phone: string;
+    email?: string;
     bloodGroup?: BloodGroup | "";
     photoDataUrl?: string;
     photoSrc?: string;
@@ -407,18 +410,21 @@ async function resolveOfficerUploads(
     president: {
       name: payload.president.name.trim(),
       phone: payload.president.phone.trim(),
+      email: payload.president.email?.trim() || undefined,
       bloodGroup: (payload.president.bloodGroup || "") as BloodGroup | "",
       photoSrc: presUrl,
     },
     generalSecretary: {
       name: payload.generalSecretary.name.trim(),
       phone: payload.generalSecretary.phone.trim(),
+      email: payload.generalSecretary.email?.trim() || undefined,
       bloodGroup: (payload.generalSecretary.bloodGroup || "") as BloodGroup | "",
       photoSrc: secUrl,
     },
     treasurer: {
       name: payload.treasurer.name.trim(),
       phone: payload.treasurer.phone.trim(),
+      email: payload.treasurer.email?.trim() || undefined,
       bloodGroup: (payload.treasurer.bloodGroup || "") as BloodGroup | "",
       photoSrc: treasUrl,
     },
@@ -518,12 +524,9 @@ export async function saveConstituencyCommitteeAndSync(
       zone,
       phone: b.member.phone || "",
       bloodGroup: (b.member.bloodGroup || "") as BloodGroup | "",
-      email:
-        prev?.email ||
-        `${slugifyId(account.constituencyName)}.${slugifyId(b.role)}@msfmalappuram.org`,
-      instagram:
-        prev?.instagram || "https://www.instagram.com/msf_malappuram_dc_official/",
-      facebook: prev?.facebook || "https://facebook.com/msfmalappuram",
+      email: b.member.email?.trim() || "",
+      instagram: "",
+      facebook: "",
       photoSrc: b.member.photoSrc || prev?.photoSrc,
       stampColor: prev?.stampColor || b.stampColor,
       qrCodeId:

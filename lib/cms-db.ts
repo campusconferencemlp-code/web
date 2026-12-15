@@ -12,6 +12,7 @@ import {
   INSTAGRAM_POSTS,
   UNIT_CAMPAIGN_TOTAL_TARGET,
   type BloodGroup,
+  type CircularItem,
   type CommitteeMemberRecord,
   type EventItem,
   type GalleryFolder,
@@ -77,6 +78,7 @@ export interface CmsSnapshot {
   unitTemplates: UnitTemplateSettings;
   events: EventItem[];
   feedPosts: InstagramPost[];
+  circulars: CircularItem[];
   galleryFolders: GalleryFolder[];
   gallery: GalleryPhoto[];
   constituencies: ConstituencyRecord[];
@@ -127,6 +129,12 @@ CREATE TABLE IF NOT EXISTS events (
 );
 
 CREATE TABLE IF NOT EXISTS feed_posts (
+  id TEXT PRIMARY KEY,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  payload TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS circulars (
   id TEXT PRIMARY KEY,
   sort_order INTEGER NOT NULL DEFAULT 0,
   payload TEXT NOT NULL
@@ -303,15 +311,17 @@ async function ensureInitialized(): Promise<void> {
             gf: number | string;
             oa: number | string;
             uw: number | string;
+            circ: number | string;
           }>(
-            "SELECT (SELECT COUNT(*) FROM site_settings WHERE key = ?) as ok, (SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='gallery_folders') as gf, (SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='org_accounts') as oa, (SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='units_wards') as uw",
+            "SELECT (SELECT COUNT(*) FROM site_settings WHERE key = ?) as ok, (SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='gallery_folders') as gf, (SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='org_accounts') as oa, (SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='units_wards') as uw, (SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='circulars') as circ",
             ["about"],
           );
           if (
             Number(check[0]?.ok) > 0 &&
             Number(check[0]?.gf) > 0 &&
             Number(check[0]?.oa) > 0 &&
-            Number(check[0]?.uw) > 0
+            Number(check[0]?.uw) > 0 &&
+            Number(check[0]?.circ) > 0
           ) {
             return;
           }
@@ -507,6 +517,7 @@ export async function getCmsSnapshot(): Promise<CmsSnapshot> {
       settingsRows,
       eventRows,
       feedRows,
+      circularRows,
       folderRows,
       galleryRows,
       constRows,
@@ -521,6 +532,7 @@ export async function getCmsSnapshot(): Promise<CmsSnapshot> {
       },
       { sql: "SELECT payload FROM events ORDER BY sort_order ASC" },
       { sql: "SELECT payload FROM feed_posts ORDER BY sort_order ASC" },
+      { sql: "SELECT payload FROM circulars ORDER BY sort_order ASC" },
       { sql: "SELECT payload FROM gallery_folders ORDER BY sort_order ASC" },
       { sql: "SELECT payload FROM gallery_photos ORDER BY sort_order ASC" },
       { sql: "SELECT * FROM constituencies ORDER BY name ASC" },
@@ -554,6 +566,9 @@ export async function getCmsSnapshot(): Promise<CmsSnapshot> {
       events: eventRows.map((r) => JSON.parse(String(r.payload)) as EventItem),
       feedPosts: feedRows.map(
         (r) => JSON.parse(String(r.payload)) as InstagramPost,
+      ),
+      circulars: circularRows.map(
+        (r) => JSON.parse(String(r.payload)) as CircularItem,
       ),
       galleryFolders: folderRows.map(
         (r) => JSON.parse(String(r.payload)) as GalleryFolder,
@@ -646,6 +661,16 @@ export async function getHomePageData(): Promise<
       targetUnits: Number(r.target_units),
     })),
   };
+}
+
+export async function getCircularsPageData(): Promise<CircularItem[]> {
+  if (cachedSnapshot && Date.now() < cacheExpiresAt) {
+    return cachedSnapshot.circulars;
+  }
+  const rows = await dbQuery<{ payload: string }>(
+    "SELECT payload FROM circulars ORDER BY sort_order ASC",
+  );
+  return rows.map((r) => JSON.parse(String(r.payload)) as CircularItem);
 }
 
 export async function getCommitteePageData(): Promise<CommitteeMemberRecord[]> {
@@ -769,6 +794,7 @@ async function upsertOrderedJson(
   table:
     | "events"
     | "feed_posts"
+    | "circulars"
     | "gallery_folders"
     | "gallery_photos"
     | "unit_conferences"
@@ -810,6 +836,14 @@ export async function upsertFeedPost(post: InstagramPost): Promise<void> {
 
 export async function deleteFeedPost(id: string): Promise<void> {
   await dbQuery("DELETE FROM feed_posts WHERE id = ?", [id]);
+}
+
+export async function upsertCircular(circular: CircularItem): Promise<void> {
+  await upsertOrderedJson("circulars", circular.id, circular);
+}
+
+export async function deleteCircular(id: string): Promise<void> {
+  await dbQuery("DELETE FROM circulars WHERE id = ?", [id]);
 }
 
 async function deleteRowsById(
@@ -1088,4 +1122,101 @@ export async function saveCmsImageUpload(
   await fs.mkdir(dir, { recursive: true });
   await fs.writeFile(path.join(dir, fileName), buf);
   return `/uploads/${subdir}/${fileName}`;
+}
+
+const ALLOWED_DOCUMENT_TYPES: Record<
+  string,
+  { ext: string; label: string; mime: string }
+> = {
+  "application/pdf": { ext: "pdf", label: "PDF", mime: "application/pdf" },
+  "application/msword": {
+    ext: "doc",
+    label: "DOC",
+    mime: "application/msword",
+  },
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+    ext: "docx",
+    label: "DOCX",
+    mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  },
+  "application/vnd.ms-excel": {
+    ext: "xls",
+    label: "XLS",
+    mime: "application/vnd.ms-excel",
+  },
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+    ext: "xlsx",
+    label: "XLSX",
+    mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  },
+  "text/plain": { ext: "txt", label: "TXT", mime: "text/plain" },
+  "image/png": { ext: "png", label: "PNG", mime: "image/png" },
+  "image/jpeg": { ext: "jpg", label: "JPG", mime: "image/jpeg" },
+  "image/jpg": { ext: "jpg", label: "JPG", mime: "image/jpeg" },
+  "image/webp": { ext: "webp", label: "WEBP", mime: "image/webp" },
+};
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export async function saveCmsDocumentUpload(
+  prefix: string,
+  originalName: string,
+  dataUrl: string,
+): Promise<{
+  url: string;
+  fileName: string;
+  fileType: string;
+  fileSizeLabel: string;
+}> {
+  const match = /^data:([^;]+);base64,([A-Za-z0-9+/=]+)$/i.exec(dataUrl);
+  if (!match) {
+    throw new Error("Invalid document upload payload.");
+  }
+
+  const rawMime = match[1].trim().toLowerCase();
+  const extFromName = path.extname(originalName).replace(".", "").toLowerCase();
+  let spec = ALLOWED_DOCUMENT_TYPES[rawMime];
+
+  if (!spec && extFromName) {
+    spec =
+      Object.values(ALLOWED_DOCUMENT_TYPES).find((s) => s.ext === extFromName) ||
+      (extFromName === "jpeg" ? ALLOWED_DOCUMENT_TYPES["image/jpeg"] : undefined!);
+  }
+
+  if (!spec) {
+    throw new Error(
+      "Unsupported file format. Upload PDF, DOC, DOCX, XLS, XLSX, TXT, or an image.",
+    );
+  }
+
+  const buf = Buffer.from(match[2], "base64");
+  if (buf.byteLength > 3.5 * 1024 * 1024) {
+    throw new Error("Document size must be 3.5 MB or smaller.");
+  }
+
+  const safePrefix =
+    prefix.replace(/[^a-z0-9_-]/gi, "").slice(0, 32) || "circular";
+  const storageFileName = `${safePrefix}-${Date.now()}.${spec.ext}`;
+  const displayFileName =
+    originalName.trim() || `circular-${Date.now()}.${spec.ext}`;
+
+  const url = isR2Configured()
+    ? await uploadToR2(`circulars/${storageFileName}`, buf, spec.mime)
+    : await (async () => {
+        const dir = path.join(process.cwd(), "public", "uploads", "circulars");
+        await fs.mkdir(dir, { recursive: true });
+        await fs.writeFile(path.join(dir, storageFileName), buf);
+        return `/uploads/circulars/${storageFileName}`;
+      })();
+
+  return {
+    url,
+    fileName: displayFileName,
+    fileType: spec.label,
+    fileSizeLabel: formatFileSize(buf.byteLength),
+  };
 }

@@ -303,3 +303,222 @@ export function ConstituencyComparisonChart({
     </div>
   );
 }
+
+/**
+ * Vertical striped emerald capsule bar chart styled for the Bento dashboard.
+ */
+export function BentoEngagementBars({
+  constituencies,
+  events,
+  onOpenDetails,
+}: {
+  constituencies: ConstituencyRecord[];
+  events: EventItem[];
+  onOpenDetails: (target: "units" | "events") => void;
+}) {
+  const [view, setView] = React.useState<"constituencies" | "events">(
+    "constituencies",
+  );
+
+  const bars = React.useMemo(() => {
+    if (view === "constituencies") {
+      const top = [...constituencies]
+        .sort((a, b) => {
+          const da = b.charteredUnits - a.charteredUnits;
+          return da !== 0 ? da : b.targetUnits - a.targetUnits;
+        })
+        .slice(0, 6);
+      return top.map((c) => ({
+        label: c.name.slice(0, 4).toUpperCase(),
+        fullName: c.name,
+        value: c.charteredUnits,
+        metricLabel: `${c.charteredUnits}u`,
+      }));
+    }
+
+    const cats = (
+      ["Convention", "Academic", "Haritha", "Solidarity"] as const
+    ).map((cat) => {
+      const matching = events.filter((e) => e.category === cat);
+      const delegates = matching.reduce(
+        (s, e) => s + parseAttendance(e.attendance),
+        0,
+      );
+      return {
+        label: cat.slice(0, 4).toUpperCase(),
+        fullName: cat,
+        value: delegates,
+        metricLabel: `${delegates}`,
+      };
+    });
+    return cats;
+  }, [view, constituencies, events]);
+
+  const maxVal = Math.max(1, ...bars.map((b) => b.value));
+  const peakIdx = bars.reduce(
+    (best, cur, idx, arr) => (cur.value > arr[best].value ? idx : best),
+    0,
+  );
+
+  return (
+    <div className="flex h-full flex-col justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-[#111827]">
+            <Target className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <h2 className="font-display text-base font-bold text-[#111827]">
+            Engagement Rate
+          </h2>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div className="inline-flex rounded-full border border-slate-200/80 bg-[#f4f6f5] p-0.5 text-[11px] font-semibold">
+            <button
+              type="button"
+              onClick={() => setView("constituencies")}
+              className={`rounded-full px-3 py-1 transition ${
+                view === "constituencies"
+                  ? "bg-[#0d8251] text-white shadow-2xs"
+                  : "text-slate-600 hover:text-[#111827]"
+              }`}
+            >
+              Blocks
+            </button>
+            <button
+              type="button"
+              onClick={() => setView("events")}
+              className={`rounded-full px-3 py-1 transition ${
+                view === "events"
+                  ? "bg-[#0d8251] text-white shadow-2xs"
+                  : "text-slate-600 hover:text-[#111827]"
+              }`}
+            >
+              Events
+            </button>
+          </div>
+          <button
+            type="button"
+            aria-label="Open full view"
+            onClick={() =>
+              onOpenDetails(view === "constituencies" ? "units" : "events")
+            }
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:border-[#0d8251] hover:text-[#0d8251]"
+          >
+            <span className="text-xs leading-none font-bold">↗</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Capsule Bar Stage */}
+      <div className="relative flex h-52 items-end gap-3 pt-8 sm:gap-4">
+        {/* Left Y-axis ticks */}
+        <div className="flex h-full flex-col justify-between pb-6 font-mono text-[10px] text-slate-400">
+          <span>{maxVal}</span>
+          <span>{Math.round(maxVal * 0.66)}</span>
+          <span>{Math.round(maxVal * 0.33)}</span>
+          <span>0</span>
+        </div>
+
+        <div className="grid h-full flex-1 grid-cols-6 items-end gap-2 sm:gap-3">
+          {bars.map((bar, idx) => {
+            const isPeak = idx === peakIdx && bar.value > 0;
+            const heightPct =
+              bar.value > 0
+                ? Math.max(24, Math.round((bar.value / maxVal) * 86))
+                : 18;
+            return (
+              <div
+                key={bar.fullName}
+                className="flex h-full flex-col items-center justify-end gap-2"
+                title={`${bar.fullName}: ${bar.value}`}
+              >
+                <div className="relative flex w-full flex-1 flex-col items-center justify-end">
+                  {isPeak && (
+                    <div className="mb-1.5 flex flex-col items-center">
+                      <span className="rounded-full bg-[#0d8251] px-2 py-0.5 font-mono text-[9.5px] font-bold text-white shadow-xs">
+                        {bar.metricLabel}
+                      </span>
+                      <span className="mt-1 h-2 w-2 rounded-full border-2 border-white bg-[#0d8251] shadow-2xs" />
+                    </div>
+                  )}
+                  <div
+                    style={{
+                      height: `${heightPct}%`,
+                      backgroundImage: isPeak
+                        ? "repeating-linear-gradient(-45deg, #0d8251 0 5px, #12945e 5px 10px)"
+                        : "repeating-linear-gradient(-45deg, rgba(13,130,81,0.34) 0 5px, rgba(13,130,81,0.48) 5px 10px)",
+                    }}
+                    className={`w-full max-w-[44px] rounded-full transition-all duration-300 ${
+                      isPeak ? "shadow-sm ring-1 ring-[#0d8251]/30" : ""
+                    }`}
+                  />
+                </div>
+                <span
+                  className={`font-mono text-[10px] font-semibold tracking-wider ${
+                    isPeak ? "font-bold text-[#0d8251]" : "text-slate-400"
+                  }`}
+                >
+                  {bar.label}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Smooth green SVG area wave chart for the Local Bodies Bento card.
+ */
+export function BentoWaveSparkline({
+  panchayaths,
+}: {
+  panchayaths: PanchayathRecord[];
+}) {
+  const values =
+    panchayaths.length >= 2
+      ? panchayaths.slice(0, 10).map((p) => p.formedUnits + 1)
+      : [2, 5, 4, 7, 5, 8, 4, 6, 3, 5];
+  const maxV = Math.max(1, ...values);
+  const w = 320;
+  const h = 88;
+  const stepX = w / Math.max(1, values.length - 1);
+
+  const pts = values.map((v, idx) => ({
+    x: idx * stepX,
+    y: h - 12 - (v / maxV) * (h - 28),
+  }));
+
+  let linePath = `M ${pts[0].x} ${pts[0].y}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const cx = (pts[i].x + pts[i + 1].x) / 2;
+    linePath += ` C ${cx} ${pts[i].y}, ${cx} ${pts[i + 1].y}, ${pts[i + 1].x} ${pts[i + 1].y}`;
+  }
+  const areaPath = `${linePath} L ${w} ${h} L 0 ${h} Z`;
+
+  return (
+    <svg
+      viewBox={`0 0 ${w} ${h}`}
+      className="h-24 w-full overflow-visible"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id="msf-bento-wave" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#0d8251" stopOpacity="0.28" />
+          <stop offset="100%" stopColor="#0d8251" stopOpacity="0.0" />
+        </linearGradient>
+      </defs>
+      <path d={areaPath} fill="url(#msf-bento-wave)" />
+      <path
+        d={linePath}
+        fill="none"
+        stroke="#0d8251"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}

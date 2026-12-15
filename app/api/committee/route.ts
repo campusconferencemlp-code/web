@@ -79,13 +79,19 @@ export async function POST(request: Request) {
       bloodGroup: body.bloodGroup || "O+",
       email:
         String(body.email || "").trim() ||
-        `${name.toLowerCase().replace(/[^a-z0-9]+/g, ".")}@msfmalappuram.org`,
+        (level === "district"
+          ? `${name.toLowerCase().replace(/[^a-z0-9]+/g, ".")}@msfmalappuram.org`
+          : ""),
       instagram:
-        String(body.instagram || "").trim() ||
-        "https://www.instagram.com/msf_malappuram_dc_official/",
+        level === "constituency"
+          ? ""
+          : String(body.instagram || "").trim() ||
+            "https://www.instagram.com/msf_malappuram_dc_official/",
       facebook:
-        String(body.facebook || "").trim() ||
-        "https://facebook.com/msfmalappuram",
+        level === "constituency"
+          ? ""
+          : String(body.facebook || "").trim() ||
+            "https://facebook.com/msfmalappuram",
       photoSrc,
       stampColor:
         body.stampColor ||
@@ -161,9 +167,15 @@ export async function PUT(request: Request) {
       zone: level === "district" ? "District" : matchedConst?.zone ?? existing.zone,
       phone: body.phone?.trim() || existing.phone,
       bloodGroup: body.bloodGroup || existing.bloodGroup,
-      email: body.email?.trim() || existing.email,
-      instagram: body.instagram?.trim() || existing.instagram,
-      facebook: body.facebook?.trim() || existing.facebook,
+      email: body.email !== undefined ? body.email.trim() : existing.email,
+      instagram:
+        level === "constituency"
+          ? ""
+          : body.instagram?.trim() || existing.instagram,
+      facebook:
+        level === "constituency"
+          ? ""
+          : body.facebook?.trim() || existing.facebook,
       stampColor: body.stampColor || existing.stampColor,
       photoSrc,
     };

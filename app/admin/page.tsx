@@ -4,17 +4,23 @@ import * as React from "react";
 import Link from "next/link";
 import {
   Activity,
+  ArrowUpRight,
   BarChart3,
   Building2,
   Calendar,
   Check,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Compass,
   Crop,
+  Download,
   Droplet,
   ExternalLink,
   Eye,
   EyeOff,
   FileEdit,
+  FileText,
   Folder,
   FolderOpen,
   FolderPlus,
@@ -27,6 +33,7 @@ import {
   LogOut,
   MapPin,
   Megaphone,
+  Menu,
   Minus,
   Pencil,
   Plus,
@@ -37,10 +44,12 @@ import {
   Trash2,
   Upload,
   Users,
+  X,
 } from "lucide-react";
 import {
   STAMP_PALETTE,
   type BloodGroup,
+  type CircularItem,
   type CommitteeMemberRecord,
   type EventItem,
   type GalleryFolder,
@@ -55,10 +64,8 @@ import type {
 } from "@/lib/cms-db";
 import { MemberPortrait } from "@/components/member-profile-modal";
 import {
-  CampaignDonut,
-  ConstituencyComparisonChart,
-  EventStatsChart,
-  PanchayathStatusBars,
+  BentoEngagementBars,
+  BentoWaveSparkline,
 } from "@/components/admin-charts";
 import {
   BulkImageDropzone,
@@ -66,7 +73,6 @@ import {
 } from "@/components/bulk-image-dropzone";
 import { CredentialsTableCard } from "@/components/org-committee-form";
 import { OrgKpiCard } from "@/components/org-portal-chrome";
-import { MsfEmblem } from "@/components/msf-emblem";
 import { UnitTemplateEditor } from "@/components/unit-template-editor";
 import type {
   GeneratedCredentialRow,
@@ -79,12 +85,12 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 
 type AdminTab =
   | "dashboard"
   | "public"
+  | "circulars"
   | "events"
   | "committee"
   | "gallery"
@@ -201,6 +207,8 @@ export default function AdminDashboardPage() {
 
   // CMS snapshot & active tab
   const [tab, setTab] = React.useState<AdminTab>("dashboard");
+  const [sidebarOpen, setSidebarOpen] = React.useState(false);
+  const [sidebarExpanded, setSidebarExpanded] = React.useState(false);
   const [cms, setCms] = React.useState<CmsSnapshot | null>(null);
   const [toast, setToast] = React.useState<{
     kind: "ok" | "err";
@@ -223,6 +231,24 @@ export default function AdminDashboardPage() {
     done: number;
     total: number;
   } | null>(null);
+
+  // Circulars & Documents state
+  const [editingCircularId, setEditingCircularId] = React.useState<string | null>(
+    null,
+  );
+  const [circTitle, setCircTitle] = React.useState("");
+  const [circRef, setCircRef] = React.useState("");
+  const [circCategory, setCircCategory] = React.useState("General");
+  const [circDate, setCircDate] = React.useState("15 Dec 2026");
+  const [circDesc, setCircDesc] = React.useState("");
+  const [circDocDataUrl, setCircDocDataUrl] = React.useState<
+    string | undefined
+  >();
+  const [circFileName, setCircFileName] = React.useState("");
+  const [circFileType, setCircFileType] = React.useState("PDF");
+  const [circFileSizeLabel, setCircFileSizeLabel] = React.useState("");
+  const [circExistingUrl, setCircExistingUrl] = React.useState("");
+  const [circSaving, setCircSaving] = React.useState(false);
 
   // Event form state
   const [editingEventId, setEditingEventId] = React.useState<string | null>(
@@ -415,6 +441,7 @@ export default function AdminDashboardPage() {
       | "event"
       | "feed"
       | "feedBulkDelete"
+      | "circular"
       | "galleryFolder"
       | "gallery"
       | "galleryBulkDelete"
@@ -529,7 +556,13 @@ export default function AdminDashboardPage() {
   };
 
   const deleteCms = async (
-    type: "event" | "feed" | "galleryFolder" | "gallery" | "constituency",
+    type:
+      | "event"
+      | "feed"
+      | "circular"
+      | "galleryFolder"
+      | "gallery"
+      | "constituency",
     id: string,
     label: string,
   ) => {
@@ -674,6 +707,58 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const resetCircularForm = () => {
+    setEditingCircularId(null);
+    setCircTitle("");
+    setCircRef("");
+    setCircCategory("General");
+    setCircDate("15 Dec 2026");
+    setCircDesc("");
+    setCircDocDataUrl(undefined);
+    setCircFileName("");
+    setCircFileType("PDF");
+    setCircFileSizeLabel("");
+    setCircExistingUrl("");
+  };
+
+  const handleSaveCircular = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!circTitle.trim()) {
+      notify("err", "Please enter a circular title.");
+      return;
+    }
+    if (!circDocDataUrl && !circExistingUrl) {
+      notify("err", "Please upload a document file (PDF, DOC/DOCX, XLS/XLSX, TXT, or image).");
+      return;
+    }
+    setCircSaving(true);
+    try {
+      const ok = await postCms(
+        "circular",
+        {
+          id: editingCircularId ?? undefined,
+          title: circTitle,
+          refNumber: circRef,
+          category: circCategory,
+          issuedDate: circDate,
+          description: circDesc,
+          fileName: circFileName || "document.pdf",
+          fileType: circFileType || "PDF",
+          fileSizeLabel: circFileSizeLabel,
+          fileUrl: circExistingUrl,
+          documentDataUrl: circDocDataUrl,
+        },
+        undefined,
+        editingCircularId
+          ? `Updated circular "${circTitle}".`
+          : `Published circular "${circTitle}".`,
+      );
+      if (ok) resetCircularForm();
+    } finally {
+      setCircSaving(false);
+    }
+  };
+
   const handleSaveEvent = async (e: React.FormEvent) => {
     e.preventDefault();
     const outcomes = evOutcomes
@@ -725,8 +810,8 @@ export default function AdminDashboardPage() {
         bloodGroup: mBlood,
         phone: mPhone,
         email: mEmail,
-        instagram: mInsta,
-        facebook: mFb,
+        instagram: mLevel === "district" ? mInsta : "",
+        facebook: mLevel === "district" ? mFb : "",
         stampColor: mStamp,
         photoSrc: mPhotoPreview && !mPhotoData ? mPhotoPreview : undefined,
         photoDataUrl: mPhotoData,
@@ -1035,80 +1120,308 @@ export default function AdminDashboardPage() {
   }> = [
     { id: "dashboard", label: "Analytics & Logs", icon: BarChart3 },
     { id: "public", label: "Home & District Feed", icon: Globe },
+    { id: "circulars", label: "Circulars", icon: FileText },
     { id: "events", label: "Events", icon: Calendar },
     { id: "committee", label: "Committee", icon: Users },
     { id: "gallery", label: "Gallery", icon: Images },
     { id: "units", label: "Constituencies & Units", icon: Building2 },
   ];
 
+  const activeTabMeta =
+    navTabs.find((item) => item.id === tab) || navTabs[0];
+  const profileInitial = (sessionEmail.trim()[0] || "A").toUpperCase();
+
   return (
-    <div className="min-h-dvh bg-[#f4f8f5] bg-[radial-gradient(ellipse_at_top,_rgba(5,96,55,0.09),_transparent_55%)] text-[#0f172a]">
-      {/* Admin Top Status Strip */}
-      <div className="border-b border-emerald-950/10 bg-white/95 px-4 py-4 backdrop-blur-xs sm:px-8">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-[#056037]/10 p-1.5">
-              <MsfEmblem className="h-7 w-7" />
+    <div className="min-h-dvh bg-[#f2f4f3] px-3 py-4 text-[#111827] sm:px-6 lg:flex lg:gap-6 lg:px-7 lg:py-6">
+      {/* Desktop Detached Floating Expandable Sidebar */}
+      <aside
+        className={`hidden lg:sticky lg:top-6 lg:flex lg:h-[calc(100dvh-3rem)] lg:shrink-0 lg:flex-col lg:justify-between lg:transition-[width] lg:duration-200 lg:ease-out ${
+          sidebarExpanded ? "lg:w-[232px]" : "lg:w-[68px] lg:items-center"
+        }`}
+      >
+        <div
+          className={`flex flex-col gap-3.5 ${
+            sidebarExpanded ? "w-full items-stretch" : "items-center"
+          }`}
+        >
+          {/* Expand / Collapse Trigger Pill */}
+          <div
+            className={`flex rounded-full bg-white p-1.5 shadow-[0_4px_20px_rgba(15,23,42,0.04)] ${
+              sidebarExpanded ? "items-center justify-between pl-3.5" : "justify-center"
+            }`}
+          >
+            {sidebarExpanded && (
+              <span className="truncate font-display text-xs font-bold tracking-tight text-[#111827]">
+                Admin Menu
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => setSidebarExpanded((prev) => !prev)}
+              title={sidebarExpanded ? "Collapse sidebar" : "Expand sidebar"}
+              aria-label={sidebarExpanded ? "Collapse sidebar" : "Expand sidebar"}
+              aria-expanded={sidebarExpanded}
+              className="group relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-500 transition hover:bg-emerald-50 hover:text-[#0d8251]"
+            >
+              {sidebarExpanded ? (
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              )}
+              {!sidebarExpanded && (
+                <span className="pointer-events-none absolute left-12 z-40 rounded-full bg-[#111827] px-3 py-1 font-mono text-[10px] font-semibold whitespace-nowrap text-white opacity-0 shadow-md transition-opacity group-hover:opacity-100">
+                  Expand Sidebar
+                </span>
+              )}
+            </button>
+          </div>
+
+          {/* Group 1: Main Navigation Pill */}
+          <nav
+            aria-label="Admin sections"
+            className={`flex flex-col gap-1.5 bg-white p-2 shadow-[0_4px_20px_rgba(15,23,42,0.04)] ${
+              sidebarExpanded ? "rounded-3xl" : "items-center rounded-full"
+            }`}
+          >
+            {navTabs.map((item) => {
+              const Icon = item.icon;
+              const active = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  title={sidebarExpanded ? undefined : item.label}
+                  aria-label={item.label}
+                  onClick={() => setTab(item.id)}
+                  className={`group relative flex h-10 items-center rounded-full transition ${
+                    sidebarExpanded
+                      ? "w-full justify-start gap-2.5 px-3 text-left"
+                      : "w-10 justify-center"
+                  } ${
+                    active
+                      ? "bg-[#0d8251] text-white shadow-xs"
+                      : "text-slate-500 hover:bg-emerald-50 hover:text-[#0d8251]"
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  {sidebarExpanded ? (
+                    <span className="truncate text-xs font-semibold">
+                      {item.label}
+                    </span>
+                  ) : (
+                    <span className="pointer-events-none absolute left-13 z-40 rounded-full bg-[#111827] px-3 py-1 font-mono text-[10px] font-semibold whitespace-nowrap text-white opacity-0 shadow-md transition-opacity group-hover:opacity-100">
+                      {item.label}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Group 2: Public Site & Profile Pill */}
+          <div
+            className={`flex flex-col gap-1.5 bg-white p-2 shadow-[0_4px_20px_rgba(15,23,42,0.04)] ${
+              sidebarExpanded ? "rounded-3xl" : "items-center rounded-full"
+            }`}
+          >
+            <Link
+              href="/"
+              title={sidebarExpanded ? undefined : "View Public Site"}
+              aria-label="View Public Site"
+              className={`group relative flex h-10 items-center rounded-full text-slate-500 transition hover:bg-emerald-50 hover:text-[#0d8251] ${
+                sidebarExpanded
+                  ? "w-full justify-start gap-2.5 px-3"
+                  : "w-10 justify-center"
+              }`}
+            >
+              <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {sidebarExpanded ? (
+                <span className="truncate text-xs font-semibold">
+                  View Public Site
+                </span>
+              ) : (
+                <span className="pointer-events-none absolute left-13 z-40 rounded-full bg-[#111827] px-3 py-1 font-mono text-[10px] font-semibold whitespace-nowrap text-white opacity-0 shadow-md transition-opacity group-hover:opacity-100">
+                  View Public Site
+                </span>
+              )}
+            </Link>
+
+            <div
+              title={sessionEmail || "Administrator"}
+              className={`group relative flex h-10 items-center rounded-full ${
+                sidebarExpanded
+                  ? "w-full justify-start gap-2.5 bg-[#f6f8f7] px-2"
+                  : "w-10 justify-center"
+              }`}
+            >
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#e8f4ee] font-display text-sm font-bold text-[#0d8251] ring-1 ring-[#0d8251]/15">
+                {profileInitial}
+              </span>
+              {sidebarExpanded ? (
+                <div className="min-w-0 flex-1 pr-1">
+                  <p className="truncate text-[11px] font-semibold text-[#111827]">
+                    Administrator
+                  </p>
+                  <p className="truncate font-mono text-[9px] text-slate-400">
+                    {sessionEmail || "admin"}
+                  </p>
+                </div>
+              ) : (
+                <span className="pointer-events-none absolute left-13 z-40 rounded-full bg-[#111827] px-3 py-1 font-mono text-[10px] font-semibold whitespace-nowrap text-white opacity-0 shadow-md transition-opacity group-hover:opacity-100">
+                  {sessionEmail || "Admin Profile"}
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Group 3: Sign Out Pill */}
+        <div
+          className={`flex flex-col bg-white p-2 shadow-[0_4px_20px_rgba(15,23,42,0.04)] ${
+            sidebarExpanded ? "rounded-3xl" : "items-center rounded-full"
+          }`}
+        >
+          <button
+            type="button"
+            title={sidebarExpanded ? undefined : "Sign Out"}
+            aria-label="Sign Out"
+            onClick={handleLogout}
+            className={`group relative flex h-10 items-center rounded-full text-slate-500 transition hover:bg-rose-50 hover:text-rose-600 ${
+              sidebarExpanded
+                ? "w-full justify-start gap-2.5 px-3 text-left"
+                : "w-10 justify-center"
+            }`}
+          >
+            <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {sidebarExpanded ? (
+              <span className="truncate text-xs font-semibold">Sign Out</span>
+            ) : (
+              <span className="pointer-events-none absolute left-13 z-40 rounded-full bg-[#111827] px-3 py-1 font-mono text-[10px] font-semibold whitespace-nowrap text-white opacity-0 shadow-md transition-opacity group-hover:opacity-100">
+                Sign Out
+              </span>
+            )}
+          </button>
+        </div>
+      </aside>
+
+      {/* Mobile Top Header & Collapsible Drawer */}
+      <div className="mb-4 rounded-3xl bg-white p-3.5 shadow-[0_2px_12px_rgba(15,23,42,0.04)] lg:hidden">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e8f4ee] font-display text-sm font-bold text-[#0d8251] ring-1 ring-[#0d8251]/15">
+              {profileInitial}
             </span>
-            <div>
-              <h1 className="font-display text-xl font-extrabold tracking-tight sm:text-2xl">
-                MSF Malappuram Command &amp; CMS
-              </h1>
-              <p className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-slate-500">
-                <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" />
-                <span>Database Active · Signed in as</span>
-                <strong className="text-slate-700">{sessionEmail}</strong>
+            <div className="min-w-0">
+              <p className="truncate font-display text-sm font-bold text-[#111827]">
+                {activeTabMeta.label}
+              </p>
+              <p className="truncate font-mono text-[10px] text-slate-400">
+                MSF Malappuram Admin
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Button
-              asChild
-              variant="outline"
-              className="h-auto rounded-full border-slate-200 bg-white px-4 py-2 text-xs font-semibold hover:bg-slate-50"
-            >
-              <Link href="/" className="inline-flex items-center gap-1.5">
-                <span>View Public Site</span>
-                <ExternalLink className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-              </Link>
-            </Button>
-            <Button
-              type="button"
-              onClick={handleLogout}
-              className="h-auto rounded-full bg-[#056037] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#044d2c]"
-            >
-              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Sign Out</span>
-            </Button>
-          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setSidebarOpen((prev) => !prev)}
+            className="rounded-full border-slate-200 bg-[#f6f8f7] text-xs font-bold"
+          >
+            {sidebarOpen ? (
+              <X className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Menu className="h-4 w-4" aria-hidden="true" />
+            )}
+            <span>Menu</span>
+          </Button>
         </div>
 
-        {/* Navigation Tabs */}
-        <Tabs
-          value={tab}
-          onValueChange={(v) => setTab(v as AdminTab)}
-          className="mx-auto mt-4 max-w-7xl border-t border-slate-100 pt-3"
-        >
-          <TabsList className="h-auto flex-wrap justify-start gap-2 bg-transparent p-0">
-            {navTabs.map((item) => {
-              const Icon = item.icon;
-              return (
-                <TabsTrigger
-                  key={item.id}
-                  value={item.id}
-                  className="h-auto flex-none rounded-full border border-slate-200/90 bg-white px-4 py-2 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900 data-[state=active]:border-[#056037] data-[state=active]:bg-[#056037] data-[state=active]:text-white data-[state=active]:shadow-xs"
-                >
-                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{item.label}</span>
-                </TabsTrigger>
-              );
-            })}
-          </TabsList>
-        </Tabs>
+        {sidebarOpen && (
+          <div className="mt-3 space-y-3 border-t border-slate-100 pt-3">
+            <nav aria-label="Mobile admin sections" className="grid grid-cols-2 gap-1.5">
+              {navTabs.map((item) => {
+                const Icon = item.icon;
+                const active = tab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setTab(item.id);
+                      setSidebarOpen(false);
+                    }}
+                    className={`flex items-center gap-2 rounded-2xl px-3 py-2 text-left text-[11px] font-bold transition ${
+                      active
+                        ? "bg-[#0d8251] text-white"
+                        : "bg-[#f6f8f7] text-slate-700 hover:bg-emerald-50"
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+
+            <div className="flex items-center gap-2">
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="flex-1 rounded-full bg-white text-xs font-semibold"
+              >
+                <Link href="/">View Public Site</Link>
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleLogout}
+                className="flex-1 rounded-full bg-[#0d8251] text-xs font-bold text-white"
+              >
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Sign Out</span>
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
 
-      <main className="mx-auto max-w-7xl px-5 py-8 sm:px-8 lg:py-10">
+      <div className="min-w-0 flex-1">
+        {/* Top Greeting Bar */}
+        <header className="mx-auto mb-5 flex max-w-[1360px] flex-wrap items-center justify-between gap-3 px-1 sm:mb-6">
+          <div>
+            <h1 className="font-display text-2xl font-semibold tracking-tight text-[#111827] sm:text-3xl lg:text-[2.1rem]">
+              {tab === "dashboard" ? (
+                <>
+                  Welcome Back,{" "}
+                  <span className="font-normal text-slate-400">
+                    Malappuram Admin
+                  </span>
+                </>
+              ) : (
+                activeTabMeta.label
+              )}
+            </h1>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-[0_2px_10px_rgba(15,23,42,0.03)]">
+              <Calendar className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+              <span>2026–2027 Term</span>
+            </span>
+            <Button
+              type="button"
+              onClick={() => setTab("units")}
+              className="h-auto rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#111827] shadow-[0_2px_10px_rgba(15,23,42,0.03)] hover:bg-emerald-50 hover:text-[#0d8251]"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Manage Units</span>
+            </Button>
+          </div>
+        </header>
+
+        <main className="mx-auto max-w-[1360px]">
         {toast && (
           <Card
             role="status"
@@ -1129,167 +1442,303 @@ export default function AdminDashboardPage() {
           </p>
         ) : (
           <>
-            {/* TAB 1: VISUALIZATION DASHBOARDS */}
-            {tab === "dashboard" && (
-              <div className="space-y-6">
-                {/* Pastel-Icon KPI Cards */}
-                <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                  <OrgKpiCard
-                    tone="emerald"
-                    icon={<Megaphone className="h-4 w-4 sm:h-5 sm:w-5" />}
-                    label="Unit Campaign"
-                    value={totalChartered}
-                    denominator={totalTarget}
-                    helper="Chartered campus & ward units"
-                  />
+            {/* TAB 1: BENTO ANALYTICS & LOGS DASHBOARD */}
+            {tab === "dashboard" && (() => {
+              const muniCount = cms.panchayaths.filter(
+                (p) => p.kind === "Municipality",
+              ).length;
+              const gramaCount = cms.panchayaths.filter(
+                (p) => p.kind === "Grama Panchayath",
+              ).length;
+              const campaignPct =
+                totalTarget > 0
+                  ? Math.min(
+                      100,
+                      Math.round((totalChartered / totalTarget) * 1000) / 10,
+                    )
+                  : 0;
+              const avatarMembers = cms.committeeMembers
+                .filter((m) => m.photoSrc)
+                .slice(0, 4);
+              const remainingMembersCount = Math.max(
+                0,
+                cms.committeeMembers.length - avatarMembers.length,
+              );
 
-                  <OrgKpiCard
-                    tone="indigo"
-                    icon={<Layers className="h-4 w-4 sm:h-5 sm:w-5" />}
-                    label="Constituencies & Bodies"
-                    value={cms.constituencies.length}
-                    denominator={`${cms.panchayaths.length} bodies`}
-                    helper="Municipalities & Panchayaths"
-                  />
-
-                  <OrgKpiCard
-                    tone="sky"
-                    icon={<Calendar className="h-4 w-4 sm:h-5 sm:w-5" />}
-                    label="Events & Conferences"
-                    value={cms.events.length + cms.unitConferences.length}
-                    helper={`${cms.events.length} events · ${cms.unitConferences.length} unit meets`}
-                  />
-
-                  <OrgKpiCard
-                    tone="amber"
-                    icon={<Images className="h-4 w-4 sm:h-5 sm:w-5" />}
-                    label="Committee & Media"
-                    value={cms.committeeMembers.length}
-                    helper={`${cms.gallery.length} gallery · ${cms.feedPosts.length} posters`}
-                  />
-                </div>
-
-                {/* Charts Row */}
-                <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                  <Card className="gap-0 rounded-3xl border-slate-200/80 bg-white/95 p-6 shadow-[0_2px_12px_rgba(15,23,42,0.03)] lg:col-span-4">
-                    <div className="mb-5 flex items-start gap-3">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-[#056037]">
-                        <Target className="h-4 w-4" aria-hidden="true" />
-                      </span>
-                      <div>
-                        <h2 className="font-display text-lg font-bold sm:text-xl">
-                          Campaign Progress
-                        </h2>
-                        <p className="text-xs text-slate-500">
-                          Live unit chartering towards district target
-                        </p>
-                      </div>
-                    </div>
-                    <CampaignDonut formed={totalChartered} target={totalTarget} />
-                  </Card>
-
-                  <Card className="gap-0 rounded-3xl border-slate-200/80 bg-white/95 p-6 shadow-[0_2px_12px_rgba(15,23,42,0.03)] lg:col-span-4">
-                    <div className="mb-5 flex items-start gap-3">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-[#056037]">
-                        <Landmark className="h-4 w-4" aria-hidden="true" />
-                      </span>
-                      <div>
-                        <h2 className="font-display text-lg font-bold sm:text-xl">
-                          Panchayath &amp; Municipality Status
-                        </h2>
-                        <p className="text-xs text-slate-500">
-                          Local body unit progress across Malappuram
-                        </p>
-                      </div>
-                    </div>
-                    <PanchayathStatusBars panchayaths={cms.panchayaths} />
-                  </Card>
-
-                  <Card className="gap-0 rounded-3xl border-slate-200/80 bg-white/95 p-6 shadow-[0_2px_12px_rgba(15,23,42,0.03)] lg:col-span-4">
-                    <div className="mb-5 flex items-start gap-3">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-[#056037]">
-                        <BarChart3 className="h-4 w-4" aria-hidden="true" />
-                      </span>
-                      <div>
-                        <h2 className="font-display text-lg font-bold sm:text-xl">
-                          Event Statistics
-                        </h2>
-                        <p className="text-xs text-slate-500">
-                          Delegate outreach &amp; media documentation
-                        </p>
-                      </div>
-                    </div>
-                    <EventStatsChart events={cms.events} />
-                  </Card>
-                </div>
-
-                {/* Constituency Heatmap Grid */}
-                <Card className="gap-0 rounded-3xl border-slate-200/80 bg-white/95 p-6 shadow-[0_2px_12px_rgba(15,23,42,0.03)]">
-                  <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-start gap-3">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-[#056037]">
-                        <BarChart3 className="h-4 w-4" aria-hidden="true" />
-                      </span>
-                      <div>
-                        <h2 className="font-display text-lg font-bold sm:text-xl">
-                          Constituency Performance Comparison
-                        </h2>
-                        <p className="text-xs text-slate-500">
-                          Ranked by unit formation percentage across Malappuram
-                        </p>
-                      </div>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={() => setTab("units")}
-                      className="h-auto rounded-full bg-emerald-50 px-4 py-2 text-xs font-bold text-[#056037] hover:bg-emerald-100"
-                    >
-                      Manage Panchayaths &rarr;
-                    </Button>
-                  </div>
-                  <ConstituencyComparisonChart
-                    constituencies={cms.constituencies}
-                    panchayaths={cms.panchayaths}
-                  />
-                </Card>
-
-                {/* Security Audit Logs */}
-                <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-6 shadow-none">
-                  <h2 className="font-display text-xl font-bold">
-                    Security &amp; Change Audit Log
-                  </h2>
-                  <p className="mb-4 text-xs text-slate-500">
-                    Recent authenticated administrator sessions and CMS mutations
-                  </p>
-                  {cms.auditLogs.length === 0 ? (
-                    <p className="font-mono text-xs text-slate-400">
-                      No audit events logged yet.
-                    </p>
-                  ) : (
-                    <div className="space-y-2">
-                      {cms.auditLogs.slice(0, 8).map((log: AuditLogEntry) => (
-                        <div
-                          key={log.id}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 px-3.5 py-2 text-xs"
-                        >
-                          <div className="flex items-center gap-2">
-                            <Badge className="rounded bg-[#056037]/10 px-2 py-0.5 font-mono text-[10px] font-bold text-[#056037] hover:bg-[#056037]/10">
-                              {log.action}
-                            </Badge>
-                            <span className="font-semibold">{log.entity}</span>
-                            <span className="text-slate-600">— {log.detail}</span>
-                          </div>
-                          <span className="font-mono text-[10px] text-slate-400">
-                            {new Date(log.createdAt).toLocaleString()}
-                          </span>
+              return (
+                <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+                  {/* LEFT COLUMN: Lush Green Hero Goal Card + Events Summary */}
+                  <div className="flex flex-col gap-5 lg:col-span-3">
+                    <Card className="gap-4 rounded-[28px] border-0 bg-white p-5 shadow-[0_2px_14px_rgba(15,23,42,0.035)]">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <h2 className="font-display text-base font-bold text-[#111827]">
+                            Campaign Goal
+                          </h2>
+                          <p className="text-[11px] text-slate-500">
+                            Total district unit target
+                          </p>
                         </div>
-                      ))}
+                        <button
+                          type="button"
+                          onClick={() => setTab("units")}
+                          aria-label="Manage units"
+                          className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-600 transition hover:border-[#0d8251] hover:text-[#0d8251]"
+                        >
+                          <ArrowUpRight className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+
+                      {/* Deep Emerald Gradient Feature Card */}
+                      <div className="rounded-2xl bg-gradient-to-br from-[#0f8b56] via-[#0b7447] to-[#065131] p-4 text-white shadow-sm">
+                        <div className="flex items-center justify-between text-[11px] font-bold tracking-wider uppercase text-emerald-100">
+                          <span>MSF MLP</span>
+                          <Megaphone className="h-3.5 w-3.5 text-emerald-200" />
+                        </div>
+                        <p className="mt-2.5 text-[11px] text-emerald-100/80">
+                          Units Formed
+                        </p>
+                        <p className="mt-0.5 font-display text-3xl font-extrabold tracking-tight">
+                          {totalChartered}
+                          <span className="ml-1.5 text-sm font-normal text-emerald-100/80">
+                            / {totalTarget}
+                          </span>
+                        </p>
+                        <div className="mt-4 flex items-center justify-between font-mono text-[10px] text-emerald-100/90">
+                          <span>{campaignPct}% Formed</span>
+                          <span>GOAL 2026</span>
+                        </div>
+                      </div>
+                    </Card>
+
+                    <Card className="gap-2 rounded-[28px] border-0 bg-white p-5 shadow-[0_2px_14px_rgba(15,23,42,0.035)]">
+                      <span className="text-xs font-medium text-slate-500">
+                        Events &amp; Unit Conferences
+                      </span>
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-display text-2xl font-extrabold text-[#111827]">
+                          {cms.events.length + cms.unitConferences.length}{" "}
+                          <span className="text-sm font-semibold text-slate-400">
+                            total
+                          </span>
+                        </p>
+                        <span className="rounded-full bg-[#0d8251] px-2.5 py-0.5 font-mono text-[10.5px] font-bold text-white">
+                          +{cms.unitConferences.length} units
+                        </span>
+                      </div>
+                    </Card>
+                  </div>
+
+                  {/* CENTER COLUMN: Diagonal Striped Capsule Engagement Bars */}
+                  <Card className="gap-0 rounded-[28px] border-0 bg-white p-5 shadow-[0_2px_14px_rgba(15,23,42,0.035)] lg:col-span-5">
+                    <BentoEngagementBars
+                      constituencies={cms.constituencies}
+                      events={cms.events}
+                      onOpenDetails={(target) => setTab(target)}
+                    />
+                  </Card>
+
+                  {/* RIGHT COLUMN: Local Bodies Wave Chart */}
+                  <Card className="justify-between gap-3 rounded-[28px] border-0 bg-white p-5 shadow-[0_2px_14px_rgba(15,23,42,0.035)] lg:col-span-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h2 className="font-display text-base font-bold text-[#111827]">
+                          Local Bodies
+                        </h2>
+                        <p className="text-[11px] text-slate-500">
+                          Active constituency coverage
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setTab("units")}
+                        aria-label="Open constituencies & units"
+                        className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-600 transition hover:border-[#0d8251] hover:text-[#0d8251]"
+                      >
+                        <ArrowUpRight className="h-3.5 w-3.5" />
+                      </button>
                     </div>
-                  )}
-                </Card>
-              </div>
-            )}
+
+                    <div className="text-center">
+                      <p className="text-[11px] text-slate-400">
+                        Total Registered
+                      </p>
+                      <p className="font-display text-3xl font-extrabold tracking-tight text-[#111827]">
+                        {cms.panchayaths.length}
+                        <span className="font-normal text-slate-400">
+                          .{cms.constituencies.length}
+                        </span>
+                      </p>
+                    </div>
+
+                    <BentoWaveSparkline panchayaths={cms.panchayaths} />
+
+                    <div className="grid grid-cols-2 gap-2 rounded-full bg-[#f4f6f5] p-1 text-xs font-bold">
+                      <button
+                        type="button"
+                        onClick={() => setTab("units")}
+                        className="rounded-full bg-[#0d8251] py-2 text-center text-white shadow-2xs transition hover:bg-[#0b6f45]"
+                      >
+                        {muniCount} Municipal
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTab("units")}
+                        className="rounded-full py-2 text-center text-slate-700 transition hover:bg-white"
+                      >
+                        {gramaCount} Panchayath
+                      </button>
+                    </div>
+                  </Card>
+
+                  {/* BOTTOM LEFT: Recent Activity & Security Audit Logs */}
+                  <Card className="gap-4 rounded-[28px] border-0 bg-white p-5 shadow-[0_2px_14px_rgba(15,23,42,0.035)] lg:col-span-8">
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <h2 className="font-display text-base font-bold text-[#111827]">
+                          Recent Activity &amp; Audit History
+                        </h2>
+                        <p className="text-[11px] text-slate-500">
+                          Authenticated CMS actions and portal events
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setTab("units")}
+                        aria-label="Inspect activity"
+                        className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-600 transition hover:border-[#0d8251] hover:text-[#0d8251]"
+                      >
+                        <ArrowUpRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+
+                    {cms.auditLogs.length === 0 ? (
+                      <p className="rounded-2xl bg-[#f4f6f5] py-8 text-center font-mono text-xs text-slate-400">
+                        No audit events logged yet.
+                      </p>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs">
+                          <thead className="text-[11px] font-medium text-slate-400">
+                            <tr className="border-b border-slate-100">
+                              <th className="pb-2.5 pr-4 font-medium">Action</th>
+                              <th className="pb-2.5 pr-4 font-medium">Date</th>
+                              <th className="pb-2.5 pr-4 font-medium">Status</th>
+                              <th className="pb-2.5 text-right font-medium">Detail</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100/80">
+                            {cms.auditLogs.slice(0, 5).map((log: AuditLogEntry) => (
+                              <tr key={log.id} className="group">
+                                <td className="py-3 pr-4">
+                                  <div className="flex items-center gap-2.5">
+                                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-[#0d8251]">
+                                      <ShieldCheck className="h-3.5 w-3.5" />
+                                    </span>
+                                    <div>
+                                      <p className="font-bold text-[#111827]">
+                                        {log.entity}
+                                      </p>
+                                      <p className="font-mono text-[10px] text-emerald-700">
+                                        {log.action}
+                                      </p>
+                                    </div>
+                                  </div>
+                                </td>
+                                <td className="py-3 pr-4 font-mono text-[11px] text-slate-500">
+                                  {new Date(log.createdAt).toLocaleDateString("en-IN", {
+                                    day: "2-digit",
+                                    month: "short",
+                                    year: "numeric",
+                                  })}
+                                </td>
+                                <td className="py-3 pr-4">
+                                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-[#0d8251]">
+                                    <span className="h-1.5 w-1.5 rounded-full bg-[#0d8251]" />
+                                    Logged
+                                  </span>
+                                </td>
+                                <td className="max-w-[220px] truncate py-3 text-right font-medium text-[#111827]">
+                                  {log.detail}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </Card>
+
+                  {/* BOTTOM RIGHT: Media & Overlapping Committee Stack */}
+                  <Card className="justify-between gap-4 rounded-[28px] border-0 bg-white p-5 shadow-[0_2px_14px_rgba(15,23,42,0.035)] lg:col-span-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-[#111827]">
+                          <Images className="h-4 w-4" aria-hidden="true" />
+                        </span>
+                        <div>
+                          <h2 className="font-display text-base font-bold text-[#111827]">
+                            Media &amp; Feed
+                          </h2>
+                          <p className="text-[11px] text-slate-500">
+                            Gallery &amp; district posters
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2.5">
+                      <p className="font-display text-3xl font-extrabold tracking-tight text-[#111827]">
+                        {cms.gallery.length + cms.feedPosts.length}
+                        <span className="ml-1 text-lg font-normal text-slate-400">
+                          items
+                        </span>
+                      </p>
+                      <span className="rounded-full bg-[#0d8251] px-2.5 py-0.5 font-mono text-[10px] font-bold text-white">
+                        +{cms.galleryFolders.length} albums
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#f4f6f5] p-4">
+                      <div className="space-y-2.5">
+                        <div>
+                          <p className="font-display text-xs font-bold text-[#111827]">
+                            Committee Roster
+                          </p>
+                          <p className="text-[10.5px] text-slate-500">
+                            Office bearers synced
+                          </p>
+                        </div>
+                        <div className="flex items-center -space-x-2">
+                          {avatarMembers.map((m) => (
+                            <img
+                              key={m.id}
+                              src={m.photoSrc}
+                              alt={m.name}
+                              className="h-8 w-8 rounded-full border-2 border-white object-cover shadow-2xs"
+                            />
+                          ))}
+                          {remainingMembersCount > 0 && (
+                            <span className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-[#0d8251] font-mono text-[10px] font-bold text-white shadow-2xs">
+                              +{remainingMembersCount}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setTab("committee")}
+                        aria-label="Manage committee"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-slate-600 shadow-2xs transition hover:text-[#0d8251]"
+                      >
+                        <ArrowUpRight className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </Card>
+                </div>
+              );
+            })()}
 
             {/* TAB 2: PUBLIC PAGE ABOUT & DISTRICT FEED POSTERS */}
             {tab === "public" && aboutForm && (
@@ -1709,6 +2158,301 @@ export default function AdminDashboardPage() {
               </div>
             )}
 
+            {/* TAB 2B: CIRCULARS & OFFICIAL DOCUMENTS */}
+            {tab === "circulars" && (
+              <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+                <Card className="gap-6 rounded-3xl border-slate-200 bg-white p-6 shadow-none lg:col-span-12">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="inline-flex items-center gap-2 font-display text-2xl font-bold">
+                        <FileText className="h-5 w-5 text-[#056037]" />
+                        <span>Circulars &amp; Official Documents</span>
+                      </h2>
+                      <p className="mt-1 text-xs text-slate-500">
+                        Upload official district circulars, guidelines, and notifications published to the{" "}
+                        <Link href="/circulars" className="font-semibold text-[#056037] hover:underline">
+                          /circulars
+                        </Link>{" "}
+                        page.
+                      </p>
+                    </div>
+                    {editingCircularId && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        onClick={resetCircularForm}
+                        className="rounded-full text-xs font-semibold"
+                      >
+                        Cancel Edit
+                      </Button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+                    <form
+                      onSubmit={handleSaveCircular}
+                      className="space-y-3.5 lg:col-span-5"
+                    >
+                      <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-4">
+                        <label
+                          htmlFor="circular-doc-file"
+                          className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#161616] px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
+                        >
+                          <Upload className="h-3.5 w-3.5" />
+                          <span>
+                            {circDocDataUrl
+                              ? "Replace Uploaded Document"
+                              : circExistingUrl
+                                ? "Upload Replacement File"
+                                : "Upload Document File"}
+                          </span>
+                        </label>
+                        <input
+                          id="circular-doc-file"
+                          type="file"
+                          accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.png,.jpg,.jpeg,.webp,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain,image/*"
+                          onChange={async (e) => {
+                            const f = e.target.files?.[0];
+                            if (!f) return;
+                            if (f.size > 3.5 * 1024 * 1024) {
+                              notify(
+                                "err",
+                                "Document must be 3.5 MB or smaller.",
+                              );
+                              e.target.value = "";
+                              return;
+                            }
+                            const dataUrl = await fileToDataUrl(f);
+                            const ext =
+                              f.name.split(".").pop()?.toUpperCase() || "DOC";
+                            const sizeLabel =
+                              f.size < 1024 * 1024
+                                ? `${Math.max(1, Math.round(f.size / 1024))} KB`
+                                : `${(f.size / (1024 * 1024)).toFixed(1)} MB`;
+                            setCircDocDataUrl(dataUrl);
+                            setCircFileName(f.name);
+                            setCircFileType(ext);
+                            setCircFileSizeLabel(sizeLabel);
+                            e.target.value = "";
+                          }}
+                          className="sr-only"
+                        />
+                        <p className="mt-2 text-[11px] text-slate-500">
+                          Supports PDF, DOC, DOCX, XLS, XLSX, TXT, or Image (max 3.5 MB).
+                        </p>
+                        {(circFileName || circExistingUrl) && (
+                          <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs">
+                            <span className="inline-flex min-w-0 items-center gap-1.5 font-semibold text-[#056037]">
+                              <FileText className="h-3.5 w-3.5 shrink-0" />
+                              <span className="truncate">
+                                {circFileName || "Existing document attached"}
+                              </span>
+                            </span>
+                            {circFileSizeLabel && (
+                              <span className="shrink-0 font-mono text-[10px] text-emerald-700">
+                                {circFileSizeLabel}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      <div>
+                        <Label className="text-xs font-bold">
+                          Circular Title *
+                        </Label>
+                        <Input
+                          type="text"
+                          required
+                          value={circTitle}
+                          onChange={(e) => setCircTitle(e.target.value)}
+                          placeholder="e.g. Unit Conference Guidelines 2026"
+                          className="mt-1 h-auto rounded-xl border-slate-300 px-3.5 py-2 text-sm"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <div>
+                          <Label className="text-xs font-bold">
+                            Ref / Circular No.
+                          </Label>
+                          <Input
+                            type="text"
+                            value={circRef}
+                            onChange={(e) => setCircRef(e.target.value)}
+                            placeholder="MSF/MLP/01"
+                            className="mt-1 h-auto rounded-xl border-slate-300 px-3 py-2 font-mono text-xs"
+                          />
+                        </div>
+                        <div>
+                          <Label className="text-xs font-bold">Category</Label>
+                          <Input
+                            type="text"
+                            list="circular-category-presets"
+                            value={circCategory}
+                            onChange={(e) => setCircCategory(e.target.value)}
+                            placeholder="General"
+                            className="mt-1 h-auto rounded-xl border-slate-300 px-3 py-2 text-xs"
+                          />
+                          <datalist id="circular-category-presets">
+                            <option value="General" />
+                            <option value="Unit Campaign" />
+                            <option value="Campus" />
+                            <option value="Haritha" />
+                            <option value="Higher Secondary" />
+                          </datalist>
+                        </div>
+                        <div>
+                          <Label className="text-xs font-bold">
+                            Issued Date *
+                          </Label>
+                          <Input
+                            type="text"
+                            required
+                            value={circDate}
+                            onChange={(e) => setCircDate(e.target.value)}
+                            placeholder="15 Dec 2026"
+                            className="mt-1 h-auto rounded-xl border-slate-300 px-3 py-2 text-xs"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <Label className="text-xs font-bold">
+                          Short Description (Optional)
+                        </Label>
+                        <Textarea
+                          rows={2}
+                          value={circDesc}
+                          onChange={(e) => setCircDesc(e.target.value)}
+                          placeholder="Brief summary of instructions or applicability..."
+                          className="mt-1 rounded-xl border-slate-300 px-3.5 py-2 text-xs"
+                        />
+                      </div>
+
+                      <Button
+                        type="submit"
+                        disabled={circSaving}
+                        className="h-auto w-full rounded-full bg-[#056037] px-5 py-3 text-sm font-bold text-white hover:bg-[#0a7f4b]"
+                      >
+                        <Upload className="h-4 w-4" />
+                        <span>
+                          {circSaving
+                            ? "Uploading Circular..."
+                            : editingCircularId
+                              ? "Update Circular"
+                              : "Publish Circular"}
+                        </span>
+                      </Button>
+                    </form>
+
+                    <div className="space-y-3 lg:col-span-7">
+                      <div className="flex items-center justify-between">
+                        <h3 className="font-display text-lg font-bold text-[#111827]">
+                          Published Circulars ({cms.circulars?.length ?? 0})
+                        </h3>
+                      </div>
+
+                      {(cms.circulars?.length ?? 0) === 0 ? (
+                        <div className="rounded-2xl border border-dashed border-slate-200 py-12 text-center text-xs text-slate-500">
+                          No circulars uploaded yet. Upload your first PDF or document using the form.
+                        </div>
+                      ) : (
+                        <div className="max-h-[420px] space-y-2.5 overflow-y-auto pr-1">
+                          {(cms.circulars ?? []).map((item: CircularItem) => (
+                            <div
+                              key={item.id}
+                              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5"
+                            >
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <Badge className="rounded-full bg-[#e8f4ee] px-2 py-0.5 font-mono text-[10px] font-bold text-[#056037] hover:bg-[#e8f4ee]">
+                                    {item.fileType || "DOC"}
+                                  </Badge>
+                                  {item.refNumber && (
+                                    <span className="font-mono text-[10px] font-semibold text-[#1d56d4]">
+                                      {item.refNumber}
+                                    </span>
+                                  )}
+                                  <span className="font-mono text-[10px] text-slate-400">
+                                    · {item.issuedDate}
+                                  </span>
+                                </div>
+                                <p className="mt-1 truncate font-display text-sm font-bold text-[#111827]">
+                                  {item.title}
+                                </p>
+                                <p className="truncate font-mono text-[11px] text-slate-500">
+                                  {item.fileName}
+                                  {item.fileSizeLabel
+                                    ? ` · ${item.fileSizeLabel}`
+                                    : ""}
+                                </p>
+                              </div>
+
+                              <div className="flex shrink-0 items-center gap-1.5">
+                                <Button
+                                  asChild
+                                  variant="outline"
+                                  size="xs"
+                                  className="rounded-full bg-white text-[11px] font-semibold"
+                                >
+                                  <a
+                                    href={item.fileUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                  >
+                                    <Download className="h-3 w-3" />
+                                    <span>View</span>
+                                  </a>
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="icon-xs"
+                                  aria-label={`Edit ${item.title}`}
+                                  onClick={() => {
+                                    setEditingCircularId(item.id);
+                                    setCircTitle(item.title);
+                                    setCircRef(item.refNumber || "");
+                                    setCircCategory(item.category || "General");
+                                    setCircDate(item.issuedDate);
+                                    setCircDesc(item.description || "");
+                                    setCircExistingUrl(item.fileUrl);
+                                    setCircFileName(item.fileName);
+                                    setCircFileType(item.fileType);
+                                    setCircFileSizeLabel(
+                                      item.fileSizeLabel || "",
+                                    );
+                                    setCircDocDataUrl(undefined);
+                                  }}
+                                  className="rounded-full bg-white text-slate-600 hover:text-[#056037]"
+                                >
+                                  <Pencil className="h-3 w-3" />
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon-xs"
+                                  aria-label={`Delete ${item.title}`}
+                                  onClick={() =>
+                                    deleteCms("circular", item.id, item.title)
+                                  }
+                                  className="rounded-full text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </Card>
+              </div>
+            )}
+
             {/* TAB 3: EVENTS MANAGER */}
             {tab === "events" && (
               <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
@@ -2104,30 +2848,36 @@ export default function AdminDashboardPage() {
                       />
                       <Input
                         type="email"
-                        required
+                        required={mLevel === "district"}
                         value={mEmail}
                         onChange={(e) => setMEmail(e.target.value)}
-                        placeholder="email@msfmalappuram.org"
+                        placeholder={
+                          mLevel === "district"
+                            ? "email@msfmalappuram.org"
+                            : "Email ID (Optional)"
+                        }
                         className="h-auto rounded-xl border-slate-300 px-3 py-2 text-sm"
                       />
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <Input
-                        type="url"
-                        value={mInsta}
-                        onChange={(e) => setMInsta(e.target.value)}
-                        placeholder="Instagram URL"
-                        className="h-auto rounded-xl border-slate-300 px-3 py-2 text-xs"
-                      />
-                      <Input
-                        type="url"
-                        value={mFb}
-                        onChange={(e) => setMFb(e.target.value)}
-                        placeholder="Facebook URL"
-                        className="h-auto rounded-xl border-slate-300 px-3 py-2 text-xs"
-                      />
-                    </div>
+                    {mLevel === "district" && (
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <Input
+                          type="url"
+                          value={mInsta}
+                          onChange={(e) => setMInsta(e.target.value)}
+                          placeholder="Instagram URL"
+                          className="h-auto rounded-xl border-slate-300 px-3 py-2 text-xs"
+                        />
+                        <Input
+                          type="url"
+                          value={mFb}
+                          onChange={(e) => setMFb(e.target.value)}
+                          placeholder="Facebook URL"
+                          className="h-auto rounded-xl border-slate-300 px-3 py-2 text-xs"
+                        />
+                      </div>
+                    )}
 
                     <div className="flex flex-wrap gap-2 pt-1">
                       {STAMP_PALETTE.map((hex) => (
@@ -2982,7 +3732,8 @@ export default function AdminDashboardPage() {
             )}
           </>
         )}
-      </main>
+        </main>
+      </div>
       <PhotoCropModal
         src={mCropModalSrc}
         onCancel={() => setMCropModalSrc(null)}

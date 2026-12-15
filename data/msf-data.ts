@@ -66,6 +66,19 @@ export interface InstagramPost {
   url: string;
 }
 
+export interface CircularItem {
+  id: string;
+  refNumber?: string;
+  title: string;
+  description?: string;
+  issuedDate: string;
+  category?: string;
+  fileUrl: string;
+  fileName: string;
+  fileType: string;
+  fileSizeLabel?: string;
+}
+
 export interface NewsArticle {
   id: string;
   publisherId: "newindianexpress" | "onmanorama" | "thehindu";
@@ -109,6 +122,7 @@ export interface GalleryPhoto {
 export interface UnitCommitteeMemberInput {
   name: string;
   phone?: string;
+  email?: string;
   bloodGroup?: BloodGroup | "";
   photoSrc?: string;
 }
@@ -219,6 +233,7 @@ export const INSTAGRAM_URL = "https://www.instagram.com/msf_malappuram_dc_offici
 // Real CMS records are stored in Cloudflare D1 / Admin Portal (zero sample records)
 export const EVENTS_DATA: EventItem[] = [];
 export const INSTAGRAM_POSTS: InstagramPost[] = [];
+export const CIRCULARS_DATA: CircularItem[] = [];
 export const GALLERY_FOLDERS: GalleryFolder[] = [];
 export const GALLERY_PHOTOS: GalleryPhoto[] = [];
 export const INITIAL_UNIT_CONFERENCES: UnitConferenceItem[] = [];

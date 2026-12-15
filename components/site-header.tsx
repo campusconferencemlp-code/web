@@ -17,6 +17,7 @@ const PRIMARY_ROUTES = [
   { href: "/events", label: "Events" },
   { href: "/gallery", label: "Gallery" },
   { href: "/units", label: "Units" },
+  { href: "/circulars", label: "Circulars" },
 ] as const;
 
 export function SiteHeader({ onOpenJoin }: SiteHeaderProps) {

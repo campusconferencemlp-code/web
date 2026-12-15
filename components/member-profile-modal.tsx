@@ -81,6 +81,12 @@ export function MemberProfileModal({
     }
 
     let cancelled = false;
+    const isConstituency = member.level === "constituency";
+    const noteParts = [
+      member.bloodGroup ? `Blood Group ${member.bloodGroup}` : "",
+      `ID ${member.qrCodeId}`,
+      !isConstituency && member.instagram ? `IG ${member.instagram}` : "",
+    ].filter(Boolean);
     const vcard = [
       "BEGIN:VCARD",
       "VERSION:3.0",
@@ -88,10 +94,12 @@ export function MemberProfileModal({
       `TITLE:${member.role} (${member.constituency})`,
       `ORG:MSF Malappuram District Committee`,
       `TEL;TYPE=CELL:${member.phone}`,
-      `EMAIL:${member.email}`,
-      `NOTE:Blood Group ${member.bloodGroup} | ID ${member.qrCodeId} | IG ${member.instagram}`,
+      member.email ? `EMAIL:${member.email}` : "",
+      `NOTE:${noteParts.join(" | ")}`,
       "END:VCARD",
-    ].join("\n");
+    ]
+      .filter(Boolean)
+      .join("\n");
 
     QRCode.toDataURL(vcard, {
       width: 220,
@@ -210,53 +218,62 @@ export function MemberProfileModal({
                     </dd>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                    <dt className="inline-flex shrink-0 items-center gap-2 font-medium text-slate-600">
-                      <Mail className="h-4 w-4 text-[#056037]" aria-hidden="true" />
-                      Email
-                    </dt>
-                    <dd className="min-w-0 truncate">
-                      <a
-                        href={`mailto:${member.email}`}
-                        className="font-mono text-xs font-semibold text-[#1d56d4] hover:underline"
-                      >
-                        {member.email}
-                      </a>
-                    </dd>
-                  </div>
+                  {member.email ? (
+                    <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
+                      <dt className="inline-flex shrink-0 items-center gap-2 font-medium text-slate-600">
+                        <Mail className="h-4 w-4 text-[#056037]" aria-hidden="true" />
+                        Email
+                      </dt>
+                      <dd className="min-w-0 truncate">
+                        <a
+                          href={`mailto:${member.email}`}
+                          className="font-mono text-xs font-semibold text-[#1d56d4] hover:underline"
+                        >
+                          {member.email}
+                        </a>
+                      </dd>
+                    </div>
+                  ) : null}
                 </dl>
 
-                {/* Social Links */}
-                <div className="flex flex-wrap items-center gap-2.5 pt-1">
-                  <Button
-                    asChild
-                    variant="outline"
-                    className="h-auto rounded-full border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:border-pink-600 hover:bg-white hover:text-pink-600"
-                  >
-                    <a
-                      href={member.instagram}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <InstagramIcon className="h-3.5 w-3.5" />
-                      <span>Instagram</span>
-                    </a>
-                  </Button>
-                  <Button
-                    asChild
-                    variant="outline"
-                    className="h-auto rounded-full border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:border-blue-600 hover:bg-white hover:text-blue-600"
-                  >
-                    <a
-                      href={member.facebook}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <FacebookIcon className="h-3.5 w-3.5" />
-                      <span>Facebook</span>
-                    </a>
-                  </Button>
-                </div>
+                {/* Social Links (collected for District Committee members only) */}
+                {member.level !== "constituency" &&
+                (member.instagram || member.facebook) ? (
+                  <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                    {member.instagram ? (
+                      <Button
+                        asChild
+                        variant="outline"
+                        className="h-auto rounded-full border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:border-pink-600 hover:bg-white hover:text-pink-600"
+                      >
+                        <a
+                          href={member.instagram}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <InstagramIcon className="h-3.5 w-3.5" />
+                          <span>Instagram</span>
+                        </a>
+                      </Button>
+                    ) : null}
+                    {member.facebook ? (
+                      <Button
+                        asChild
+                        variant="outline"
+                        className="h-auto rounded-full border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:border-blue-600 hover:bg-white hover:text-blue-600"
+                      >
+                        <a
+                          href={member.facebook}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <FacebookIcon className="h-3.5 w-3.5" />
+                          <span>Facebook</span>
+                        </a>
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : null}
               </div>
 
               {/* Unique QR Code Card */}

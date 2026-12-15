@@ -2,6 +2,7 @@ import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth";
 import {
+  deleteCircular,
   deleteConstituency,
   deleteEvent,
   deleteFeedPost,
@@ -11,9 +12,11 @@ import {
   deleteGalleryPhotos,
   getCmsSnapshot,
   incrementConstituencyUnitCount,
+  saveCmsDocumentUpload,
   saveCmsImageUpload,
   updateAboutSettings,
   updateUnitTemplates,
+  upsertCircular,
   upsertConstituency,
   upsertEvent,
   upsertFeedPost,
@@ -27,6 +30,7 @@ import {
   type PanchayathRecord,
 } from "@/lib/cms-db";
 import type {
+  CircularItem,
   EventItem,
   GalleryFolder,
   GalleryPhoto,
@@ -64,6 +68,7 @@ export async function POST(request: Request) {
         | "event"
         | "feed"
         | "feedBulkDelete"
+        | "circular"
         | "galleryFolder"
         | "gallery"
         | "galleryBulkDelete"
@@ -160,6 +165,60 @@ export async function POST(request: Request) {
         };
         await upsertFeedPost(post);
         await writeAuditLog(session.email, "UPSERT", "district_feed", post.timestamp);
+        break;
+      }
+
+      case "circular": {
+        const d = body.data as Partial<CircularItem> & {
+          documentDataUrl?: string;
+        };
+        const title = String(d.title || "").trim();
+        if (!title) {
+          return NextResponse.json(
+            { error: "Circular title is required" },
+            { status: 400 },
+          );
+        }
+        const id = d.id?.trim() || `circ-${Date.now()}`;
+        let fileUrl = String(d.fileUrl || "").trim();
+        let fileName = String(d.fileName || "document.pdf").trim();
+        let fileType = String(d.fileType || "PDF").trim();
+        let fileSizeLabel = d.fileSizeLabel ? String(d.fileSizeLabel) : undefined;
+
+        const uploadDataUrl = d.documentDataUrl || body.photoDataUrl;
+        if (uploadDataUrl) {
+          const uploaded = await saveCmsDocumentUpload(
+            id,
+            fileName,
+            uploadDataUrl,
+          );
+          fileUrl = uploaded.url;
+          fileName = uploaded.fileName;
+          fileType = uploaded.fileType;
+          fileSizeLabel = uploaded.fileSizeLabel;
+        }
+
+        if (!fileUrl) {
+          return NextResponse.json(
+            { error: "Please upload a document file for the circular." },
+            { status: 400 },
+          );
+        }
+
+        const item: CircularItem = {
+          id,
+          title,
+          refNumber: d.refNumber ? String(d.refNumber).trim() : undefined,
+          category: d.category ? String(d.category).trim() : "General",
+          issuedDate: String(d.issuedDate || "December 2026").trim(),
+          description: d.description ? String(d.description).trim() : undefined,
+          fileUrl,
+          fileName,
+          fileType,
+          fileSizeLabel,
+        };
+        await upsertCircular(item);
+        await writeAuditLog(session.email, "UPSERT", "circulars", item.title);
         break;
       }
 
@@ -441,6 +500,7 @@ export async function POST(request: Request) {
     revalidatePath("/gallery");
     revalidatePath("/units");
     revalidatePath("/committee");
+    revalidatePath("/circulars");
     return NextResponse.json({ ...snapshot, orgAccounts });
   } catch (err) {
     return NextResponse.json(
@@ -471,6 +531,7 @@ export async function DELETE(request: Request) {
 
   if (type === "event") await deleteEvent(id);
   else if (type === "feed") await deleteFeedPost(id);
+  else if (type === "circular") await deleteCircular(id);
   else if (type === "galleryFolder") await deleteGalleryFolder(id);
   else if (type === "gallery") await deleteGalleryPhoto(id);
   else if (type === "constituency") await deleteConstituency(id);
@@ -485,5 +546,6 @@ export async function DELETE(request: Request) {
   revalidatePath("/gallery");
   revalidatePath("/units");
   revalidatePath("/committee");
+  revalidatePath("/circulars");
   return NextResponse.json(snapshot);
 }

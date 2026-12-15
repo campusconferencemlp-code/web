@@ -7,6 +7,7 @@ const ALLOWED_PREFIXES = new Set([
   "committee",
   "events",
   "feed",
+  "circulars",
   "gallery",
   "units",
   "hero",
@@ -18,6 +19,16 @@ function inferContentType(fileName: string): string {
   if (ext === ".png") return "image/png";
   if (ext === ".webp") return "image/webp";
   if (ext === ".gif") return "image/gif";
+  if (ext === ".pdf") return "application/pdf";
+  if (ext === ".doc") return "application/msword";
+  if (ext === ".docx") {
+    return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  }
+  if (ext === ".xls") return "application/vnd.ms-excel";
+  if (ext === ".xlsx") {
+    return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  }
+  if (ext === ".txt") return "text/plain";
   return "image/jpeg";
 }
 

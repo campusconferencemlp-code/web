@@ -9,6 +9,7 @@ import {
   Download,
   Droplet,
   KeyRound,
+  Mail,
   Pencil,
   Phone,
   Plus,
@@ -42,6 +43,7 @@ const BLOOD_GROUPS: BloodGroup[] = [
 export interface OfficerDraft {
   name: string;
   phone: string;
+  email: string;
   bloodGroup: BloodGroup | "";
   photoSrc?: string;
   photoDataUrl?: string;
@@ -72,7 +74,14 @@ interface OrgCommitteeFormProps {
 }
 
 function emptyOfficer(): OfficerDraft {
-  return { name: "", phone: "", bloodGroup: "", photoSrc: undefined, photoDataUrl: undefined };
+  return {
+    name: "",
+    phone: "",
+    email: "",
+    bloodGroup: "",
+    photoSrc: undefined,
+    photoDataUrl: undefined,
+  };
 }
 
 function toInitialOfficer(
@@ -82,6 +91,7 @@ function toInitialOfficer(
   return {
     name: src.name || "",
     phone: src.phone || "",
+    email: src.email || "",
     bloodGroup: src.bloodGroup || "",
     photoSrc: src.photoSrc,
     photoDataUrl: undefined,
@@ -389,6 +399,21 @@ export function OrgCommitteeForm({
                   </select>
                 </div>
               </div>
+
+              <div>
+                <Label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                  Email ID
+                </Label>
+                <Input
+                  type="email"
+                  value={slot.value.email}
+                  onChange={(e) =>
+                    slot.setValue((prev) => ({ ...prev, email: e.target.value }))
+                  }
+                  placeholder="leader@example.com"
+                  className="h-auto rounded-xl border-slate-300 bg-white px-3 py-2 text-xs"
+                />
+              </div>
             </div>
           </Card>
         ))}
@@ -628,6 +653,15 @@ export function OrgCommitteeViewer({
                       </Badge>
                     )}
                   </div>
+                  {slot.member?.email && (
+                    <a
+                      href={`mailto:${slot.member.email}`}
+                      className="inline-flex max-w-full items-center gap-1 truncate font-mono text-[11px] text-[#1d56d4] hover:underline"
+                    >
+                      <Mail className="h-3 w-3 shrink-0" />
+                      <span className="truncate">{slot.member.email}</span>
+                    </a>
+                  )}
                 </div>
               </Card>
             ))}
