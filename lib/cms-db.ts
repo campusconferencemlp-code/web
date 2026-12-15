@@ -17,6 +17,7 @@ import {
   type GalleryPhoto,
   type InstagramPost,
   type UnitConferenceItem,
+  type UnitTemplateSettings,
 } from "@/data/msf-data";
 import {
   d1Batch,
@@ -71,6 +72,7 @@ export interface AuditLogEntry {
 
 export interface CmsSnapshot {
   about: AboutSettings;
+  unitTemplates: UnitTemplateSettings;
   events: EventItem[];
   feedPosts: InstagramPost[];
   galleryFolders: GalleryFolder[];
@@ -82,6 +84,13 @@ export interface CmsSnapshot {
   auditLogs: AuditLogEntry[];
 }
 
+export const DEFAULT_UNIT_TEMPLATES: UnitTemplateSettings = {
+  districtPresidentName: "District President",
+  districtSecretaryName: "District General Secretary",
+  posterAccentColor: "#056037",
+  certificateAccentColor: "#056037",
+};
+
 const DEFAULT_ABOUT: AboutSettings = {
   eyebrow: "About MSF Malappuram",
   headline:
@@ -91,7 +100,7 @@ const DEFAULT_ABOUT: AboutSettings = {
   unitCampaignTarget: UNIT_CAMPAIGN_TOTAL_TARGET,
   heroImageSrc: "/images/hero-showcase.jpg",
   heroCtaLabel: "Unit Registration",
-  heroCtaHref: "#join",
+  heroCtaHref: "/units?report=1",
   campaignCtaLabel: "Explore Unit Tally",
   campaignCtaHref: "/units",
   metrics: [...DISTRICT_METRICS],
@@ -537,7 +546,7 @@ export async function getCmsSnapshot(): Promise<CmsSnapshot> {
 
   inflightSnapshot = (async () => {
     const [
-      aboutRows,
+      settingsRows,
       eventRows,
       feedRows,
       folderRows,
@@ -549,8 +558,8 @@ export async function getCmsSnapshot(): Promise<CmsSnapshot> {
       auditRows,
     ] = await dbReadBatch([
       {
-        sql: "SELECT value FROM site_settings WHERE key = ?",
-        params: ["about"],
+        sql: "SELECT key, value FROM site_settings WHERE key IN (?, ?)",
+        params: ["about", "unit_templates"],
       },
       { sql: "SELECT payload FROM events ORDER BY sort_order ASC" },
       { sql: "SELECT payload FROM feed_posts ORDER BY sort_order ASC" },
@@ -565,13 +574,25 @@ export async function getCmsSnapshot(): Promise<CmsSnapshot> {
       { sql: "SELECT * FROM audit_logs ORDER BY id DESC LIMIT 25" },
     ]);
 
-    const aboutRow = aboutRows[0] as { value?: string } | undefined;
-    const about: AboutSettings = aboutRow?.value
-      ? (JSON.parse(aboutRow.value) as AboutSettings)
+    const settingsMap = new Map<string, string>();
+    for (const r of settingsRows as Array<{ key?: string; value?: string }>) {
+      if (r.key && r.value) settingsMap.set(r.key, r.value);
+    }
+    const about: AboutSettings = settingsMap.get("about")
+      ? (JSON.parse(settingsMap.get("about")!) as AboutSettings)
       : DEFAULT_ABOUT;
+    const unitTemplates: UnitTemplateSettings = settingsMap.get("unit_templates")
+      ? {
+          ...DEFAULT_UNIT_TEMPLATES,
+          ...(JSON.parse(
+            settingsMap.get("unit_templates")!,
+          ) as UnitTemplateSettings),
+        }
+      : DEFAULT_UNIT_TEMPLATES;
 
     const snapshot: CmsSnapshot = {
       about,
+      unitTemplates,
       events: eventRows.map((r) => JSON.parse(String(r.payload)) as EventItem),
       feedPosts: feedRows.map(
         (r) => JSON.parse(String(r.payload)) as InstagramPost,
@@ -717,25 +738,41 @@ export async function getUnitsPageData(): Promise<{
   constituencies: ConstituencyRecord[];
   unitConferences: UnitConferenceItem[];
   unitCampaignTarget: number;
+  unitTemplates: UnitTemplateSettings;
 }> {
   if (cachedSnapshot && Date.now() < cacheExpiresAt) {
     return {
       constituencies: cachedSnapshot.constituencies,
       unitConferences: cachedSnapshot.unitConferences,
       unitCampaignTarget: cachedSnapshot.about.unitCampaignTarget,
+      unitTemplates: cachedSnapshot.unitTemplates,
     };
   }
-  const [aboutRows, constRows, ucRows] = await dbReadBatch([
-    { sql: "SELECT value FROM site_settings WHERE key = ?", params: ["about"] },
+  const [settingsRows, constRows, ucRows] = await dbReadBatch([
+    {
+      sql: "SELECT key, value FROM site_settings WHERE key IN (?, ?)",
+      params: ["about", "unit_templates"],
+    },
     {
       sql: "SELECT id, name, zone, chartered_units, target_units FROM constituencies ORDER BY name ASC",
     },
     { sql: "SELECT payload FROM unit_conferences ORDER BY sort_order ASC" },
   ]);
-  const aboutRow = aboutRows[0] as { value?: string } | undefined;
-  const about = aboutRow?.value
-    ? (JSON.parse(aboutRow.value) as AboutSettings)
+  const settingsMap = new Map<string, string>();
+  for (const r of settingsRows as Array<{ key?: string; value?: string }>) {
+    if (r.key && r.value) settingsMap.set(r.key, r.value);
+  }
+  const about = settingsMap.get("about")
+    ? (JSON.parse(settingsMap.get("about")!) as AboutSettings)
     : DEFAULT_ABOUT;
+  const unitTemplates: UnitTemplateSettings = settingsMap.get("unit_templates")
+    ? {
+        ...DEFAULT_UNIT_TEMPLATES,
+        ...(JSON.parse(
+          settingsMap.get("unit_templates")!,
+        ) as UnitTemplateSettings),
+      }
+    : DEFAULT_UNIT_TEMPLATES;
   return {
     constituencies: constRows.map((r) => ({
       id: String(r.id),
@@ -748,7 +785,17 @@ export async function getUnitsPageData(): Promise<{
       (r) => JSON.parse(String(r.payload)) as UnitConferenceItem,
     ),
     unitCampaignTarget: Number(about.unitCampaignTarget ?? 2000),
+    unitTemplates,
   };
+}
+
+export async function updateUnitTemplates(
+  templates: UnitTemplateSettings,
+): Promise<void> {
+  await dbQuery(
+    "INSERT INTO site_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+    ["unit_templates", JSON.stringify(templates)],
+  );
 }
 
 export async function updateAboutSettings(
@@ -944,6 +991,15 @@ export async function upsertUnitConference(
   await upsertOrderedJson("unit_conferences", uc.id, uc);
 }
 
+export async function incrementConstituencyUnitCount(
+  constituencyName: string,
+): Promise<void> {
+  await dbQuery(
+    "UPDATE constituencies SET chartered_units = chartered_units + 1 WHERE LOWER(name) = LOWER(?)",
+    [constituencyName.trim()],
+  );
+}
+
 export async function upsertCommitteeMember(
   member: CommitteeMemberRecord,
 ): Promise<void> {
@@ -966,7 +1022,14 @@ export async function resetCommitteeMembers(): Promise<void> {
 }
 
 export async function saveCmsImageUpload(
-  subdir: "committee" | "events" | "feed" | "gallery" | "units" | "hero",
+  subdir:
+    | "committee"
+    | "events"
+    | "feed"
+    | "gallery"
+    | "units"
+    | "hero"
+    | "templates",
   prefix: string,
   dataUrl: string,
 ): Promise<string> {

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -27,7 +28,6 @@ import {
 import type { AboutSettings, CmsSnapshot } from "@/lib/cms-db";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
-import { JoinModal } from "@/components/join-modal";
 import { FilmReel, type ReelItem } from "@/components/ui/film-reel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -49,10 +49,7 @@ export function MsfPortal({
     "about" | "events" | "feedPosts" | "constituencies"
   >;
 }) {
-  const [modalOpen, setModalOpen] = React.useState(false);
-  const [modalConstituency, setModalConstituency] = React.useState("Malappuram");
-  const [modalWing, setModalWing] = React.useState("College Unit");
-
+  const router = useRouter();
   const [showAllFeatured, setShowAllFeatured] = React.useState(false);
   const [maxScrollPx, setMaxScrollPx] = React.useState(0);
   const runwayRef = React.useRef<HTMLElement | null>(null);
@@ -69,7 +66,7 @@ export function MsfPortal({
     unitCampaignTarget: 2000,
     heroImageSrc: "/images/hero-showcase.jpg",
     heroCtaLabel: "Unit Registration",
-    heroCtaHref: "#join",
+    heroCtaHref: "/units?report=1",
     campaignCtaLabel: "Explore Unit Tally",
     campaignCtaHref: "/units",
     metrics: [...DISTRICT_METRICS],
@@ -110,12 +107,8 @@ export function MsfPortal({
 
     if (!cleanHref || cleanHref === "#join") {
       return (
-        <Button
-          type="button"
-          onClick={() => openJoinWith()}
-          className={className}
-        >
-          {content}
+        <Button asChild className={className}>
+          <Link href="/units?report=1">{content}</Link>
         </Button>
       );
     }
@@ -261,12 +254,6 @@ export function MsfPortal({
       row2Feed: expandRow(base2),
     };
   }, [igPosts]);
-
-  const openJoinWith = (constituency = "Malappuram", wing = "College Unit") => {
-    setModalConstituency(constituency);
-    setModalWing(wing);
-    setModalOpen(true);
-  };
 
   const scrollCarousel = (dir: -1 | 1) => {
     const runway = runwayRef.current;
@@ -417,7 +404,7 @@ export function MsfPortal({
 
       {/* 1. Editorial Swiss-Kerala Hero + Scalloped Yellow Campaign Bar */}
       <div className="bg-[var(--surface-bg)] text-[var(--ink-primary)]">
-        <SiteHeader onOpenJoin={() => openJoinWith()} />
+        <SiteHeader onOpenJoin={() => router.push("/units?report=1")} />
 
         <section className="relative overflow-x-clip px-5 pt-12 pb-16 sm:px-8 lg:pt-16 lg:pb-20">
           <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 lg:grid-cols-12">
@@ -986,12 +973,13 @@ export function MsfPortal({
             </h2>
 
             <Button
-              type="button"
-              onClick={() => openJoinWith("Malappuram", "College Unit")}
+              asChild
               className="h-auto rounded-full bg-[#f5cf00] px-5 py-2.5 text-xs font-bold text-[#0d1117] hover:bg-[#ffe033]"
             >
-              <Users className="h-4 w-4" aria-hidden="true" />
-              <span>Unit Registration</span>
+              <Link href="/units?report=1">
+                <Users className="h-4 w-4" aria-hidden="true" />
+                <span>Unit Registration</span>
+              </Link>
             </Button>
           </div>
 
@@ -1082,13 +1070,6 @@ export function MsfPortal({
       </section>
 
       <SiteFooter />
-
-      <JoinModal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        defaultConstituency={modalConstituency}
-        defaultWing={modalWing}
-      />
     </div>
   );
 }

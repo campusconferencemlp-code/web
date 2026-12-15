@@ -10,6 +10,7 @@ export default async function UnitsPage() {
       initialConstituencies={data.constituencies}
       initialConferences={data.unitConferences}
       initialTarget={data.unitCampaignTarget}
+      initialTemplates={data.unitTemplates}
     />
   );
 }

@@ -12,6 +12,7 @@ import {
   getCmsSnapshot,
   saveCmsImageUpload,
   updateAboutSettings,
+  updateUnitTemplates,
   upsertConstituency,
   upsertEvent,
   upsertFeedPost,
@@ -30,6 +31,7 @@ import type {
   GalleryPhoto,
   InstagramPost,
   UnitConferenceItem,
+  UnitTemplateSettings,
 } from "@/data/msf-data";
 
 export async function GET() {
@@ -59,7 +61,8 @@ export async function POST(request: Request) {
         | "galleryBulkDelete"
         | "constituency"
         | "panchayath"
-        | "unitConference";
+        | "unitConference"
+        | "unitTemplates";
       data: Record<string, unknown>;
       photoDataUrl?: string;
     };
@@ -287,6 +290,49 @@ export async function POST(request: Request) {
         };
         await upsertUnitConference(uc);
         await writeAuditLog(session.email, "UPSERT", "unit_conferences", uc.unitName);
+        break;
+      }
+
+      case "unitTemplates": {
+        const d = body.data as UnitTemplateSettings & {
+          posterTemplateDataUrl?: string;
+          certificateTemplateDataUrl?: string;
+        };
+        const templates: UnitTemplateSettings = {
+          posterTemplateSrc: d.posterTemplateSrc?.trim() || undefined,
+          certificateTemplateSrc: d.certificateTemplateSrc?.trim() || undefined,
+          districtPresidentName:
+            String(d.districtPresidentName || "District President").trim(),
+          districtSecretaryName:
+            String(
+              d.districtSecretaryName || "District General Secretary",
+            ).trim(),
+          posterAccentColor:
+            String(d.posterAccentColor || "#056037").trim(),
+          certificateAccentColor:
+            String(d.certificateAccentColor || "#056037").trim(),
+        };
+        if (d.posterTemplateDataUrl) {
+          templates.posterTemplateSrc = await saveCmsImageUpload(
+            "templates",
+            "poster-tpl",
+            d.posterTemplateDataUrl,
+          );
+        }
+        if (d.certificateTemplateDataUrl) {
+          templates.certificateTemplateSrc = await saveCmsImageUpload(
+            "templates",
+            "cert-tpl",
+            d.certificateTemplateDataUrl,
+          );
+        }
+        await updateUnitTemplates(templates);
+        await writeAuditLog(
+          session.email,
+          "UPDATE",
+          "unit_templates",
+          "Updated poster & affiliation certificate templates",
+        );
         break;
       }
 

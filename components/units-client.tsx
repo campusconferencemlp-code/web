@@ -4,15 +4,15 @@ import * as React from "react";
 import {
   Activity,
   ArrowUpRight,
+  Award,
   Calendar,
+  Download,
   MapPin,
   Plus,
-  Users,
 } from "lucide-react";
-import {
-  CONSTITUENCY_COMMITTEES,
-  type UnitConferenceItem,
-  type WingCategory,
+import type {
+  UnitConferenceItem,
+  UnitTemplateSettings,
 } from "@/data/msf-data";
 import type { ConstituencyRecord } from "@/lib/cms-db";
 import { SiteHeader } from "@/components/site-header";
@@ -20,16 +20,13 @@ import { SiteFooter } from "@/components/site-footer";
 import { JoinModal } from "@/components/join-modal";
 import { PhotoLightbox } from "@/components/photo-lightbox";
 import { EditorialPageHero } from "@/components/editorial-page-hero";
+import { ReportUnitConferenceDialog } from "@/components/report-unit-conference-dialog";
+import {
+  downloadAffiliationCertificate,
+  downloadUnitCommitteePoster,
+} from "@/lib/unit-document-generator";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 
@@ -44,10 +41,12 @@ export function UnitsClient({
   initialConstituencies,
   initialConferences,
   initialTarget,
+  initialTemplates = {},
 }: {
   initialConstituencies: ConstituencyRecord[];
   initialConferences: UnitConferenceItem[];
   initialTarget: number;
+  initialTemplates?: UnitTemplateSettings;
 }) {
   const [joinOpen, setJoinOpen] = React.useState(false);
   const [joinConstituency, setJoinConstituency] = React.useState("Malappuram");
@@ -56,10 +55,11 @@ export function UnitsClient({
     initialConstituencies,
   );
   const [targetGoal, setTargetGoal] = React.useState(initialTarget);
+  const [templates, setTemplates] =
+    React.useState<UnitTemplateSettings>(initialTemplates);
   const [conferences, setConferences] = React.useState<UnitConferenceItem[]>(
     initialConferences,
   );
-  const [extraUnitsCount, setExtraUnitsCount] = React.useState(0);
   const [wingFilter, setWingFilter] =
     React.useState<(typeof CONFERENCE_WINGS)[number]>("All");
 
@@ -70,14 +70,20 @@ export function UnitsClient({
     setConstituencyList(initialConstituencies);
     setConferences(initialConferences);
     setTargetGoal(initialTarget);
-  }, [initialConstituencies, initialConferences, initialTarget]);
+    setTemplates(initialTemplates);
+  }, [initialConstituencies, initialConferences, initialTarget, initialTemplates]);
 
-  const baseChartered = React.useMemo(
+  React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("report") === "1") {
+      setLogOpen(true);
+    }
+  }, []);
+
+  const totalUnits = React.useMemo(
     () => constituencyList.reduce((sum, c) => sum + c.charteredUnits, 0),
     [constituencyList],
   );
-
-  const totalUnits = baseChartered + extraUnitsCount;
   const completionPct =
     targetGoal > 0
       ? Math.min(100, Math.round((totalUnits / targetGoal) * 1000) / 10)
@@ -96,54 +102,43 @@ export function UnitsClient({
     [conferences],
   );
 
-  const handleLogConference = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const fd = new FormData(e.currentTarget);
-    const unitName = String(fd.get("unitName") || "").trim();
-    const constituencyName = String(fd.get("constituency") || "Malappuram");
-    const wing = String(fd.get("wing") || "College") as WingCategory;
-    const president = String(fd.get("president") || "").trim();
-    const secretary = String(fd.get("secretary") || "").trim();
-    const matched = CONSTITUENCY_COMMITTEES.find(
-      (c) => c.name === constituencyName,
-    );
-
-    const newItem: UnitConferenceItem = {
-      id: `uc-live-${Date.now()}`,
-      unitName,
-      constituency: constituencyName,
-      zone: matched?.zone ?? "Central",
-      wing,
-      date: "Just Reported",
-      delegates: 120,
-      president,
-      secretary,
-      photoSrc: "/images/unit-conference.jpg",
-      photoAlt: `${unitName} conference hall`,
-    };
-
-    setConferences((prev) => [newItem, ...prev]);
-    setExtraUnitsCount((n) => n + 1);
-    e.currentTarget.reset();
-    setLogOpen(false);
-  };
-
   const visibleConferences = React.useMemo(() => {
     if (wingFilter === "All") return conferences;
     return conferences.filter((c) => c.wing === wingFilter);
   }, [conferences, wingFilter]);
 
-  const lightboxItems = React.useMemo(
-    () =>
-      visibleConferences.map((c) => ({
+  const lightboxItems = React.useMemo(() => {
+    const items: Array<{
+      id: string;
+      src: string;
+      alt: string;
+      title?: string;
+      caption?: string;
+    }> = [];
+    for (const c of visibleConferences) {
+      items.push({
         id: c.id,
         src: c.photoSrc,
         alt: c.photoAlt,
         title: c.unitName,
-        caption: `${c.constituency} Constituency · ${c.date} · President: ${c.president}`,
-      })),
-    [visibleConferences],
-  );
+        caption: `${[c.panchayath, `${c.constituency} Constituency`]
+          .filter(Boolean)
+          .join(" · ")} · Venue · ${c.date}`,
+      });
+      if (c.audiencePhotoSrc) {
+        items.push({
+          id: `${c.id}-aud`,
+          src: c.audiencePhotoSrc,
+          alt: `${c.unitName} audience photograph`,
+          title: c.unitName,
+          caption: `${[c.panchayath, `${c.constituency} Constituency`]
+            .filter(Boolean)
+            .join(" · ")} · Audience · ${c.date}`,
+        });
+      }
+    }
+    return items;
+  }, [visibleConferences]);
 
   return (
     <div className="min-h-dvh bg-white text-[#0f172a]">
@@ -298,57 +293,90 @@ export function UnitsClient({
                 No unit conferences logged yet
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                Use Report Unit Conference above to log campus and local unit conferences.
+                Use Report Unit Conference above to submit committee details and download posters or certificates.
               </p>
             </Card>
           ) : (
             <div className="grid grid-cols-1 gap-x-7 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-              {visibleConferences.map((conf, idx) => (
-                <Card
-                  key={conf.id}
-                  className="group gap-0 rounded-none border-0 border-b border-slate-200 bg-transparent p-0 pb-5 shadow-none"
-                >
-                  <button
-                    type="button"
-                    onClick={() => setLightboxIdx(idx)}
-                    className="flex flex-1 flex-col text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#056037]"
+              {visibleConferences.map((conf, idx) => {
+                const lbIndex = lightboxItems.findIndex((i) => i.id === conf.id);
+                return (
+                  <Card
+                    key={conf.id}
+                    className="group gap-0 rounded-none border-0 border-b border-slate-200 bg-transparent p-0 pb-5 shadow-none"
                   >
-                    <div className="relative aspect-[16/10] w-full overflow-hidden rounded-lg bg-slate-100">
-                      <img
-                        src={conf.photoSrc}
-                        alt={conf.photoAlt}
-                        loading={idx < 6 ? "eager" : "lazy"}
-                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                      />
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setLightboxIdx(lbIndex >= 0 ? lbIndex : idx)}
+                      className="flex flex-1 flex-col text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#056037]"
+                    >
+                      <div className="relative aspect-[16/10] w-full overflow-hidden rounded-lg bg-slate-100">
+                        <img
+                          src={conf.photoSrc}
+                          alt={conf.photoAlt}
+                          loading={idx < 6 ? "eager" : "lazy"}
+                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                        />
+                      </div>
 
-                    <div className="mt-3.5 flex w-full items-start justify-between gap-3">
-                      <h3 className="font-display text-lg leading-snug font-bold tracking-tight text-[#0f172a] group-hover:text-[#056037] sm:text-xl">
-                        {conf.unitName}
-                      </h3>
-                      <ArrowUpRight
-                        className="mt-1 h-4 w-4 shrink-0 text-[#1d63dc] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                        aria-hidden="true"
-                      />
-                    </div>
+                      <div className="mt-3.5 flex w-full items-start justify-between gap-3">
+                        <h3 className="font-display text-lg leading-snug font-bold tracking-tight text-[#0f172a] group-hover:text-[#056037] sm:text-xl">
+                          {conf.unitName}
+                        </h3>
+                        <ArrowUpRight
+                          className="mt-1 h-4 w-4 shrink-0 text-[#1d63dc] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                          aria-hidden="true"
+                        />
+                      </div>
 
-                    <p className="mt-1.5 text-xs leading-relaxed text-slate-500 line-clamp-2">
-                      {conf.wing} Unit · President: {conf.president} · Secretary: {conf.secretary}
-                    </p>
+                      <p className="mt-1.5 text-xs leading-relaxed text-slate-500 line-clamp-2">
+                        {conf.wing} Unit · Pres: {conf.president} · Sec: {conf.secretary}
+                        {conf.treasurer ? ` · Treas: ${conf.treasurer}` : ""}
+                      </p>
 
-                    <div className="mt-3 flex w-full items-center justify-between font-mono text-[11px] text-slate-400">
-                      <span className="inline-flex items-center gap-1">
-                        <MapPin className="h-3 w-3 text-[#056037]" aria-hidden="true" />
-                        {conf.constituency} · {conf.delegates} delegates
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <Calendar className="h-3 w-3" aria-hidden="true" />
-                        {conf.date}
-                      </span>
+                      <div className="mt-3 flex w-full items-center justify-between font-mono text-[11px] text-slate-400">
+                        <span className="inline-flex items-center gap-1">
+                          <MapPin className="h-3 w-3 text-[#056037]" aria-hidden="true" />
+                          {[
+                            conf.wardNo ? `Ward ${conf.wardNo}` : null,
+                            conf.panchayath,
+                            conf.constituency,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Calendar className="h-3 w-3" aria-hidden="true" />
+                          {conf.date}
+                        </span>
+                      </div>
+                    </button>
+
+                    <div className="mt-3 flex flex-wrap items-center gap-2 pt-1">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        onClick={() => downloadUnitCommitteePoster(conf, templates)}
+                        className="h-auto rounded-full border-slate-300 px-3 py-1 font-mono text-[10px] font-semibold text-slate-700 hover:border-[#056037] hover:text-[#056037]"
+                      >
+                        <Download className="h-3 w-3" aria-hidden="true" />
+                        <span>Committee Poster</span>
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        onClick={() => downloadAffiliationCertificate(conf, templates)}
+                        className="h-auto rounded-full border-slate-300 px-3 py-1 font-mono text-[10px] font-semibold text-slate-700 hover:border-[#056037] hover:text-[#056037]"
+                      >
+                        <Award className="h-3 w-3" aria-hidden="true" />
+                        <span>Affiliation Certificate</span>
+                      </Button>
                     </div>
-                  </button>
-                </Card>
-              ))}
+                  </Card>
+                );
+              })}
             </div>
           )}
         </section>
@@ -429,116 +457,17 @@ export function UnitsClient({
         onChangeIndex={(idx) => setLightboxIdx(idx)}
       />
 
-      {/* shadcn Dialog to log a Unit Conference cleanly */}
-      <Dialog open={logOpen} onOpenChange={setLogOpen}>
-        <DialogContent className="w-full max-w-lg rounded-3xl border-slate-200 bg-white p-0 text-[#0f172a] shadow-2xl sm:max-w-lg">
-          <DialogHeader className="border-b border-slate-200 px-6 py-4 text-left">
-            <DialogTitle className="font-display text-xl font-bold">
-              Report Unit Conference
-            </DialogTitle>
-          </DialogHeader>
-
-          <form onSubmit={handleLogConference} className="space-y-4 p-6 pt-2">
-            <div>
-              <Label htmlFor="uc-name" className="text-sm font-semibold">
-                Unit / Campus Name
-              </Label>
-              <Input
-                id="uc-name"
-                name="unitName"
-                type="text"
-                required
-                autoFocus
-                placeholder="e.g., Unity Women's College Manjeri Unit"
-                className="msf-input mt-1 h-auto rounded-xl border-slate-200 bg-white px-3.5 py-2.5 text-sm focus-visible:border-[#056037]"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label
-                  htmlFor="uc-constituency"
-                  className="text-sm font-semibold"
-                >
-                  Constituency
-                </Label>
-                <select
-                  id="uc-constituency"
-                  name="constituency"
-                  className="msf-input mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"
-                >
-                  {CONSTITUENCY_COMMITTEES.map((c) => (
-                    <option key={c.id} value={c.name}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <Label htmlFor="uc-wing" className="text-sm font-semibold">
-                  Wing
-                </Label>
-                <select
-                  id="uc-wing"
-                  name="wing"
-                  className="msf-input mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"
-                >
-                  <option value="College">College</option>
-                  <option value="Higher Secondary">Higher Secondary</option>
-                  <option value="Haritha">Haritha</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label htmlFor="uc-pres" className="text-sm font-semibold">
-                  Elected President
-                </Label>
-                <Input
-                  id="uc-pres"
-                  name="president"
-                  type="text"
-                  required
-                  placeholder="Full name"
-                  className="msf-input mt-1 h-auto rounded-xl border-slate-200 bg-white px-3.5 py-2.5 text-sm"
-                />
-              </div>
-              <div>
-                <Label htmlFor="uc-sec" className="text-sm font-semibold">
-                  Elected Secretary
-                </Label>
-                <Input
-                  id="uc-sec"
-                  name="secretary"
-                  type="text"
-                  required
-                  placeholder="Full name"
-                  className="msf-input mt-1 h-auto rounded-xl border-slate-200 bg-white px-3.5 py-2.5 text-sm"
-                />
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-3 border-t border-slate-200 pt-4">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setLogOpen(false)}
-                className="h-auto rounded-xl border-slate-200 px-4 py-2 text-sm font-semibold"
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                className="h-auto rounded-xl bg-[#056037] px-5 py-2 text-sm font-semibold text-white hover:bg-[#0a7f4b]"
-              >
-                Update Live Tally
-              </Button>
-            </div>
-          </form>
-        </DialogContent>
-      </Dialog>
+      <ReportUnitConferenceDialog
+        open={logOpen}
+        onOpenChange={setLogOpen}
+        constituencies={constituencyList}
+        unitTemplates={templates}
+        onSubmitted={({ conference, constituencies: nextConst, unitTemplates: nextTpls }) => {
+          setConferences((prev) => [conference, ...prev]);
+          if (nextConst.length > 0) setConstituencyList(nextConst);
+          setTemplates(nextTpls);
+        }}
+      />
 
       <JoinModal
         open={joinOpen}

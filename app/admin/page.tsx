@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import {
   Activity,
+  Award,
   BarChart3,
   Building2,
   Calendar,
@@ -38,6 +39,7 @@ import {
   type CommitteeMemberRecord,
   type EventItem,
   type GalleryFolder,
+  type UnitTemplateSettings,
 } from "@/data/msf-data";
 import type {
   AboutSettings,
@@ -287,6 +289,21 @@ export default function AdminDashboardPage() {
   const [panFormed, setPanFormed] = React.useState(3);
   const [panTarget, setPanTarget] = React.useState(5);
 
+  // Unit Templates (Committee Poster + Affiliation Certificate)
+  const [unitTemplatesForm, setUnitTemplatesForm] =
+    React.useState<UnitTemplateSettings>({
+      districtPresidentName: "District President",
+      districtSecretaryName: "District General Secretary",
+      posterAccentColor: "#056037",
+      certificateAccentColor: "#056037",
+    });
+  const [posterTplDataUrl, setPosterTplDataUrl] = React.useState<
+    string | undefined
+  >();
+  const [certTplDataUrl, setCertTplDataUrl] = React.useState<
+    string | undefined
+  >();
+
   // Unit Conference form state
   const [ucName, setUcName] = React.useState("");
   const [ucConstituency, setUcConstituency] = React.useState("Malappuram");
@@ -309,6 +326,9 @@ export default function AdminDashboardPage() {
     const data = (await res.json()) as CmsSnapshot;
     setCms(data);
     setAboutForm(data.about);
+    if (data.unitTemplates) {
+      setUnitTemplatesForm(data.unitTemplates);
+    }
     if (data.galleryFolders?.length) {
       setSelectedFolderId((prev) =>
         prev && data.galleryFolders.some((f) => f.id === prev)
@@ -397,7 +417,8 @@ export default function AdminDashboardPage() {
       | "galleryBulkDelete"
       | "constituency"
       | "panchayath"
-      | "unitConference",
+      | "unitConference"
+      | "unitTemplates",
     data: Record<string, unknown>,
     photoDataUrl?: string,
     successText = "Saved to database.",
@@ -818,6 +839,24 @@ export default function AdminDashboardPage() {
       setUcPresident("");
       setUcSecretary("");
       setUcPhotoData(undefined);
+    }
+  };
+
+  const handleSaveUnitTemplates = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const ok = await postCms(
+      "unitTemplates",
+      {
+        ...unitTemplatesForm,
+        posterTemplateDataUrl: posterTplDataUrl,
+        certificateTemplateDataUrl: certTplDataUrl,
+      },
+      undefined,
+      "Saved Committee Poster & Affiliation Certificate templates.",
+    );
+    if (ok) {
+      setPosterTplDataUrl(undefined);
+      setCertTplDataUrl(undefined);
     }
   };
 
@@ -1304,14 +1343,14 @@ export default function AdminDashboardPage() {
                           <Input
                             type="text"
                             list="hero-link-targets"
-                            value={aboutForm.heroCtaHref ?? "#join"}
+                            value={aboutForm.heroCtaHref ?? "/units?report=1"}
                             onChange={(e) =>
                               setAboutForm({
                                 ...aboutForm,
                                 heroCtaHref: e.target.value,
                               })
                             }
-                            placeholder="#join or /units or #featured-events"
+                            placeholder="/units?report=1 or /units or #featured-events"
                             className="mt-1 h-auto rounded-xl border-slate-300 bg-white px-3 py-1.5 font-mono text-xs"
                           />
                         </div>
@@ -1354,7 +1393,7 @@ export default function AdminDashboardPage() {
                         </div>
                       </div>
                       <datalist id="hero-link-targets">
-                        <option value="#join" />
+                        <option value="/units?report=1" />
                         <option value="#featured-events" />
                         <option value="#about" />
                         <option value="#events" />
@@ -2545,6 +2584,167 @@ export default function AdminDashboardPage() {
             {/* TAB 6: CONSTITUENCIES, PANCHAYATHS & UNIT PERFORMANCE */}
             {tab === "units" && (
               <div className="space-y-8">
+                {/* Admin Template Upload: Committee Poster & Affiliation Certificate */}
+                <Card className="gap-5 rounded-3xl border-slate-200 bg-white p-6 shadow-none">
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div>
+                      <h2 className="inline-flex items-center gap-2 font-display text-xl font-bold">
+                        <Award className="h-5 w-5 text-[#056037]" />
+                        <span>
+                          Unit Committee Poster &amp; Affiliation Certificate Templates
+                        </span>
+                      </h2>
+                      <p className="mt-1 text-xs text-slate-500">
+                        Upload official background templates used when units submit a conference and download their Committee Poster or Affiliation Certificate.
+                      </p>
+                    </div>
+                  </div>
+
+                  <form
+                    onSubmit={handleSaveUnitTemplates}
+                    className="grid grid-cols-1 gap-5 lg:grid-cols-12"
+                  >
+                    {/* Poster Template */}
+                    <Card className="gap-3 rounded-2xl border-slate-200 bg-slate-50/70 p-4 shadow-none lg:col-span-4">
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#056037]">
+                          Committee Poster Template (4:5)
+                        </span>
+                        <label
+                          htmlFor="tpl-poster-file"
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#161616] px-3 py-1 text-[11px] font-bold text-white hover:bg-slate-800"
+                        >
+                          <Upload className="h-3 w-3" />
+                          <span>
+                            {posterTplDataUrl || unitTemplatesForm.posterTemplateSrc
+                              ? "Change Template"
+                              : "Upload Poster"}
+                          </span>
+                        </label>
+                        <input
+                          id="tpl-poster-file"
+                          type="file"
+                          accept="image/*"
+                          onChange={async (e) => {
+                            const f = e.target.files?.[0];
+                            if (f) setPosterTplDataUrl(await fileToDataUrl(f));
+                          }}
+                          className="sr-only"
+                        />
+                      </div>
+
+                      {posterTplDataUrl || unitTemplatesForm.posterTemplateSrc ? (
+                        <img
+                          src={
+                            posterTplDataUrl ||
+                            unitTemplatesForm.posterTemplateSrc
+                          }
+                          alt="Unit committee poster template preview"
+                          className="aspect-[4/5] w-28 rounded-xl border border-slate-200 object-cover"
+                        />
+                      ) : (
+                        <p className="text-[11px] text-slate-500">
+                          No custom poster template uploaded yet (uses clean default MSF emerald poster layout).
+                        </p>
+                      )}
+                    </Card>
+
+                    {/* Affiliation Certificate Template */}
+                    <Card className="gap-3 rounded-2xl border-slate-200 bg-slate-50/70 p-4 shadow-none lg:col-span-4">
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#1453d4]">
+                          Affiliation Certificate Template (A4)
+                        </span>
+                        <label
+                          htmlFor="tpl-cert-file"
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#161616] px-3 py-1 text-[11px] font-bold text-white hover:bg-slate-800"
+                        >
+                          <Upload className="h-3 w-3" />
+                          <span>
+                            {certTplDataUrl ||
+                            unitTemplatesForm.certificateTemplateSrc
+                              ? "Change Template"
+                              : "Upload Certificate"}
+                          </span>
+                        </label>
+                        <input
+                          id="tpl-cert-file"
+                          type="file"
+                          accept="image/*"
+                          onChange={async (e) => {
+                            const f = e.target.files?.[0];
+                            if (f) setCertTplDataUrl(await fileToDataUrl(f));
+                          }}
+                          className="sr-only"
+                        />
+                      </div>
+
+                      {certTplDataUrl ||
+                      unitTemplatesForm.certificateTemplateSrc ? (
+                        <img
+                          src={
+                            certTplDataUrl ||
+                            unitTemplatesForm.certificateTemplateSrc
+                          }
+                          alt="Affiliation certificate template preview"
+                          className="aspect-[16/11] w-36 rounded-xl border border-slate-200 object-cover"
+                        />
+                      ) : (
+                        <p className="text-[11px] text-slate-500">
+                          No custom certificate background uploaded yet (uses ceremonial MSF certificate border frame).
+                        </p>
+                      )}
+                    </Card>
+
+                    {/* Signatories & Save */}
+                    <Card className="justify-between gap-3 rounded-2xl border-slate-200 bg-slate-50/70 p-4 shadow-none lg:col-span-4">
+                      <div className="space-y-2.5">
+                        <div>
+                          <Label className="text-[11px] font-bold">
+                            District President Signatory
+                          </Label>
+                          <Input
+                            type="text"
+                            value={unitTemplatesForm.districtPresidentName ?? ""}
+                            onChange={(e) =>
+                              setUnitTemplatesForm({
+                                ...unitTemplatesForm,
+                                districtPresidentName: e.target.value,
+                              })
+                            }
+                            placeholder="District President Name"
+                            className="mt-1 h-auto rounded-xl border-slate-300 bg-white px-3 py-1.5 text-xs"
+                          />
+                        </div>
+                        <div>
+                          <Label className="text-[11px] font-bold">
+                            District General Secretary Signatory
+                          </Label>
+                          <Input
+                            type="text"
+                            value={unitTemplatesForm.districtSecretaryName ?? ""}
+                            onChange={(e) =>
+                              setUnitTemplatesForm({
+                                ...unitTemplatesForm,
+                                districtSecretaryName: e.target.value,
+                              })
+                            }
+                            placeholder="District General Secretary Name"
+                            className="mt-1 h-auto rounded-xl border-slate-300 bg-white px-3 py-1.5 text-xs"
+                          />
+                        </div>
+                      </div>
+
+                      <Button
+                        type="submit"
+                        className="h-auto w-full rounded-full bg-[#056037] py-2.5 text-xs font-bold text-white hover:bg-[#0a7f4b]"
+                      >
+                        Save Document Templates
+                      </Button>
+                    </Card>
+                  </form>
+                </Card>
+
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                   {/* Create Constituency */}
                   <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-6 shadow-none">

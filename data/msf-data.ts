@@ -106,18 +106,46 @@ export interface GalleryPhoto {
   alt: string;
 }
 
+export interface UnitCommitteeMemberInput {
+  name: string;
+  phone?: string;
+  bloodGroup?: BloodGroup | "";
+  photoSrc?: string;
+}
+
+export interface UnitTemplateSettings {
+  posterTemplateSrc?: string;
+  certificateTemplateSrc?: string;
+  districtPresidentName?: string;
+  districtSecretaryName?: string;
+  posterAccentColor?: string;
+  certificateAccentColor?: string;
+}
+
 export interface UnitConferenceItem {
   id: string;
   unitName: string;
+  wardNo?: string;
   constituency: string;
+  panchayath?: string;
   zone: "North" | "Central" | "Coastal" | "East";
   wing: WingCategory;
   date: string;
   delegates: number;
   president: string;
   secretary: string;
+  treasurer?: string;
   photoSrc: string;
   photoAlt: string;
+  audiencePhotoSrc?: string;
+  affiliationCode?: string;
+  committee?: {
+    president: UnitCommitteeMemberInput;
+    generalSecretary: UnitCommitteeMemberInput;
+    treasurer: UnitCommitteeMemberInput;
+    vicePresidents: UnitCommitteeMemberInput[];
+    jointSecretaries: UnitCommitteeMemberInput[];
+  };
 }
 
 export const QUICK_STRIP_ITEMS = [
