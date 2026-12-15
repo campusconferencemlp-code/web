@@ -3,7 +3,18 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowRight, Menu, Moon, Sun, X } from "lucide-react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Calendar,
+  FileText,
+  Flag,
+  Home,
+  Images,
+  Menu,
+  Users,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export interface SiteHeaderProps {
@@ -12,32 +23,30 @@ export interface SiteHeaderProps {
 }
 
 const PRIMARY_ROUTES = [
-  { href: "/", label: "Home" },
-  { href: "/committee", label: "Committee" },
-  { href: "/events", label: "Events" },
-  { href: "/gallery", label: "Gallery" },
-  { href: "/units", label: "Units" },
-  { href: "/circulars", label: "Circulars" },
+  { href: "/", label: "Home", subtitle: "Overview & Feed", icon: Home },
+  { href: "/committee", label: "Committee", subtitle: "District & Blocks", icon: Users },
+  { href: "/events", label: "Events", subtitle: "Reports & Photos", icon: Calendar },
+  { href: "/gallery", label: "Gallery", subtitle: "Visual Archives", icon: Images },
+  { href: "/units", label: "Units", subtitle: "Live Tally", icon: Flag },
+  { href: "/circulars", label: "Circulars", subtitle: "Official Notices", icon: FileText },
 ] as const;
 
 export function SiteHeader({ onOpenJoin }: SiteHeaderProps) {
   const pathname = usePathname();
-  const [theme, setTheme] = React.useState<"light" | "dark">("light");
   const [drawerOpen, setDrawerOpen] = React.useState(false);
 
   React.useEffect(() => {
-    const saved = window.localStorage.getItem("msf-theme");
-    const initial = saved === "dark" ? "dark" : "light";
-    setTheme(initial);
-    document.documentElement.dataset.theme = initial;
+    document.documentElement.dataset.theme = "light";
   }, []);
 
-  const toggleTheme = () => {
-    const next = theme === "light" ? "dark" : "light";
-    setTheme(next);
-    document.documentElement.dataset.theme = next;
-    window.localStorage.setItem("msf-theme", next);
-  };
+  React.useEffect(() => {
+    if (!drawerOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDrawerOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [drawerOpen]);
 
   return (
     <header className="sticky top-0 z-40">
@@ -80,7 +89,7 @@ export function SiteHeader({ onOpenJoin }: SiteHeaderProps) {
             </nav>
           </div>
 
-          {/* Right Controls: White Rounded Pill CTA + Theme Toggle + Mobile Menu */}
+          {/* Right Controls: White Rounded Pill CTA + Mobile Menu */}
           <div className="flex items-center gap-2.5">
             <Button
               asChild
@@ -92,29 +101,12 @@ export function SiteHeader({ onOpenJoin }: SiteHeaderProps) {
             <Button
               type="button"
               variant="outline"
-              size="icon"
-              onClick={toggleTheme}
-              aria-label={
-                theme === "dark" ? "Switch to light mode" : "Switch to dark mode"
-              }
-              className="rounded-xl border-[#141414]/20 bg-white/45 text-[#141414] hover:bg-white/80 hover:text-[#141414]"
-            >
-              {theme === "dark" ? (
-                <Sun className="h-4 w-4" aria-hidden="true" />
-              ) : (
-                <Moon className="h-4 w-4" aria-hidden="true" />
-              )}
-            </Button>
-
-            <Button
-              type="button"
-              variant="outline"
               onClick={() => setDrawerOpen((prev) => !prev)}
               aria-expanded={drawerOpen}
               aria-controls="msf-nav-drawer"
-              className="h-auto gap-2 rounded-[14px] border-[#141414]/15 bg-white py-1.5 pr-1.5 pl-3.5 text-xs font-bold text-[#141414] hover:bg-white/90 lg:hidden"
+              className="h-auto gap-2 rounded-[14px] border-[#141414]/15 bg-white py-1.5 pr-1.5 pl-3.5 text-xs font-bold text-[#141414] shadow-2xs hover:bg-white/90 lg:hidden"
             >
-              <span>Menu</span>
+              <span>{drawerOpen ? "Close" : "Menu"}</span>
               <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-[#141414] text-white">
                 {drawerOpen ? (
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -125,56 +117,6 @@ export function SiteHeader({ onOpenJoin }: SiteHeaderProps) {
             </Button>
           </div>
         </div>
-
-        {/* Expandable Mobile Menu Drawer */}
-        {drawerOpen && (
-          <div
-            id="msf-nav-drawer"
-            className="border-t border-[#141414]/15 bg-[#f5d300] px-5 py-5 sm:px-8 lg:hidden"
-          >
-            <div className="mx-auto flex max-w-7xl flex-col justify-between gap-4 sm:flex-row sm:items-center">
-              <nav
-                aria-label="Quick pages"
-                className="flex flex-wrap items-center gap-2"
-              >
-                {PRIMARY_ROUTES.map((item) => {
-                  const active =
-                    item.href === "/"
-                      ? pathname === "/"
-                      : pathname.startsWith(item.href);
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      aria-current={active ? "page" : undefined}
-                      onClick={() => setDrawerOpen(false)}
-                      className={`rounded-xl border px-4 py-2 text-xs font-bold transition ${
-                        active
-                          ? "border-[#141414] bg-[#141414] text-white"
-                          : "border-[#141414]/20 bg-white/55 text-[#141414] hover:bg-white/85"
-                      }`}
-                    >
-                      {item.label}
-                    </Link>
-                  );
-                })}
-              </nav>
-
-              <Button
-                type="button"
-                onClick={() => {
-                  setDrawerOpen(false);
-                  if (onOpenJoin) onOpenJoin();
-                  else window.location.assign("/units?report=1");
-                }}
-                className="h-auto gap-2 rounded-[14px] bg-white px-5 py-2.5 text-xs font-bold text-[#141414] hover:bg-white/90"
-              >
-                <span>Unit Registration</span>
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </Button>
-            </div>
-          </div>
-        )}
       </div>
 
       {/* Crisp Transparent Scalloped Bottom Wave Edge */}
@@ -188,6 +130,109 @@ export function SiteHeader({ onOpenJoin }: SiteHeaderProps) {
           backgroundRepeat: "repeat-x",
         }}
       />
+
+      {/* Unique Mobile Floating Bento Menu Sheet */}
+      {drawerOpen && (
+        <>
+          <div
+            aria-hidden="true"
+            onClick={() => setDrawerOpen(false)}
+            className="fixed inset-0 top-[72px] z-30 bg-black/25 backdrop-blur-[2px] lg:hidden"
+          />
+
+          <div
+            id="msf-nav-drawer"
+            className="absolute inset-x-3 top-[calc(100%+4px)] z-40 mx-auto max-w-md rounded-[28px] border border-slate-200 bg-white p-4 text-[#141414] shadow-[0_24px_56px_rgba(15,23,42,0.18)] lg:hidden"
+          >
+            <div className="mb-3 flex items-center justify-between px-1">
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-400">
+                Malappuram Directory
+              </span>
+              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#056037]">
+                6 Pages
+              </span>
+            </div>
+
+            <nav aria-label="Quick pages" className="grid grid-cols-2 gap-2">
+              {PRIMARY_ROUTES.map((item, idx) => {
+                const Icon = item.icon;
+                const active =
+                  item.href === "/"
+                    ? pathname === "/"
+                    : pathname.startsWith(item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    onClick={() => setDrawerOpen(false)}
+                    className={`group flex flex-col justify-between gap-2.5 rounded-2xl border p-3.5 transition ${
+                      active
+                        ? "border-[#fde01c] bg-[#fde01c] text-[#141414] shadow-2xs"
+                        : "border-slate-200/80 bg-[#f8fafc] text-[#141414] hover:bg-slate-100"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span
+                        className={`inline-flex h-8 w-8 items-center justify-center rounded-xl ${
+                          active
+                            ? "bg-[#141414] text-[#fde01c]"
+                            : "border border-slate-200/80 bg-white text-[#056037]"
+                        }`}
+                      >
+                        <Icon className="h-4 w-4" aria-hidden="true" />
+                      </span>
+                      <span
+                        className={`font-mono text-[10px] font-bold ${
+                          active ? "text-[#141414]/65" : "text-slate-400"
+                        }`}
+                      >
+                        0{idx + 1}
+                      </span>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-display text-sm font-bold tracking-tight">
+                          {item.label}
+                        </span>
+                        <ArrowUpRight
+                          className={`h-3.5 w-3.5 shrink-0 ${
+                            active ? "text-[#141414]" : "text-slate-400"
+                          }`}
+                          aria-hidden="true"
+                        />
+                      </div>
+                      <p
+                        className={`mt-0.5 text-[10.5px] ${
+                          active ? "text-[#141414]/75" : "text-slate-500"
+                        }`}
+                      >
+                        {item.subtitle}
+                      </p>
+                    </div>
+                  </Link>
+                );
+              })}
+            </nav>
+
+            <Button
+              type="button"
+              onClick={() => {
+                setDrawerOpen(false);
+                if (onOpenJoin) onOpenJoin();
+                else window.location.assign("/units?report=1");
+              }}
+              className="mt-3 h-auto w-full justify-between rounded-2xl bg-[#056037] px-4 py-3 text-xs font-bold text-white hover:bg-[#0a7f4b]"
+            >
+              <span>Report Unit Conference / Registration</span>
+              <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-white/15">
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
+            </Button>
+          </div>
+        </>
+      )}
     </header>
   );
 }

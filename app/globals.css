@@ -107,6 +107,14 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: "TA-Mizhav";
+  src: url("/fonts/TA-Mizhav.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
 h1,
 h2,
 h3,
@@ -116,6 +124,10 @@ h3,
 
 .font-vaaka {
   font-family: "TA-Vaaka", var(--font-display), sans-serif;
+}
+
+.font-mizhav {
+  font-family: "TA-Mizhav", var(--font-display), sans-serif;
 }
 
 .font-anek {

@@ -251,7 +251,7 @@ export function MsfPortal({
           setIgPosts(cms.feedPosts);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
 
     fetch("/api/instagram")
       .then((res) => (res.ok ? res.json() : null))
@@ -496,9 +496,10 @@ export function MsfPortal({
           <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-8 sm:gap-12 lg:grid-cols-12">
             {/* Hero Left Column */}
             <div className="reveal-rise lg:col-span-6">
-              <h1 className="font-display text-[2.5rem] leading-[0.96] font-extrabold tracking-[-0.04em] text-[var(--ink-primary)] sm:text-6xl lg:text-[4.5rem]">
-                Learn. Struggle.
-                <span className="block">Serve Together.</span>
+              <h1 className="font-mizhav text-[2.6rem] leading-[1.16] font-normal tracking-normal text-[var(--ink-primary)] sm:text-6xl lg:text-[4.5rem]">
+                ഐക്യം.
+                <span className="block">അതിജീവനം.</span>
+                <span className="block">അഭിമാനം</span>
               </h1>
 
               {/* Colorful Kerala-inspired illustration divider ribbon */}
@@ -506,19 +507,18 @@ export function MsfPortal({
                 <KeralaFolkRibbon className="h-7 w-full sm:h-8" />
               </div>
 
-              {/* Bold Malayalam Motto */}
-              <p className="mt-4 font-display text-2xl leading-[1.22] font-extrabold tracking-[-0.02em] text-[var(--ink-primary)] sm:text-3xl lg:text-[2.1rem]">
-                അറിവ് · സമരം · സേവനം
-                <span className="block">മലപ്പുറം ജില്ലാ കമ്മിറ്റി</span>
+              {/* District Committee Malayalam Subheading */}
+              <p className="mt-4 font-display text-xl leading-[1.28] font-extrabold tracking-[-0.02em] text-[var(--ink-primary)] sm:text-2xl lg:text-[1.75rem]">
+                എം എസ് എഫ് മലപ്പുറം ജില്ലാ കമ്മിറ്റി
               </p>
 
               <div className="mt-6 h-[1.5px] w-full max-w-md bg-[var(--ink-primary)]/85" />
 
-              <div className="mt-6 flex flex-wrap items-center gap-3">
+              <div className="mt-6 flex flex-wrap items-center justify-center gap-3 sm:justify-start">
                 {renderConfiguredCta(
                   aboutData.heroCtaLabel?.trim() &&
-                  aboutData.heroCtaLabel.trim() !== "Join MSF Unit" &&
-                  aboutData.heroCtaLabel.trim() !== "Register A unit"
+                    aboutData.heroCtaLabel.trim() !== "Join MSF Unit" &&
+                    aboutData.heroCtaLabel.trim() !== "Register A unit"
                     ? aboutData.heroCtaLabel.trim()
                     : "Unit Registration",
                   aboutData.heroCtaHref?.trim() || "#join",
@@ -1056,7 +1056,7 @@ export function MsfPortal({
 
             <Button
               asChild
-              className="h-auto rounded-full bg-[#f5cf00] px-5 py-2.5 text-xs font-bold text-[#0d1117] hover:bg-[#ffe033]"
+              className="h-auto self-center rounded-full bg-[#f5cf00] px-5 py-2.5 text-xs font-bold text-[#0d1117] hover:bg-[#ffe033] sm:self-auto"
             >
               <Link href="/units?report=1">
                 <Users className="h-4 w-4" aria-hidden="true" />
