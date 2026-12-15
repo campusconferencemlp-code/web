@@ -4,7 +4,6 @@ import * as React from "react";
 import Link from "next/link";
 import {
   Activity,
-  Award,
   BarChart3,
   Building2,
   Calendar,
@@ -12,6 +11,7 @@ import {
   CheckCircle2,
   Crop,
   Droplet,
+  ExternalLink,
   Eye,
   EyeOff,
   FileEdit,
@@ -21,15 +21,19 @@ import {
   Globe,
   Images,
   KeyRound,
+  Landmark,
+  Layers,
   Lock,
   LogOut,
   MapPin,
+  Megaphone,
   Minus,
   Pencil,
   Plus,
   RotateCcw,
   ShieldCheck,
   Sparkles,
+  Target,
   Trash2,
   Upload,
   Users,
@@ -61,6 +65,9 @@ import {
   type QueuedUpload,
 } from "@/components/bulk-image-dropzone";
 import { CredentialsTableCard } from "@/components/org-committee-form";
+import { OrgKpiCard } from "@/components/org-portal-chrome";
+import { MsfEmblem } from "@/components/msf-emblem";
+import { UnitTemplateEditor } from "@/components/unit-template-editor";
 import type {
   GeneratedCredentialRow,
   PublicOrgAccount,
@@ -282,17 +289,7 @@ export default function AdminDashboardPage() {
     "feed" | "gallery" | null
   >(null);
 
-  // Constituency & Panchayath form state
-  const [newConstName, setNewConstName] = React.useState("");
-  const [newConstTarget, setNewConstTarget] = React.useState(15);
-
   const [selectedConstId, setSelectedConstId] = React.useState("all");
-  const [panName, setPanName] = React.useState("");
-  const [panConstId, setPanConstId] = React.useState("malappuram");
-  const [panKind, setPanKind] =
-    React.useState<PanchayathRecord["kind"]>("Grama Panchayath");
-  const [panFormed, setPanFormed] = React.useState(3);
-  const [panTarget, setPanTarget] = React.useState(5);
 
   // Unit Templates (Committee Poster + Affiliation Certificate)
   const [unitTemplatesForm, setUnitTemplatesForm] =
@@ -308,17 +305,6 @@ export default function AdminDashboardPage() {
   const [certTplDataUrl, setCertTplDataUrl] = React.useState<
     string | undefined
   >();
-
-  // Unit Conference form state
-  const [ucName, setUcName] = React.useState("");
-  const [ucConstituency, setUcConstituency] = React.useState("Malappuram");
-  const [ucWing, setUcWing] = React.useState<
-    "College" | "Higher Secondary" | "Haritha"
-  >("College");
-  const [ucDelegates, setUcDelegates] = React.useState(125);
-  const [ucPresident, setUcPresident] = React.useState("");
-  const [ucSecretary, setUcSecretary] = React.useState("");
-  const [ucPhotoData, setUcPhotoData] = React.useState<string | undefined>();
 
   // Constituency Portal Accounts state
   const [orgAccounts, setOrgAccounts] = React.useState<PublicOrgAccount[]>([]);
@@ -455,6 +441,9 @@ export default function AdminDashboardPage() {
     }
     setCms(payload as CmsSnapshot);
     setAboutForm(payload.about);
+    if (payload.unitTemplates) {
+      setUnitTemplatesForm(payload.unitTemplates);
+    }
     notify("ok", successText);
     return payload as CmsSnapshot;
   };
@@ -863,42 +852,6 @@ export default function AdminDashboardPage() {
     }
   };
 
-  const handleCreateConstituency = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const ok = await postCms(
-      "constituency",
-      {
-        name: newConstName,
-        zone: "Central",
-        charteredUnits: 0,
-        targetUnits: newConstTarget,
-      },
-      undefined,
-      `Saved constituency ${newConstName}.`,
-    );
-    if (ok) setNewConstName("");
-  };
-
-  const handleSavePanchayath = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const constObj = cms?.constituencies.find((c) => c.id === panConstId);
-    const ok = await postCms(
-      "panchayath",
-      {
-        constituencyId: panConstId,
-        constituencyName: constObj?.name || "Malappuram",
-        name: panName,
-        kind: panKind,
-        formedUnits: panFormed,
-        targetUnits: panTarget,
-        activeCampuses: Math.max(1, panFormed + 1),
-      },
-      undefined,
-      `Saved local body ${panName}.`,
-    );
-    if (ok) setPanName("");
-  };
-
   const stepPanchayath = async (p: PanchayathRecord, delta: number) => {
     await postCms(
       "panchayath",
@@ -909,34 +862,6 @@ export default function AdminDashboardPage() {
       undefined,
       `Updated ${p.name} unit count.`,
     );
-  };
-
-  const handleSaveConference = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const constObj = cms?.constituencies.find(
-      (c) => c.name === ucConstituency,
-    );
-    const ok = await postCms(
-      "unitConference",
-      {
-        unitName: ucName,
-        constituency: ucConstituency,
-        zone: constObj?.zone || "Central",
-        wing: ucWing,
-        date: "14 Dec 2026",
-        delegates: ucDelegates,
-        president: ucPresident,
-        secretary: ucSecretary,
-      },
-      ucPhotoData,
-      `Logged unit conference for ${ucName}.`,
-    );
-    if (ok) {
-      setUcName("");
-      setUcPresident("");
-      setUcSecretary("");
-      setUcPhotoData(undefined);
-    }
   };
 
   const handleSaveUnitTemplates = async (e: React.FormEvent) => {
@@ -1117,20 +1042,21 @@ export default function AdminDashboardPage() {
   ];
 
   return (
-    <div className="min-h-dvh bg-[#f8fafc] text-[#0f172a]">
+    <div className="min-h-dvh bg-[#f4f8f5] bg-[radial-gradient(ellipse_at_top,_rgba(5,96,55,0.09),_transparent_55%)] text-[#0f172a]">
       {/* Admin Top Status Strip */}
-      <div className="border-b border-slate-200 bg-white px-5 py-4 sm:px-8">
+      <div className="border-b border-emerald-950/10 bg-white/95 px-4 py-4 backdrop-blur-xs sm:px-8">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-[#056037]/10 text-[#056037]">
-              <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+            <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-[#056037]/10 p-1.5">
+              <MsfEmblem className="h-7 w-7" />
             </span>
             <div>
-              <h1 className="font-display text-xl font-extrabold sm:text-2xl">
+              <h1 className="font-display text-xl font-extrabold tracking-tight sm:text-2xl">
                 MSF Malappuram Command &amp; CMS
               </h1>
-              <p className="font-mono text-[11px] text-slate-500">
-                SQLite Database Active (data/msf-cms.db) · Signed in as{" "}
+              <p className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-slate-500">
+                <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" />
+                <span>Database Active · Signed in as</span>
                 <strong className="text-slate-700">{sessionEmail}</strong>
               </p>
             </div>
@@ -1140,14 +1066,17 @@ export default function AdminDashboardPage() {
             <Button
               asChild
               variant="outline"
-              className="h-auto rounded-full border-slate-300 px-4 py-2 text-xs font-semibold hover:bg-slate-100"
+              className="h-auto rounded-full border-slate-200 bg-white px-4 py-2 text-xs font-semibold hover:bg-slate-50"
             >
-              <Link href="/">View Public Site</Link>
+              <Link href="/" className="inline-flex items-center gap-1.5">
+                <span>View Public Site</span>
+                <ExternalLink className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+              </Link>
             </Button>
             <Button
               type="button"
               onClick={handleLogout}
-              className="h-auto rounded-full bg-[#161616] px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
+              className="h-auto rounded-full bg-[#056037] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#044d2c]"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Sign Out</span>
@@ -1168,7 +1097,7 @@ export default function AdminDashboardPage() {
                 <TabsTrigger
                   key={item.id}
                   value={item.id}
-                  className="h-auto flex-none rounded-full border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-bold text-slate-600 shadow-none hover:bg-slate-100 hover:text-slate-900 data-[state=active]:border-[#056037] data-[state=active]:bg-[#056037] data-[state=active]:text-white data-[state=active]:shadow-xs"
+                  className="h-auto flex-none rounded-full border border-slate-200/90 bg-white px-4 py-2 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-slate-900 data-[state=active]:border-[#056037] data-[state=active]:bg-[#056037] data-[state=active]:text-white data-[state=active]:shadow-xs"
                 >
                   <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{item.label}</span>
@@ -1202,113 +1131,119 @@ export default function AdminDashboardPage() {
           <>
             {/* TAB 1: VISUALIZATION DASHBOARDS */}
             {tab === "dashboard" && (
-              <div className="space-y-8">
-                {/* KPI Cards */}
+              <div className="space-y-6">
+                {/* Pastel-Icon KPI Cards */}
                 <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                  <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-5 shadow-none">
-                    <span className="font-mono text-[11px] font-semibold uppercase text-slate-500">
-                      Unit Campaign
-                    </span>
-                    <p className="mt-1 font-display text-3xl font-extrabold text-[#056037]">
-                      {totalChartered}{" "}
-                      <span className="text-base font-normal text-slate-500">
-                        / {totalTarget}
-                      </span>
-                    </p>
-                    <p className="mt-1 text-xs text-slate-500">
-                      Chartered campus &amp; ward units
-                    </p>
-                  </Card>
+                  <OrgKpiCard
+                    tone="emerald"
+                    icon={<Megaphone className="h-4 w-4 sm:h-5 sm:w-5" />}
+                    label="Unit Campaign"
+                    value={totalChartered}
+                    denominator={totalTarget}
+                    helper="Chartered campus & ward units"
+                  />
 
-                  <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-5 shadow-none">
-                    <span className="font-mono text-[11px] font-semibold uppercase text-slate-500">
-                      Constituencies &amp; Bodies
-                    </span>
-                    <p className="mt-1 font-display text-3xl font-extrabold text-[#0f172a]">
-                      {cms.constituencies.length}{" "}
-                      <span className="text-base font-normal text-slate-500">
-                        · {cms.panchayaths.length} bodies
-                      </span>
-                    </p>
-                    <p className="mt-1 text-xs text-slate-500">
-                      Municipalities &amp; Panchayaths
-                    </p>
-                  </Card>
+                  <OrgKpiCard
+                    tone="indigo"
+                    icon={<Layers className="h-4 w-4 sm:h-5 sm:w-5" />}
+                    label="Constituencies & Bodies"
+                    value={cms.constituencies.length}
+                    denominator={`${cms.panchayaths.length} bodies`}
+                    helper="Municipalities & Panchayaths"
+                  />
 
-                  <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-5 shadow-none">
-                    <span className="font-mono text-[11px] font-semibold uppercase text-slate-500">
-                      Events &amp; Conferences
-                    </span>
-                    <p className="mt-1 font-display text-3xl font-extrabold text-[#1453d4]">
-                      {cms.events.length + cms.unitConferences.length}
-                    </p>
-                    <p className="mt-1 text-xs text-slate-500">
-                      {cms.events.length} events · {cms.unitConferences.length} unit meets
-                    </p>
-                  </Card>
+                  <OrgKpiCard
+                    tone="sky"
+                    icon={<Calendar className="h-4 w-4 sm:h-5 sm:w-5" />}
+                    label="Events & Conferences"
+                    value={cms.events.length + cms.unitConferences.length}
+                    helper={`${cms.events.length} events · ${cms.unitConferences.length} unit meets`}
+                  />
 
-                  <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-5 shadow-none">
-                    <span className="font-mono text-[11px] font-semibold uppercase text-slate-500">
-                      Committee &amp; Media
-                    </span>
-                    <p className="mt-1 font-display text-3xl font-extrabold text-[#0f172a]">
-                      {cms.committeeMembers.length}
-                    </p>
-                    <p className="mt-1 text-xs text-slate-500">
-                      {cms.gallery.length} gallery · {cms.feedPosts.length} posters
-                    </p>
-                  </Card>
+                  <OrgKpiCard
+                    tone="amber"
+                    icon={<Images className="h-4 w-4 sm:h-5 sm:w-5" />}
+                    label="Committee & Media"
+                    value={cms.committeeMembers.length}
+                    helper={`${cms.gallery.length} gallery · ${cms.feedPosts.length} posters`}
+                  />
                 </div>
 
                 {/* Charts Row */}
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                  <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-6 shadow-none lg:col-span-4">
-                    <h2 className="font-display text-xl font-bold">
-                      Campaign Progress
-                    </h2>
-                    <p className="mb-5 text-xs text-slate-500">
-                      Live unit chartering towards district target
-                    </p>
+                  <Card className="gap-0 rounded-3xl border-slate-200/80 bg-white/95 p-6 shadow-[0_2px_12px_rgba(15,23,42,0.03)] lg:col-span-4">
+                    <div className="mb-5 flex items-start gap-3">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-[#056037]">
+                        <Target className="h-4 w-4" aria-hidden="true" />
+                      </span>
+                      <div>
+                        <h2 className="font-display text-lg font-bold sm:text-xl">
+                          Campaign Progress
+                        </h2>
+                        <p className="text-xs text-slate-500">
+                          Live unit chartering towards district target
+                        </p>
+                      </div>
+                    </div>
                     <CampaignDonut formed={totalChartered} target={totalTarget} />
                   </Card>
 
-                  <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-6 shadow-none lg:col-span-4">
-                    <h2 className="font-display text-xl font-bold">
-                      Panchayath &amp; Municipality Status
-                    </h2>
-                    <p className="mb-5 text-xs text-slate-500">
-                      Local body unit progress across Malappuram
-                    </p>
+                  <Card className="gap-0 rounded-3xl border-slate-200/80 bg-white/95 p-6 shadow-[0_2px_12px_rgba(15,23,42,0.03)] lg:col-span-4">
+                    <div className="mb-5 flex items-start gap-3">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-[#056037]">
+                        <Landmark className="h-4 w-4" aria-hidden="true" />
+                      </span>
+                      <div>
+                        <h2 className="font-display text-lg font-bold sm:text-xl">
+                          Panchayath &amp; Municipality Status
+                        </h2>
+                        <p className="text-xs text-slate-500">
+                          Local body unit progress across Malappuram
+                        </p>
+                      </div>
+                    </div>
                     <PanchayathStatusBars panchayaths={cms.panchayaths} />
                   </Card>
 
-                  <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-6 shadow-none lg:col-span-4">
-                    <h2 className="font-display text-xl font-bold">
-                      Event Statistics
-                    </h2>
-                    <p className="mb-5 text-xs text-slate-500">
-                      Delegate outreach &amp; media documentation
-                    </p>
+                  <Card className="gap-0 rounded-3xl border-slate-200/80 bg-white/95 p-6 shadow-[0_2px_12px_rgba(15,23,42,0.03)] lg:col-span-4">
+                    <div className="mb-5 flex items-start gap-3">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-[#056037]">
+                        <BarChart3 className="h-4 w-4" aria-hidden="true" />
+                      </span>
+                      <div>
+                        <h2 className="font-display text-lg font-bold sm:text-xl">
+                          Event Statistics
+                        </h2>
+                        <p className="text-xs text-slate-500">
+                          Delegate outreach &amp; media documentation
+                        </p>
+                      </div>
+                    </div>
                     <EventStatsChart events={cms.events} />
                   </Card>
                 </div>
 
                 {/* Constituency Heatmap Grid */}
-                <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-6 shadow-none">
+                <Card className="gap-0 rounded-3xl border-slate-200/80 bg-white/95 p-6 shadow-[0_2px_12px_rgba(15,23,42,0.03)]">
                   <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <h2 className="font-display text-xl font-bold">
-                        Constituency Performance Comparison
-                      </h2>
-                      <p className="text-xs text-slate-500">
-                        Ranked by unit formation percentage across Malappuram
-                      </p>
+                    <div className="flex items-start gap-3">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-[#056037]">
+                        <BarChart3 className="h-4 w-4" aria-hidden="true" />
+                      </span>
+                      <div>
+                        <h2 className="font-display text-lg font-bold sm:text-xl">
+                          Constituency Performance Comparison
+                        </h2>
+                        <p className="text-xs text-slate-500">
+                          Ranked by unit formation percentage across Malappuram
+                        </p>
+                      </div>
                     </div>
                     <Button
                       type="button"
                       variant="secondary"
                       onClick={() => setTab("units")}
-                      className="h-auto rounded-full bg-slate-100 px-4 py-2 text-xs font-bold text-[#0f172a] hover:bg-slate-200"
+                      className="h-auto rounded-full bg-emerald-50 px-4 py-2 text-xs font-bold text-[#056037] hover:bg-emerald-100"
                     >
                       Manage Panchayaths &rarr;
                     </Button>
@@ -2853,386 +2788,16 @@ export default function AdminDashboardPage() {
                   </div>
                 </Card>
 
-                {/* Admin Template Upload: Committee Poster & Affiliation Certificate */}
-                <Card className="gap-5 rounded-3xl border-slate-200 bg-white p-6 shadow-none">
-                  <div className="flex flex-wrap items-start justify-between gap-4">
-                    <div>
-                      <h2 className="inline-flex items-center gap-2 font-display text-xl font-bold">
-                        <Award className="h-5 w-5 text-[#056037]" />
-                        <span>
-                          Unit Committee Poster &amp; Affiliation Certificate Templates
-                        </span>
-                      </h2>
-                      <p className="mt-1 text-xs text-slate-500">
-                        Upload official background templates used when units submit a conference and download their Committee Poster or Affiliation Certificate.
-                      </p>
-                    </div>
-                  </div>
-
-                  <form
-                    onSubmit={handleSaveUnitTemplates}
-                    className="grid grid-cols-1 gap-5 lg:grid-cols-12"
-                  >
-                    {/* Poster Template */}
-                    <Card className="gap-3 rounded-2xl border-slate-200 bg-slate-50/70 p-4 shadow-none lg:col-span-4">
-                      <div className="flex items-center justify-between">
-                        <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#056037]">
-                          Committee Poster Template (4:5)
-                        </span>
-                        <label
-                          htmlFor="tpl-poster-file"
-                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#161616] px-3 py-1 text-[11px] font-bold text-white hover:bg-slate-800"
-                        >
-                          <Upload className="h-3 w-3" />
-                          <span>
-                            {posterTplDataUrl || unitTemplatesForm.posterTemplateSrc
-                              ? "Change Template"
-                              : "Upload Poster"}
-                          </span>
-                        </label>
-                        <input
-                          id="tpl-poster-file"
-                          type="file"
-                          accept="image/*"
-                          onChange={async (e) => {
-                            const f = e.target.files?.[0];
-                            if (f) setPosterTplDataUrl(await fileToDataUrl(f));
-                          }}
-                          className="sr-only"
-                        />
-                      </div>
-
-                      {posterTplDataUrl || unitTemplatesForm.posterTemplateSrc ? (
-                        <img
-                          src={
-                            posterTplDataUrl ||
-                            unitTemplatesForm.posterTemplateSrc
-                          }
-                          alt="Unit committee poster template preview"
-                          className="aspect-[4/5] w-28 rounded-xl border border-slate-200 object-cover"
-                        />
-                      ) : (
-                        <p className="text-[11px] text-slate-500">
-                          No custom poster template uploaded yet (uses clean default MSF emerald poster layout).
-                        </p>
-                      )}
-                    </Card>
-
-                    {/* Affiliation Certificate Template */}
-                    <Card className="gap-3 rounded-2xl border-slate-200 bg-slate-50/70 p-4 shadow-none lg:col-span-4">
-                      <div className="flex items-center justify-between">
-                        <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#1453d4]">
-                          Affiliation Certificate Template (A4)
-                        </span>
-                        <label
-                          htmlFor="tpl-cert-file"
-                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#161616] px-3 py-1 text-[11px] font-bold text-white hover:bg-slate-800"
-                        >
-                          <Upload className="h-3 w-3" />
-                          <span>
-                            {certTplDataUrl ||
-                            unitTemplatesForm.certificateTemplateSrc
-                              ? "Change Template"
-                              : "Upload Certificate"}
-                          </span>
-                        </label>
-                        <input
-                          id="tpl-cert-file"
-                          type="file"
-                          accept="image/*"
-                          onChange={async (e) => {
-                            const f = e.target.files?.[0];
-                            if (f) setCertTplDataUrl(await fileToDataUrl(f));
-                          }}
-                          className="sr-only"
-                        />
-                      </div>
-
-                      {certTplDataUrl ||
-                      unitTemplatesForm.certificateTemplateSrc ? (
-                        <img
-                          src={
-                            certTplDataUrl ||
-                            unitTemplatesForm.certificateTemplateSrc
-                          }
-                          alt="Affiliation certificate template preview"
-                          className="aspect-[16/11] w-36 rounded-xl border border-slate-200 object-cover"
-                        />
-                      ) : (
-                        <p className="text-[11px] text-slate-500">
-                          No custom certificate background uploaded yet (uses ceremonial MSF certificate border frame).
-                        </p>
-                      )}
-                    </Card>
-
-                    {/* Signatories & Save */}
-                    <Card className="justify-between gap-3 rounded-2xl border-slate-200 bg-slate-50/70 p-4 shadow-none lg:col-span-4">
-                      <div className="space-y-2.5">
-                        <div>
-                          <Label className="text-[11px] font-bold">
-                            District President Signatory
-                          </Label>
-                          <Input
-                            type="text"
-                            value={unitTemplatesForm.districtPresidentName ?? ""}
-                            onChange={(e) =>
-                              setUnitTemplatesForm({
-                                ...unitTemplatesForm,
-                                districtPresidentName: e.target.value,
-                              })
-                            }
-                            placeholder="District President Name"
-                            className="mt-1 h-auto rounded-xl border-slate-300 bg-white px-3 py-1.5 text-xs"
-                          />
-                        </div>
-                        <div>
-                          <Label className="text-[11px] font-bold">
-                            District General Secretary Signatory
-                          </Label>
-                          <Input
-                            type="text"
-                            value={unitTemplatesForm.districtSecretaryName ?? ""}
-                            onChange={(e) =>
-                              setUnitTemplatesForm({
-                                ...unitTemplatesForm,
-                                districtSecretaryName: e.target.value,
-                              })
-                            }
-                            placeholder="District General Secretary Name"
-                            className="mt-1 h-auto rounded-xl border-slate-300 bg-white px-3 py-1.5 text-xs"
-                          />
-                        </div>
-                      </div>
-
-                      <Button
-                        type="submit"
-                        className="h-auto w-full rounded-full bg-[#056037] py-2.5 text-xs font-bold text-white hover:bg-[#0a7f4b]"
-                      >
-                        Save Document Templates
-                      </Button>
-                    </Card>
-                  </form>
-                </Card>
-
-                <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-                  {/* Create Constituency */}
-                  <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-6 shadow-none">
-                    <h2 className="font-display text-xl font-bold">
-                      Create Constituency
-                    </h2>
-                    <form
-                      onSubmit={handleCreateConstituency}
-                      className="mt-4 space-y-3"
-                    >
-                      <Input
-                        type="text"
-                        required
-                        value={newConstName}
-                        onChange={(e) => setNewConstName(e.target.value)}
-                        placeholder="Constituency Name"
-                        className="h-auto rounded-xl border-slate-300 px-3 py-2 text-sm"
-                      />
-                      <div>
-                        <Label className="mb-1 text-xs font-bold text-slate-600">
-                          Target Units
-                        </Label>
-                        <Input
-                          type="number"
-                          min={1}
-                          value={newConstTarget}
-                          onChange={(e) =>
-                            setNewConstTarget(Number(e.target.value))
-                          }
-                          placeholder="Target units"
-                          className="h-auto rounded-xl border-slate-300 px-3 py-2 text-sm"
-                        />
-                      </div>
-                      <Button
-                        type="submit"
-                        className="h-auto w-full rounded-full bg-[#056037] py-2.5 text-xs font-bold text-white hover:bg-[#0a7f4b]"
-                      >
-                        Save Constituency
-                      </Button>
-                    </form>
-                  </Card>
-
-                  {/* Add Panchayath / Municipality */}
-                  <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-6 shadow-none">
-                    <h2 className="font-display text-xl font-bold">
-                      Add Panchayath / Municipality
-                    </h2>
-                    <form
-                      onSubmit={handleSavePanchayath}
-                      className="mt-4 space-y-3"
-                    >
-                      <select
-                        value={panConstId}
-                        onChange={(e) => setPanConstId(e.target.value)}
-                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                      >
-                        {cms.constituencies.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </select>
-
-                      <div className="grid grid-cols-2 gap-2">
-                        <Input
-                          type="text"
-                          required
-                          value={panName}
-                          onChange={(e) => setPanName(e.target.value)}
-                          placeholder="Local body name"
-                          className="h-auto rounded-xl border-slate-300 px-3 py-2 text-sm"
-                        />
-                        <select
-                          value={panKind}
-                          onChange={(e) =>
-                            setPanKind(
-                              e.target.value as PanchayathRecord["kind"],
-                            )
-                          }
-                          className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                        >
-                          <option value="Grama Panchayath">
-                            Grama Panchayath
-                          </option>
-                          <option value="Municipality">Municipality</option>
-                        </select>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2">
-                        <Input
-                          type="number"
-                          min={0}
-                          value={panFormed}
-                          onChange={(e) => setPanFormed(Number(e.target.value))}
-                          placeholder="Formed"
-                          className="h-auto rounded-xl border-slate-300 px-3 py-2 text-sm"
-                        />
-                        <Input
-                          type="number"
-                          min={1}
-                          value={panTarget}
-                          onChange={(e) => setPanTarget(Number(e.target.value))}
-                          placeholder="Target"
-                          className="h-auto rounded-xl border-slate-300 px-3 py-2 text-sm"
-                        />
-                      </div>
-
-                      <Button
-                        type="submit"
-                        className="h-auto w-full rounded-full bg-[#161616] py-2.5 text-xs font-bold text-white hover:bg-slate-800"
-                      >
-                        Add Local Body
-                      </Button>
-                    </form>
-                  </Card>
-
-                  {/* Log Unit Conference */}
-                  <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-6 shadow-none">
-                    <h2 className="font-display text-xl font-bold">
-                      Log Unit Conference
-                    </h2>
-                    <form
-                      onSubmit={handleSaveConference}
-                      className="mt-4 space-y-3"
-                    >
-                      <Input
-                        type="text"
-                        required
-                        value={ucName}
-                        onChange={(e) => setUcName(e.target.value)}
-                        placeholder="Unit / Campus Name"
-                        className="h-auto rounded-xl border-slate-300 px-3 py-2 text-sm"
-                      />
-                      <div className="grid grid-cols-2 gap-2">
-                        <select
-                          value={ucConstituency}
-                          onChange={(e) => setUcConstituency(e.target.value)}
-                          className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                        >
-                          {cms.constituencies.map((c) => (
-                            <option key={c.id} value={c.name}>
-                              {c.name}
-                            </option>
-                          ))}
-                        </select>
-                        <select
-                          value={ucWing}
-                          onChange={(e) =>
-                            setUcWing(
-                              e.target.value as
-                                | "College"
-                                | "Higher Secondary"
-                                | "Haritha",
-                            )
-                          }
-                          className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                        >
-                          <option value="College">College</option>
-                          <option value="Higher Secondary">
-                            Higher Secondary
-                          </option>
-                          <option value="Haritha">Haritha</option>
-                        </select>
-                      </div>
-                      <div className="grid grid-cols-3 gap-2">
-                        <Input
-                          type="text"
-                          required
-                          value={ucPresident}
-                          onChange={(e) => setUcPresident(e.target.value)}
-                          placeholder="President"
-                          className="h-auto rounded-xl border-slate-300 px-2.5 py-2 text-xs"
-                        />
-                        <Input
-                          type="text"
-                          required
-                          value={ucSecretary}
-                          onChange={(e) => setUcSecretary(e.target.value)}
-                          placeholder="Secretary"
-                          className="h-auto rounded-xl border-slate-300 px-2.5 py-2 text-xs"
-                        />
-                        <Input
-                          type="number"
-                          min={10}
-                          value={ucDelegates}
-                          onChange={(e) =>
-                            setUcDelegates(Number(e.target.value))
-                          }
-                          className="h-auto rounded-xl border-slate-300 px-2.5 py-2 text-xs"
-                        />
-                      </div>
-                      <div className="flex items-center justify-between gap-2">
-                        <label
-                          htmlFor="uc-photo"
-                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-300 px-3 py-1.5 text-xs font-semibold"
-                        >
-                          <Upload className="h-3 w-3" />
-                          <span>{ucPhotoData ? "Photo ✓" : "Upload Photo"}</span>
-                        </label>
-                        <input
-                          id="uc-photo"
-                          type="file"
-                          accept="image/*"
-                          onChange={async (e) => {
-                            const f = e.target.files?.[0];
-                            if (f) setUcPhotoData(await fileToDataUrl(f));
-                          }}
-                          className="sr-only"
-                        />
-                        <Button
-                          type="submit"
-                          className="h-auto rounded-full bg-[#1453d4] px-4 py-2 text-xs font-bold text-white hover:bg-[#1e40af]"
-                        >
-                          Publish Conference
-                        </Button>
-                      </div>
-                    </form>
-                  </Card>
-                </div>
+                {/* Admin Visual Template Studio: Committee Poster & Affiliation Certificate */}
+                <UnitTemplateEditor
+                  value={unitTemplatesForm}
+                  posterPreviewDataUrl={posterTplDataUrl}
+                  certificatePreviewDataUrl={certTplDataUrl}
+                  onChange={setUnitTemplatesForm}
+                  onPosterUpload={setPosterTplDataUrl}
+                  onCertificateUpload={setCertTplDataUrl}
+                  onSubmit={handleSaveUnitTemplates}
+                />
 
                 {/* Panchayath & Unit Performance Monitor Table */}
                 <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-6 shadow-none">

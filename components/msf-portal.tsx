@@ -19,6 +19,7 @@ import {
   DISTRICT_ARCHIVE_LEADERS,
   DISTRICT_METRICS,
   EVENTS_DATA,
+  formatCampaignProgress,
   INSTAGRAM_HANDLE,
   INSTAGRAM_POSTS,
   INSTAGRAM_URL,
@@ -139,33 +140,55 @@ export function MsfPortal({
   };
 
   React.useEffect(() => {
-    let active = true;
-    if (!initialCms) {
-      fetch("/api/cms", { cache: "no-store" })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((cms) => {
-          if (!active || !cms) return;
-          if (cms.about) {
-            setAboutData(cms.about);
-            if (cms.about.unitCampaignTarget) {
-              setUnitTarget(Number(cms.about.unitCampaignTarget));
-            }
-          }
-          if (Array.isArray(cms.constituencies)) {
-            const total = (
-              cms.constituencies as Array<{ charteredUnits?: number }>
-            ).reduce((sum, c) => sum + Number(c.charteredUnits ?? 0), 0);
-            setFormedUnits(total);
-          }
-          if (Array.isArray(cms.events)) {
-            setEventsList(cms.events);
-          }
-          if (Array.isArray(cms.feedPosts)) {
-            setIgPosts(cms.feedPosts);
-          }
-        })
-        .catch(() => { });
+    if (!initialCms) return;
+    if (initialCms.about) {
+      setAboutData(initialCms.about);
+      if (initialCms.about.unitCampaignTarget) {
+        setUnitTarget(Number(initialCms.about.unitCampaignTarget));
+      }
     }
+    if (Array.isArray(initialCms.constituencies)) {
+      setFormedUnits(
+        initialCms.constituencies.reduce(
+          (sum, c) => sum + Number(c.charteredUnits ?? 0),
+          0,
+        ),
+      );
+    }
+    if (Array.isArray(initialCms.events)) {
+      setEventsList(initialCms.events);
+    }
+    if (Array.isArray(initialCms.feedPosts)) {
+      setIgPosts(initialCms.feedPosts);
+    }
+  }, [initialCms]);
+
+  React.useEffect(() => {
+    let active = true;
+    fetch("/api/cms", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((cms) => {
+        if (!active || !cms) return;
+        if (cms.about) {
+          setAboutData(cms.about);
+          if (cms.about.unitCampaignTarget) {
+            setUnitTarget(Number(cms.about.unitCampaignTarget));
+          }
+        }
+        if (Array.isArray(cms.constituencies)) {
+          const total = (
+            cms.constituencies as Array<{ charteredUnits?: number }>
+          ).reduce((sum, c) => sum + Number(c.charteredUnits ?? 0), 0);
+          setFormedUnits(total);
+        }
+        if (Array.isArray(cms.events)) {
+          setEventsList(cms.events);
+        }
+        if (Array.isArray(cms.feedPosts)) {
+          setIgPosts(cms.feedPosts);
+        }
+      })
+      .catch(() => {});
 
     fetch("/api/instagram")
       .then((res) => (res.ok ? res.json() : null))
@@ -523,26 +546,25 @@ export function MsfPortal({
                 </p>
               </div>
 
-              <Card className="w-full max-w-md gap-0 rounded-2xl border-[1.5px] border-[#141414] bg-white px-5 py-3 shadow-2xs">
-                <div className="flex items-center justify-between text-xs font-bold text-[#141414]">
-                  <span>District Unit Campaign</span>
-                  <span>
-                    {unitTarget > 0
-                      ? Math.min(100, Math.round((formedUnits / unitTarget) * 100))
-                      : 0}
-                    % Formed
-                  </span>
-                </div>
-                <Progress
-                  aria-label="District unit campaign progress"
-                  value={
-                    unitTarget > 0
-                      ? Math.min(100, Math.round((formedUnits / unitTarget) * 100))
-                      : 0
-                  }
-                  className="mt-2 h-3 bg-slate-200 [&>[data-slot=progress-indicator]]:rounded-full [&>[data-slot=progress-indicator]]:bg-[#e1341e]"
-                />
-              </Card>
+              {(() => {
+                const { label, barValue } = formatCampaignProgress(
+                  formedUnits,
+                  unitTarget,
+                );
+                return (
+                  <Card className="w-full max-w-md gap-0 rounded-2xl border-[1.5px] border-[#141414] bg-white px-5 py-3 shadow-2xs">
+                    <div className="flex items-center justify-between text-xs font-bold text-[#141414]">
+                      <span>District Unit Campaign</span>
+                      <span>{label}% Formed</span>
+                    </div>
+                    <Progress
+                      aria-label="District unit campaign progress"
+                      value={barValue}
+                      className="mt-2 h-3 bg-slate-200 [&>[data-slot=progress-indicator]]:rounded-full [&>[data-slot=progress-indicator]]:bg-[#e1341e]"
+                    />
+                  </Card>
+                );
+              })()}
 
               {renderConfiguredCta(
                 aboutData.campaignCtaLabel?.trim() || "Explore Unit Tally",

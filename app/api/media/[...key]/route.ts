@@ -10,6 +10,7 @@ const ALLOWED_PREFIXES = new Set([
   "gallery",
   "units",
   "hero",
+  "templates",
 ]);
 
 function inferContentType(fileName: string): string {

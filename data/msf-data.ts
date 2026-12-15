@@ -113,6 +113,48 @@ export interface UnitCommitteeMemberInput {
   photoSrc?: string;
 }
 
+export type TemplateFontKey =
+  | "anek-malayalam"
+  | "gilroy"
+  | "vaaka"
+  | "mono"
+  | "sans";
+
+export interface TemplateImageBoxConfig {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  radius: number;
+  visible?: boolean;
+}
+
+export interface TemplateTextFieldConfig {
+  id: string;
+  label: string;
+  x: number;
+  y: number;
+  fontSize: number;
+  lineHeight?: number;
+  fontFamily: TemplateFontKey;
+  fontWeight: "300" | "400" | "500" | "600" | "700" | "800";
+  color: string;
+  align: "left" | "center" | "right";
+  visible: boolean;
+}
+
+export interface PosterLayoutConfig {
+  presidentPhoto: TemplateImageBoxConfig;
+  secretaryPhoto: TemplateImageBoxConfig;
+  treasurerPhoto: TemplateImageBoxConfig;
+  fields: TemplateTextFieldConfig[];
+}
+
+export interface CertificateLayoutConfig {
+  qrBox: TemplateImageBoxConfig;
+  fields: TemplateTextFieldConfig[];
+}
+
 export interface UnitTemplateSettings {
   posterTemplateSrc?: string;
   certificateTemplateSrc?: string;
@@ -120,6 +162,8 @@ export interface UnitTemplateSettings {
   districtSecretaryName?: string;
   posterAccentColor?: string;
   certificateAccentColor?: string;
+  posterLayout?: PosterLayoutConfig;
+  certificateLayout?: CertificateLayoutConfig;
 }
 
 export interface UnitConferenceItem {
@@ -309,3 +353,27 @@ export const STAMP_PALETTE = [
   "#6d28d9",
   "#ea580c",
 ] as const;
+
+/**
+ * Formats small early-campaign percentages (e.g. 1 / 2000 = 0.05%) without rounding down to 0%,
+ * and provides a minimum visible indicator width whenever at least one unit is formed.
+ */
+export function formatCampaignProgress(
+  formed: number,
+  target: number,
+): { label: string; barValue: number } {
+  if (target <= 0 || formed <= 0) {
+    return { label: "0", barValue: 0 };
+  }
+  const pct = Math.min(100, (formed / target) * 100);
+  const label =
+    pct < 0.1
+      ? pct.toFixed(2)
+      : pct < 10
+        ? pct.toFixed(1).replace(/\.0$/, "")
+        : String(Math.round(pct));
+  return {
+    label,
+    barValue: Math.max(2, Math.round(pct * 100) / 100),
+  };
+}

@@ -1,7 +1,17 @@
+import QRCode from "qrcode";
 import type {
+  TemplateImageBoxConfig,
+  TemplateTextFieldConfig,
   UnitConferenceItem,
   UnitTemplateSettings,
 } from "@/data/msf-data";
+import {
+  buildCanvasFont,
+  getUnitQrPayload,
+  resolveCertificateLayout,
+  resolveFieldSampleOrLiveText,
+  resolvePosterLayout,
+} from "@/lib/unit-template-defaults";
 
 async function loadImageSafe(src?: string): Promise<HTMLImageElement | null> {
   if (!src) return null;
@@ -34,6 +44,39 @@ async function loadImageSafe(src?: string): Promise<HTMLImageElement | null> {
   }
 }
 
+async function generateQrImage(payload: string): Promise<HTMLImageElement | null> {
+  try {
+    const dataUrl = await QRCode.toDataURL(payload, {
+      width: 440,
+      margin: 1,
+      errorCorrectionLevel: "M",
+      color: {
+        dark: "#0f172a",
+        light: "#ffffff",
+      },
+    });
+    return loadImageSafe(dataUrl);
+  } catch {
+    return null;
+  }
+}
+
+async function ensureFontsLoaded(fields: TemplateTextFieldConfig[]): Promise<void> {
+  if (typeof document === "undefined" || !("fonts" in document)) return;
+  try {
+    await document.fonts.ready;
+    await Promise.all(
+      fields.map((f) =>
+        document.fonts
+          .load(buildCanvasFont(f.fontWeight, 32, f.fontFamily))
+          .catch(() => []),
+      ),
+    );
+  } catch {
+    // Fallback gracefully if FontFaceSet check fails
+  }
+}
+
 function drawCoverImage(
   ctx: CanvasRenderingContext2D,
   img: HTMLImageElement,
@@ -58,11 +101,12 @@ function drawRoundedRect(
   h: number,
   r: number,
 ) {
+  const clampedR = Math.min(Math.max(0, r), Math.min(w, h) / 2);
   ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r);
+  ctx.roundRect(x, y, w, h, clampedR);
 }
 
-function wrapCenteredLines(
+function wrapLinesForWidth(
   ctx: CanvasRenderingContext2D,
   text: string,
   maxWidth: number,
@@ -114,6 +158,82 @@ function initialsFrom(name: string): string {
   );
 }
 
+function drawTextField(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  field: TemplateTextFieldConfig,
+  text: string,
+) {
+  if (!field.visible || !text.trim()) return;
+  const px = (field.x / 100) * W;
+  const py = (field.y / 100) * H;
+  const maxWidth =
+    field.align === "center"
+      ? Math.max(240, W * 0.84)
+      : field.align === "left"
+        ? Math.max(200, W - px - 48)
+        : Math.max(200, px - 48);
+
+  ctx.save();
+  ctx.fillStyle = field.color || "#0f172a";
+  ctx.font = buildCanvasFont(field.fontWeight, field.fontSize, field.fontFamily);
+  ctx.textAlign = field.align;
+  ctx.textBaseline = "middle";
+
+  const lines: string[] = [];
+  for (const rawLine of text.split("\n")) {
+    const wrapped = wrapLinesForWidth(ctx, rawLine, maxWidth);
+    if (wrapped.length === 0) continue;
+    lines.push(...wrapped);
+  }
+  const lineH = field.fontSize * (field.lineHeight ?? 1.25);
+  const offsetTop = ((lines.length - 1) * lineH) / 2;
+  lines.forEach((line, idx) => {
+    ctx.fillText(line, px, py - offsetTop + idx * lineH);
+  });
+  ctx.restore();
+}
+
+function drawPortraitSlot(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  box: TemplateImageBoxConfig,
+  img: HTMLImageElement | null,
+  fallbackName: string,
+  accentColor: string,
+) {
+  if (box.visible === false) return;
+  const bx = (box.x / 100) * W;
+  const by = (box.y / 100) * H;
+  const bw = (box.w / 100) * W;
+  const bh = (box.h / 100) * H;
+
+  ctx.save();
+  drawRoundedRect(ctx, bx, by, bw, bh, box.radius);
+  ctx.clip();
+  if (img) {
+    drawCoverImage(ctx, img, bx, by, bw, bh);
+  } else {
+    ctx.fillStyle = accentColor;
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = `800 ${Math.max(28, Math.round(bw * 0.28))}px sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(initialsFrom(fallbackName), bx + bw / 2, by + bh / 2);
+  }
+  ctx.restore();
+
+  ctx.save();
+  drawRoundedRect(ctx, bx, by, bw, bh, box.radius);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "rgba(255,255,255,0.85)";
+  ctx.stroke();
+  ctx.restore();
+}
+
 export async function downloadUnitCommitteePoster(
   conference: UnitConferenceItem,
   templates?: UnitTemplateSettings,
@@ -127,17 +247,18 @@ export async function downloadUnitCommitteePoster(
   if (!ctx) return;
 
   const accent = templates?.posterAccentColor || "#056037";
+  const layout = resolvePosterLayout(templates?.posterLayout);
+
   const [bgTemplate, presImg, secImg, treasImg] = await Promise.all([
     loadImageSafe(templates?.posterTemplateSrc),
     loadImageSafe(conference.committee?.president.photoSrc),
     loadImageSafe(conference.committee?.generalSecretary.photoSrc),
     loadImageSafe(conference.committee?.treasurer.photoSrc),
+    ensureFontsLoaded(layout.fields),
   ]);
 
   if (bgTemplate) {
     drawCoverImage(ctx, bgTemplate, 0, 0, W, H);
-    ctx.fillStyle = "rgba(15, 23, 42, 0.35)";
-    ctx.fillRect(0, 0, W, H);
   } else {
     const grad = ctx.createLinearGradient(0, 0, W, H);
     grad.addColorStop(0, "#ffffff");
@@ -150,205 +271,37 @@ export async function downloadUnitCommitteePoster(
     ctx.fillRect(0, 0, W, 22);
     ctx.fillStyle = "#f5cf00";
     ctx.fillRect(0, 22, W, 8);
-  }
 
-  // Main semi-translucent glass editorial sheet over template
-  drawRoundedRect(ctx, 56, 72, W - 112, H - 144, 34);
-  ctx.fillStyle = bgTemplate
-    ? "rgba(255, 255, 255, 0.92)"
-    : "rgba(255, 255, 255, 0.96)";
-  ctx.fill();
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = accent;
-  ctx.stroke();
-
-  // Header Badge
-  drawRoundedRect(ctx, W / 2 - 230, 118, 460, 44, 22);
-  ctx.fillStyle = accent;
-  ctx.fill();
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "700 18px sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText("MSF MALAPPURAM · UNIT COMMITTEE", W / 2, 146);
-
-  // Unit Title
-  ctx.fillStyle = "#0f172a";
-  ctx.font = "800 50px sans-serif";
-  const titleLines = wrapCenteredLines(
-    ctx,
-    conference.unitName.toUpperCase(),
-    W - 200,
-  ).slice(0, 2);
-  titleLines.forEach((line, i) => {
-    ctx.fillText(line, W / 2, 228 + i * 58);
-  });
-
-  // Location & Ward line
-  const placeParts = [
-    conference.wardNo ? `Ward ${conference.wardNo}` : null,
-    conference.panchayath,
-    `${conference.constituency} Constituency`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  ctx.fillStyle = "#475467";
-  ctx.font = "600 24px sans-serif";
-  ctx.fillText(placeParts, W / 2, 228 + titleLines.length * 58 + 10);
-
-  // Divider
-  ctx.fillStyle = "#e2e8f0";
-  ctx.fillRect(120, 390, W - 240, 2);
-
-  // Executive Trio Cards (President, General Secretary, Treasurer)
-  const pres = conference.committee?.president ?? {
-    name: conference.president,
-  };
-  const sec = conference.committee?.generalSecretary ?? {
-    name: conference.secretary,
-  };
-  const treas = conference.committee?.treasurer ?? {
-    name: conference.treasurer || "Treasurer",
-  };
-
-  const trio = [
-    { role: "PRESIDENT", data: pres, img: presImg },
-    { role: "GENERAL SECRETARY", data: sec, img: secImg },
-    { role: "TREASURER", data: treas, img: treasImg },
-  ];
-
-  const cardW = 310;
-  const gap = 36;
-  const startX = (W - (cardW * 3 + gap * 2)) / 2;
-  const cardY = 432;
-  const cardH = 470;
-
-  for (let i = 0; i < trio.length; i++) {
-    const item = trio[i];
-    const x = startX + i * (cardW + gap);
-
-    drawRoundedRect(ctx, x, cardY, cardW, cardH, 24);
-    ctx.fillStyle = "#f8fafc";
+    drawRoundedRect(ctx, 56, 72, W - 112, H - 144, 34);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
     ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = "#e2e8f0";
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = accent;
     ctx.stroke();
 
-    // Photo frame
-    const imgSize = 216;
-    const imgX = x + (cardW - imgSize) / 2;
-    const imgY = cardY + 26;
-    ctx.save();
-    drawRoundedRect(ctx, imgX, imgY, imgSize, imgSize + 18, 18);
-    ctx.clip();
-    if (item.img) {
-      drawCoverImage(ctx, item.img, imgX, imgY, imgSize, imgSize + 18);
-    } else {
-      ctx.fillStyle = accent;
-      ctx.fillRect(imgX, imgY, imgSize, imgSize + 18);
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "800 56px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(initialsFrom(item.data.name), x + cardW / 2, imgY + 130);
-    }
-    ctx.restore();
-
-    // Role Pill
-    drawRoundedRect(ctx, x + 28, cardY + 280, cardW - 56, 34, 17);
-    ctx.fillStyle = "#f5cf00";
-    ctx.fill();
-    ctx.fillStyle = "#0f172a";
-    ctx.font = "800 14px sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(item.role, x + cardW / 2, cardY + 302);
-
-    // Name
-    ctx.fillStyle = "#0f172a";
-    ctx.font = "800 22px sans-serif";
-    const nameLines = wrapCenteredLines(ctx, item.data.name, cardW - 32).slice(
-      0,
-      2,
-    );
-    nameLines.forEach((l, li) => {
-      ctx.fillText(l, x + cardW / 2, cardY + 350 + li * 28);
-    });
-
-    // Phone + Blood
-    ctx.fillStyle = "#475467";
-    ctx.font = "600 16px monospace";
-    const subParts = [
-      item.data.phone || "",
-      item.data.bloodGroup ? `Blood: ${item.data.bloodGroup}` : "",
-    ]
-      .filter(Boolean)
-      .join(" · ");
-    if (subParts) {
-      ctx.fillText(subParts, x + cardW / 2, cardY + 432);
-    }
-  }
-
-  // Secondary Office Bearers (Vice Presidents & Joint Secretaries)
-  const vps = conference.committee?.vicePresidents ?? [];
-  const jss = conference.committee?.jointSecretaries ?? [];
-  const colY = 945;
-
-  const renderRosterColumn = (
-    title: string,
-    members: Array<{ name: string; phone?: string; bloodGroup?: string }>,
-    bx: number,
-    bw: number,
-  ) => {
-    drawRoundedRect(ctx, bx, colY, bw, 360, 22);
-    ctx.fillStyle = "#f8fafc";
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = "#e2e8f0";
-    ctx.stroke();
-
-    ctx.textAlign = "left";
+    drawRoundedRect(ctx, W / 2 - 230, 118, 460, 44, 22);
     ctx.fillStyle = accent;
-    ctx.font = "800 18px sans-serif";
-    ctx.fillText(title, bx + 26, colY + 42);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = '700 18px "Anek Malayalam", sans-serif';
+    ctx.textAlign = "center";
+    ctx.fillText("MSF MALAPPURAM · UNIT COMMITTEE", W / 2, 146);
+  }
 
-    if (members.length === 0) {
-      ctx.fillStyle = "#94a3b8";
-      ctx.font = "500 16px sans-serif";
-      ctx.fillText("No additional members listed", bx + 26, colY + 84);
-      return;
-    }
+  const presName = conference.committee?.president.name || conference.president;
+  const secName =
+    conference.committee?.generalSecretary.name || conference.secretary;
+  const treasName =
+    conference.committee?.treasurer.name || conference.treasurer || "Treasurer";
 
-    members.slice(0, 6).forEach((m, idx) => {
-      const ry = colY + 86 + idx * 42;
-      ctx.fillStyle = "#0f172a";
-      ctx.font = "700 18px sans-serif";
-      ctx.fillText(`${idx + 1}. ${m.name}`, bx + 26, ry);
-      const extra = [m.phone, m.bloodGroup].filter(Boolean).join(" · ");
-      if (extra) {
-        ctx.fillStyle = "#64748b";
-        ctx.font = "500 14px monospace";
-        ctx.fillText(extra, bx + 26, ry + 18);
-      }
-    });
-  };
+  drawPortraitSlot(ctx, W, H, layout.presidentPhoto, presImg, presName, accent);
+  drawPortraitSlot(ctx, W, H, layout.secretaryPhoto, secImg, secName, accent);
+  drawPortraitSlot(ctx, W, H, layout.treasurerPhoto, treasImg, treasName, accent);
 
-  renderRosterColumn("VICE PRESIDENTS", vps, 100, 480);
-  renderRosterColumn("JOINT SECRETARIES", jss, W - 580, 480);
-
-  // Footer
-  ctx.fillStyle = "#0f172a";
-  ctx.font = "700 16px monospace";
-  ctx.textAlign = "left";
-  ctx.fillText(
-    `AFFILIATION ID: ${conference.affiliationCode || conference.id.toUpperCase()}`,
-    100,
-    H - 104,
-  );
-  ctx.textAlign = "right";
-  ctx.fillStyle = accent;
-  ctx.fillText(
-    `MSF MALAPPURAM · ${conference.date.toUpperCase()}`,
-    W - 100,
-    H - 104,
-  );
+  for (const field of layout.fields) {
+    const value = resolveFieldSampleOrLiveText(field.id, conference, templates);
+    drawTextField(ctx, W, H, field, value);
+  }
 
   triggerPngDownload(
     canvas,
@@ -369,18 +322,21 @@ export async function downloadAffiliationCertificate(
   if (!ctx) return;
 
   const accent = templates?.certificateAccentColor || "#056037";
-  const bgTemplate = await loadImageSafe(templates?.certificateTemplateSrc);
+  const layout = resolveCertificateLayout(templates?.certificateLayout);
+  const qrPayload = getUnitQrPayload(conference);
+
+  const [bgTemplate, qrImg] = await Promise.all([
+    loadImageSafe(templates?.certificateTemplateSrc),
+    generateQrImage(qrPayload),
+    ensureFontsLoaded(layout.fields),
+  ]);
 
   if (bgTemplate) {
     drawCoverImage(ctx, bgTemplate, 0, 0, W, H);
-    drawRoundedRect(ctx, 90, 90, W - 180, H - 180, 28);
-    ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
-    ctx.fill();
   } else {
     ctx.fillStyle = "#fffdf7";
     ctx.fillRect(0, 0, W, H);
 
-    // Ornate double emerald & gold borders
     ctx.lineWidth = 14;
     ctx.strokeStyle = accent;
     ctx.strokeRect(36, 36, W - 72, H - 72);
@@ -388,182 +344,62 @@ export async function downloadAffiliationCertificate(
     ctx.lineWidth = 4;
     ctx.strokeStyle = "#f5cf00";
     ctx.strokeRect(58, 58, W - 116, H - 116);
-  }
-
-  ctx.textAlign = "center";
-
-  // Top Header
-  ctx.fillStyle = accent;
-  ctx.font = "800 22px monospace";
-  ctx.fillText(
-    "MUSLIM STUDENTS FEDERATION · MALAPPURAM DISTRICT COMMITTEE",
-    W / 2,
-    158,
-  );
-
-  ctx.fillStyle = "#0f172a";
-  ctx.font = "800 54px sans-serif";
-  ctx.fillText("CERTIFICATE OF UNIT AFFILIATION", W / 2, 232);
-
-  // Gold bar underline
-  ctx.fillStyle = "#f5cf00";
-  ctx.fillRect(W / 2 - 140, 254, 280, 6);
-
-  // Reference & Date pill
-  ctx.fillStyle = "#475467";
-  ctx.font = "700 18px monospace";
-  ctx.fillText(
-    `Affiliation Code: ${conference.affiliationCode || conference.id.toUpperCase()}   |   Issued: ${conference.date}`,
-    W / 2,
-    310,
-  );
-
-  // Body Text
-  ctx.fillStyle = "#334155";
-  ctx.font = "500 26px sans-serif";
-  ctx.fillText("This is to certify that the student unit", W / 2, 392);
-
-  ctx.fillStyle = accent;
-  ctx.font = "800 46px sans-serif";
-  const unitLines = wrapCenteredLines(
-    ctx,
-    conference.unitName.toUpperCase(),
-    W - 320,
-  ).slice(0, 2);
-  unitLines.forEach((l, i) => {
-    ctx.fillText(l, W / 2, 464 + i * 56);
-  });
-
-  const locY = 464 + unitLines.length * 56 + 16;
-  const unitPlace = [
-    conference.wardNo ? `Ward No. ${conference.wardNo}` : null,
-    conference.panchayath || null,
-    `${conference.constituency} Constituency`,
-  ]
-    .filter(Boolean)
-    .join(", ");
-
-  ctx.fillStyle = "#0f172a";
-  ctx.font = "700 26px sans-serif";
-  ctx.fillText(unitPlace, W / 2, locY);
-
-  ctx.fillStyle = "#334155";
-  ctx.font = "500 23px sans-serif";
-  ctx.fillText(
-    "has convened its official Unit Conference and is hereby affiliated to",
-    W / 2,
-    locY + 58,
-  );
-  ctx.fillText(
-    "MSF Malappuram District Committee for the 2026–2027 organizational term.",
-    W / 2,
-    locY + 94,
-  );
-
-  // Key Elected Bearers Row
-  const boxY = 700;
-  const bearers = [
-    {
-      role: "President",
-      name: conference.committee?.president.name || conference.president,
-      phone: conference.committee?.president.phone || "",
-    },
-    {
-      role: "General Secretary",
-      name: conference.committee?.generalSecretary.name || conference.secretary,
-      phone: conference.committee?.generalSecretary.phone || "",
-    },
-    {
-      role: "Treasurer",
-      name:
-        conference.committee?.treasurer.name ||
-        conference.treasurer ||
-        "Elected Treasurer",
-      phone: conference.committee?.treasurer.phone || "",
-    },
-  ];
-
-  const bW = 400;
-  const bGap = 40;
-  const bStart = (W - (bW * 3 + bGap * 2)) / 2;
-
-  bearers.forEach((b, i) => {
-    const bx = bStart + i * (bW + bGap);
-    drawRoundedRect(ctx, bx, boxY, bW, 118, 16);
-    ctx.fillStyle = "#f8fafc";
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = "#cbd5e1";
-    ctx.stroke();
 
     ctx.textAlign = "center";
     ctx.fillStyle = accent;
-    ctx.font = "800 14px monospace";
-    ctx.fillText(b.role.toUpperCase(), bx + bW / 2, boxY + 34);
+    ctx.font = '800 22px "JetBrains Mono Variable", monospace';
+    ctx.fillText(
+      "MUSLIM STUDENTS FEDERATION · MALAPPURAM DISTRICT COMMITTEE",
+      W / 2,
+      148,
+    );
 
     ctx.fillStyle = "#0f172a";
-    ctx.font = "800 22px sans-serif";
-    ctx.fillText(b.name, bx + bW / 2, boxY + 70);
+    ctx.font = '800 50px "Anek Malayalam", sans-serif';
+    ctx.fillText("CERTIFICATE OF UNIT AFFILIATION", W / 2, 222);
 
-    if (b.phone) {
-      ctx.fillStyle = "#64748b";
-      ctx.font = "600 14px monospace";
-      ctx.fillText(b.phone, bx + bW / 2, boxY + 98);
-    }
-  });
+    ctx.fillStyle = "#f5cf00";
+    ctx.fillRect(W / 2 - 140, 246, 280, 6);
 
-  // Signatures & Seal
-  const sigY = 960;
-  ctx.strokeStyle = "#0f172a";
-  ctx.lineWidth = 2;
+    ctx.fillStyle = "#334155";
+    ctx.font = '500 24px "Anek Malayalam", sans-serif';
+    ctx.fillText("This is to certify that the student unit", W / 2, 370);
+    ctx.fillText(
+      "has convened its official Unit Conference and is hereby affiliated to MSF Malappuram District Committee.",
+      W / 2,
+      630,
+    );
+  }
 
-  // Left signature
-  ctx.beginPath();
-  ctx.moveTo(220, sigY);
-  ctx.lineTo(520, sigY);
-  ctx.stroke();
-  ctx.textAlign = "center";
-  ctx.fillStyle = "#0f172a";
-  ctx.font = "700 18px sans-serif";
-  ctx.fillText(
-    templates?.districtPresidentName || "District President",
-    370,
-    sigY + 30,
-  );
-  ctx.fillStyle = "#64748b";
-  ctx.font = "600 13px monospace";
-  ctx.fillText("MSF MALAPPURAM DISTRICT COMMITTEE", 370, sigY + 52);
+  for (const field of layout.fields) {
+    const value = resolveFieldSampleOrLiveText(field.id, conference, templates);
+    drawTextField(ctx, W, H, field, value);
+  }
 
-  // Center seal badge
-  ctx.beginPath();
-  ctx.arc(W / 2, sigY - 12, 54, 0, Math.PI * 2);
-  ctx.strokeStyle = accent;
-  ctx.lineWidth = 3;
-  ctx.stroke();
-  ctx.fillStyle = accent;
-  ctx.font = "800 13px monospace";
-  ctx.fillText("OFFICIAL", W / 2, sigY - 18);
-  ctx.fillText("SEAL", W / 2, sigY);
-  ctx.font = "700 10px monospace";
-  ctx.fillText("MSF MLP", W / 2, sigY + 18);
+  // Unique Unit QR Code placed on certificate at configured box & radius
+  if (layout.qrBox.visible !== false && qrImg) {
+    const qx = (layout.qrBox.x / 100) * W;
+    const qy = (layout.qrBox.y / 100) * H;
+    const qw = (layout.qrBox.w / 100) * W;
+    const qh = (layout.qrBox.h / 100) * H;
 
-  // Right signature
-  ctx.beginPath();
-  ctx.moveTo(W - 520, sigY);
-  ctx.lineTo(W - 220, sigY);
-  ctx.strokeStyle = "#0f172a";
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  ctx.fillStyle = "#0f172a";
-  ctx.font = "700 18px sans-serif";
-  ctx.fillText(
-    templates?.districtSecretaryName || "District General Secretary",
-    W - 370,
-    sigY + 30,
-  );
-  ctx.fillStyle = "#64748b";
-  ctx.font = "600 13px monospace";
-  ctx.fillText("MSF MALAPPURAM DISTRICT COMMITTEE", W - 370, sigY + 52);
+    ctx.save();
+    drawRoundedRect(ctx, qx, qy, qw, qh, layout.qrBox.radius);
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+    ctx.clip();
+
+    const pad = Math.max(6, Math.round(Math.min(qw, qh) * 0.06));
+    ctx.drawImage(qrImg, qx + pad, qy + pad, qw - pad * 2, qh - pad * 2);
+    ctx.restore();
+
+    ctx.save();
+    drawRoundedRect(ctx, qx, qy, qw, qh, layout.qrBox.radius);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.stroke();
+    ctx.restore();
+  }
 
   triggerPngDownload(
     canvas,

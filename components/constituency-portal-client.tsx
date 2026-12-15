@@ -16,6 +16,7 @@ import {
   Lock,
   LogOut,
   MapPin,
+  Pencil,
   Plus,
   RotateCcw,
   Trash2,
@@ -31,12 +32,14 @@ import type {
 import {
   CredentialsTableCard,
   OrgCommitteeForm,
+  OrgCommitteeViewer,
   type CommitteeFormSubmitPayload,
 } from "@/components/org-committee-form";
 import {
   OrgKpiCard,
   OrgPortalBanner,
 } from "@/components/org-portal-chrome";
+import { UnitConferenceDetailDialog } from "@/components/unit-conference-detail-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -90,6 +93,10 @@ export function ConstituencyPortalClient() {
   const [activeTab, setActiveTab] = React.useState<
     "reports" | "logins" | "localbodies" | "committee"
   >("reports");
+  const [editingLocalBodies, setEditingLocalBodies] = React.useState(false);
+  const [editingCommittee, setEditingCommittee] = React.useState(false);
+  const [selectedConference, setSelectedConference] =
+    React.useState<UnitConferenceItem | null>(null);
 
   const notify = (kind: "ok" | "err", text: string) => {
     setBanner({ kind, text });
@@ -203,8 +210,12 @@ export function ConstituencyPortalClient() {
       payload as unknown as Record<string, unknown>,
       "Constituency committee saved and synced to the public Committee page.",
     );
-    if (res && !res.snapshot?.account?.setupCompleted) {
-      setSetupStep(2);
+    if (res) {
+      if (!res.snapshot?.account?.setupCompleted) {
+        setSetupStep(2);
+      } else {
+        setEditingCommittee(false);
+      }
     }
   };
 
@@ -215,11 +226,14 @@ export function ConstituencyPortalClient() {
       notify("err", "Add at least one Panchayath or Municipality.");
       return;
     }
-    await postPortal(
+    const res = await postPortal(
       "saveLocalBodies",
       { bodies: cleaned },
       `Saved ${cleaned.length} local bodies under ${snapshot?.account.constituencyName || "constituency"}.`,
     );
+    if (res) {
+      setEditingLocalBodies(false);
+    }
   };
 
   const handleGenerateBulkLocalBodyLogins = async () => {
@@ -922,7 +936,8 @@ export function ConstituencyPortalClient() {
                       {unitConferences.map((uc) => (
                         <Card
                           key={uc.id}
-                          className="gap-3 rounded-2xl border-slate-200 bg-slate-50/70 p-4 shadow-none"
+                          onClick={() => setSelectedConference(uc)}
+                          className="cursor-pointer gap-3 rounded-2xl border-slate-200 bg-slate-50/70 p-4 shadow-none transition hover:border-[#056037]/50 hover:bg-emerald-50/20"
                         >
                           <img
                             src={uc.audiencePhotoSrc || uc.photoSrc}
@@ -1129,154 +1144,258 @@ export function ConstituencyPortalClient() {
                 </Card>
               </TabsContent>
 
-              {/* TAB 3: Add / Edit Local Bodies */}
+              {/* TAB 3: View / Edit Local Bodies */}
               <TabsContent value="localbodies">
-                <Card className="gap-5 rounded-3xl border-slate-200 bg-white p-6 shadow-none">
-                  <form onSubmit={handleSaveLocalBodies} className="space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <h2 className="font-display text-xl font-bold">
-                          Panchayaths &amp; Municipalities
-                        </h2>
-                        <p className="text-xs text-slate-500">
-                          Add new local bodies or adjust target unit counts.
-                        </p>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() =>
-                          setLocalBodiesDraft((prev) => [
-                            ...prev,
-                            {
-                              name: "",
-                              kind: "Grama Panchayath",
-                              targetUnits: 10,
-                            },
-                          ])
-                        }
-                        className="rounded-full"
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                        <span>Add Row</span>
-                      </Button>
-                    </div>
-
-                    <div className="space-y-2.5">
-                      {localBodiesDraft.map((row, idx) => (
-                        <div
-                          key={idx}
-                          className="grid grid-cols-12 items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50/70 p-2.5"
+                <Card className="gap-5 rounded-2xl border-slate-200 bg-white p-4 shadow-none sm:rounded-3xl sm:p-6">
+                  {!editingLocalBodies ? (
+                    <div className="space-y-4">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <h2 className="font-display text-lg font-bold sm:text-xl">
+                            Panchayaths &amp; Municipalities
+                          </h2>
+                          <p className="text-xs text-slate-500">
+                            Registered local bodies under {account.constituencyName} Constituency.
+                          </p>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setLocalBodiesDraft(
+                              panchayaths.length > 0
+                                ? panchayaths.map((p) => ({
+                                    name: p.name,
+                                    kind: p.kind,
+                                    targetUnits: p.targetUnits,
+                                  }))
+                                : [
+                                    {
+                                      name: "",
+                                      kind: "Grama Panchayath",
+                                      targetUnits: 10,
+                                    },
+                                  ],
+                            );
+                            setEditingLocalBodies(true);
+                          }}
+                          className="rounded-full border-slate-300 bg-white text-xs font-bold text-[#111827] hover:border-[#056037] hover:text-[#056037]"
                         >
-                          <Input
-                            type="text"
-                            required
-                            value={row.name}
-                            onChange={(e) =>
-                              setLocalBodiesDraft((prev) =>
-                                prev.map((r, rIdx) =>
-                                  rIdx === idx
-                                    ? { ...r, name: e.target.value }
-                                    : r,
-                                ),
-                              )
-                            }
-                            placeholder="Local body name"
-                            className="col-span-12 h-auto rounded-xl border-slate-300 bg-white px-3 py-2 text-sm sm:col-span-6"
-                          />
-                          <select
-                            value={row.kind}
-                            onChange={(e) =>
-                              setLocalBodiesDraft((prev) =>
-                                prev.map((r, rIdx) =>
-                                  rIdx === idx
-                                    ? {
-                                        ...r,
-                                        kind: e.target.value as
-                                          | "Grama Panchayath"
-                                          | "Municipality",
-                                      }
-                                    : r,
-                                ),
-                              )
-                            }
-                            className="col-span-7 rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs sm:col-span-3 sm:text-sm"
+                          <Pencil className="h-3.5 w-3.5" />
+                          <span>Edit</span>
+                        </Button>
+                      </div>
+
+                      {panchayaths.length === 0 ? (
+                        <p className="rounded-2xl border border-dashed border-slate-200 py-8 text-center text-xs text-slate-500">
+                          No local bodies added yet. Click Edit to add Panchayaths or Municipalities.
+                        </p>
+                      ) : (
+                        <div className="space-y-2">
+                          {panchayaths.map((p) => (
+                            <div
+                              key={p.id}
+                              className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/50 p-3 text-xs"
+                            >
+                              <div className="flex min-w-0 items-center gap-3">
+                                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-[#056037]">
+                                  {p.kind === "Municipality" ? (
+                                    <Landmark className="h-4 w-4" aria-hidden="true" />
+                                  ) : (
+                                    <Compass className="h-4 w-4" aria-hidden="true" />
+                                  )}
+                                </div>
+                                <div className="min-w-0">
+                                  <p className="truncate font-bold text-[#111827]">
+                                    {p.name}
+                                  </p>
+                                  <p className="font-mono text-[10.5px] text-slate-500">
+                                    {p.kind}
+                                  </p>
+                                </div>
+                              </div>
+                              <Badge
+                                variant="secondary"
+                                className="shrink-0 font-mono text-[10.5px] font-semibold"
+                              >
+                                Target: {p.targetUnits}
+                              </Badge>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <form onSubmit={handleSaveLocalBodies} className="space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <h2 className="font-display text-lg font-bold sm:text-xl">
+                            Edit Panchayaths &amp; Municipalities
+                          </h2>
+                          <p className="text-xs text-slate-500">
+                            Add new local bodies or adjust target unit counts.
+                          </p>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            setLocalBodiesDraft((prev) => [
+                              ...prev,
+                              {
+                                name: "",
+                                kind: "Grama Panchayath",
+                                targetUnits: 10,
+                              },
+                            ])
+                          }
+                          className="rounded-full"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          <span>Add Row</span>
+                        </Button>
+                      </div>
+
+                      <div className="space-y-2.5">
+                        {localBodiesDraft.map((row, idx) => (
+                          <div
+                            key={idx}
+                            className="grid grid-cols-12 items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50/70 p-2.5"
                           >
-                            <option value="Grama Panchayath">
-                              Grama Panchayath
-                            </option>
-                            <option value="Municipality">Municipality</option>
-                          </select>
-                          <Input
-                            type="number"
-                            min={1}
-                            value={row.targetUnits}
-                            onChange={(e) =>
-                              setLocalBodiesDraft((prev) =>
-                                prev.map((r, rIdx) =>
-                                  rIdx === idx
-                                    ? {
-                                        ...r,
-                                        targetUnits:
-                                          Number(e.target.value) || 10,
-                                      }
-                                    : r,
-                                ),
-                              )
-                            }
-                            className="col-span-3 h-auto rounded-xl border-slate-300 bg-white px-2.5 py-2 text-xs sm:col-span-2 sm:text-sm"
-                          />
-                          <div className="col-span-2 flex justify-end sm:col-span-1">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon-xs"
-                              disabled={localBodiesDraft.length <= 1}
-                              onClick={() =>
+                            <Input
+                              type="text"
+                              required
+                              value={row.name}
+                              onChange={(e) =>
                                 setLocalBodiesDraft((prev) =>
-                                  prev.filter((_, rIdx) => rIdx !== idx),
+                                  prev.map((r, rIdx) =>
+                                    rIdx === idx
+                                      ? { ...r, name: e.target.value }
+                                      : r,
+                                  ),
                                 )
                               }
-                              className="text-slate-400 hover:text-rose-600"
+                              placeholder="Local body name"
+                              className="col-span-12 h-auto rounded-xl border-slate-300 bg-white px-3 py-2 text-sm sm:col-span-6"
+                            />
+                            <select
+                              value={row.kind}
+                              onChange={(e) =>
+                                setLocalBodiesDraft((prev) =>
+                                  prev.map((r, rIdx) =>
+                                    rIdx === idx
+                                      ? {
+                                          ...r,
+                                          kind: e.target.value as
+                                            | "Grama Panchayath"
+                                            | "Municipality",
+                                        }
+                                      : r,
+                                  ),
+                                )
+                              }
+                              className="col-span-7 rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs sm:col-span-3 sm:text-sm"
                             >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
+                              <option value="Grama Panchayath">
+                                Grama Panchayath
+                              </option>
+                              <option value="Municipality">Municipality</option>
+                            </select>
+                            <Input
+                              type="number"
+                              min={1}
+                              value={row.targetUnits}
+                              onChange={(e) =>
+                                setLocalBodiesDraft((prev) =>
+                                  prev.map((r, rIdx) =>
+                                    rIdx === idx
+                                      ? {
+                                          ...r,
+                                          targetUnits:
+                                            Number(e.target.value) || 10,
+                                        }
+                                      : r,
+                                  ),
+                                )
+                              }
+                              className="col-span-3 h-auto rounded-xl border-slate-300 bg-white px-2.5 py-2 text-xs sm:col-span-2 sm:text-sm"
+                            />
+                            <div className="col-span-2 flex justify-end sm:col-span-1">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-xs"
+                                disabled={localBodiesDraft.length <= 1}
+                                onClick={() =>
+                                  setLocalBodiesDraft((prev) =>
+                                    prev.filter((_, rIdx) => rIdx !== idx),
+                                  )
+                                }
+                                className="text-slate-400 hover:text-rose-600"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
                           </div>
-                        </div>
-                      ))}
-                    </div>
+                        ))}
+                      </div>
 
-                    <div className="flex justify-end">
-                      <Button
-                        type="submit"
-                        disabled={saving}
-                        className="h-auto rounded-full bg-[#056037] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#044d2c]"
-                      >
-                        {saving ? "Saving..." : "Save Local Bodies"}
-                      </Button>
-                    </div>
-                  </form>
+                      <div className="flex flex-wrap justify-end gap-2.5">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={saving}
+                          onClick={() => setEditingLocalBodies(false)}
+                          className="h-auto rounded-full border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700"
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          type="submit"
+                          disabled={saving}
+                          className="h-auto rounded-full bg-[#056037] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#044d2c]"
+                        >
+                          {saving ? "Saving..." : "Save Local Bodies"}
+                        </Button>
+                      </div>
+                    </form>
+                  )}
                 </Card>
               </TabsContent>
 
-              {/* TAB 4: Update Constituency Committee */}
+              {/* TAB 4: View / Update Constituency Committee */}
               <TabsContent value="committee">
-                <Card className="gap-5 rounded-3xl border-slate-200 bg-white p-6 shadow-none">
-                  <OrgCommitteeForm
-                    scopeTitle={`${account.constituencyName} Constituency Committee`}
-                    subtitle="Updating President, General Secretary, or Treasurer updates their cards and photos on the public Committee page."
-                    initialCommittee={account.committee}
-                    submitLabel="Update Committee"
-                    saving={saving}
-                    onSubmit={handleSaveCommittee}
-                  />
+                <Card className="gap-5 rounded-2xl border-slate-200 bg-white p-4 shadow-none sm:rounded-3xl sm:p-6">
+                  {!editingCommittee ? (
+                    <OrgCommitteeViewer
+                      scopeTitle={`${account.constituencyName} Constituency Committee`}
+                      subtitle="President, General Secretary, and Treasurer sync to the public Committee page."
+                      committee={account.committee}
+                      onEdit={() => setEditingCommittee(true)}
+                    />
+                  ) : (
+                    <OrgCommitteeForm
+                      scopeTitle={`${account.constituencyName} Constituency Committee`}
+                      subtitle="Updating President, General Secretary, or Treasurer updates their cards and photos on the public Committee page."
+                      initialCommittee={account.committee}
+                      submitLabel="Save Committee"
+                      saving={saving}
+                      onCancel={() => setEditingCommittee(false)}
+                      onSubmit={handleSaveCommittee}
+                    />
+                  )}
                 </Card>
               </TabsContent>
             </Tabs>
           </div>
         )}
       </main>
+      <UnitConferenceDetailDialog
+        conference={selectedConference}
+        onClose={() => setSelectedConference(null)}
+      />
     </div>
   );
 }

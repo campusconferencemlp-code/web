@@ -1,5 +1,11 @@
 import type { Metadata } from "next";
 import "@qpokychuk/gilroy/index.css";
+import "@fontsource/anek-malayalam/300.css";
+import "@fontsource/anek-malayalam/400.css";
+import "@fontsource/anek-malayalam/500.css";
+import "@fontsource/anek-malayalam/600.css";
+import "@fontsource/anek-malayalam/700.css";
+import "@fontsource/anek-malayalam/800.css";
 import "@fontsource-variable/jetbrains-mono";
 import "./globals.css";
 

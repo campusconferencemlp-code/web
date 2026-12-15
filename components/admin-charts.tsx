@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Compass, Hourglass, Landmark, Target, Users } from "lucide-react";
 import type { EventItem } from "@/data/msf-data";
 import type { ConstituencyRecord, PanchayathRecord } from "@/lib/cms-db";
 import { Badge } from "@/components/ui/badge";
@@ -23,7 +24,7 @@ export function CampaignDonut({
   const dash = (pct / 100) * c;
 
   return (
-    <div className="flex flex-col items-center justify-center sm:flex-row sm:gap-7">
+    <div className="flex flex-col items-center justify-center gap-5 sm:flex-row sm:gap-6">
       <div className="relative h-36 w-36 shrink-0">
         <svg viewBox="0 0 140 140" className="h-full w-full -rotate-90" aria-hidden="true">
           <circle
@@ -47,7 +48,7 @@ export function CampaignDonut({
           <defs>
             <linearGradient id="msf-donut-grad" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0%" stopColor="#056037" />
-              <stop offset="100%" stopColor="#f5cf00" />
+              <stop offset="100%" stopColor="#84cc16" />
             </linearGradient>
           </defs>
         </svg>
@@ -61,24 +62,39 @@ export function CampaignDonut({
         </div>
       </div>
 
-      <dl className="mt-4 space-y-2 text-xs sm:mt-0">
-        <div>
-          <dt className="text-slate-500">Units Chartered</dt>
-          <dd className="font-mono text-lg font-bold text-[#056037]">
-            {formed} units
-          </dd>
+      <dl className="w-full space-y-2.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3 text-xs sm:w-auto sm:min-w-[170px]">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-100/80 text-[#056037]">
+            <Users className="h-3.5 w-3.5" aria-hidden="true" />
+          </span>
+          <div>
+            <dt className="text-[10.5px] text-slate-500">Units Chartered</dt>
+            <dd className="font-mono text-sm font-bold text-[#056037]">
+              {formed} units
+            </dd>
+          </div>
         </div>
-        <div>
-          <dt className="text-slate-500">District Target</dt>
-          <dd className="font-mono text-base font-bold text-[#0f172a]">
-            {target} units
-          </dd>
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-200/80 text-[#0f172a]">
+            <Target className="h-3.5 w-3.5" aria-hidden="true" />
+          </span>
+          <div>
+            <dt className="text-[10.5px] text-slate-500">District Target</dt>
+            <dd className="font-mono text-sm font-bold text-[#0f172a]">
+              {target} units
+            </dd>
+          </div>
         </div>
-        <div>
-          <dt className="text-slate-500">Remaining</dt>
-          <dd className="font-mono text-sm font-semibold text-amber-700">
-            {Math.max(0, target - formed)} units
-          </dd>
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-100/80 text-amber-700">
+            <Hourglass className="h-3.5 w-3.5" aria-hidden="true" />
+          </span>
+          <div>
+            <dt className="text-[10.5px] text-slate-500">Remaining</dt>
+            <dd className="font-mono text-sm font-bold text-amber-700">
+              {Math.max(0, target - formed)} units
+            </dd>
+          </div>
         </div>
       </dl>
     </div>
@@ -145,24 +161,34 @@ export function PanchayathStatusBars({
         );
       })}
 
-      <div className="grid grid-cols-2 gap-2 border-t border-slate-100 pt-3 text-xs">
-        <div className="rounded-xl bg-slate-50 px-3 py-2">
-          <p className="font-mono text-[10px] uppercase text-slate-500">
-            Municipalities
-          </p>
-          <p className="font-display text-sm font-bold text-[#0f172a]">
-            {municipalities.length} bodies ·{" "}
-            {municipalities.reduce((s, m) => s + m.formedUnits, 0)} units
-          </p>
+      <div className="grid grid-cols-2 gap-2.5 border-t border-slate-100 pt-3 text-xs">
+        <div className="flex items-center gap-2 rounded-2xl border border-slate-200/80 bg-slate-50/70 px-3 py-2.5">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-100/70 text-[#056037]">
+            <Landmark className="h-3.5 w-3.5" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <p className="truncate font-mono text-[9.5px] uppercase text-slate-500">
+              Municipalities
+            </p>
+            <p className="truncate font-display text-xs font-bold text-[#0f172a] sm:text-sm">
+              {municipalities.length} bodies ·{" "}
+              {municipalities.reduce((s, m) => s + m.formedUnits, 0)} units
+            </p>
+          </div>
         </div>
-        <div className="rounded-xl bg-slate-50 px-3 py-2">
-          <p className="font-mono text-[10px] uppercase text-slate-500">
-            Grama Panchayaths
-          </p>
-          <p className="font-display text-sm font-bold text-[#0f172a]">
-            {gramas.length} bodies ·{" "}
-            {gramas.reduce((s, g) => s + g.formedUnits, 0)} units
-          </p>
+        <div className="flex items-center gap-2 rounded-2xl border border-slate-200/80 bg-emerald-50/40 px-3 py-2.5">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-100/90 text-[#056037]">
+            <Compass className="h-3.5 w-3.5" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <p className="truncate font-mono text-[9.5px] uppercase text-slate-500">
+              Grama Panchayaths
+            </p>
+            <p className="truncate font-display text-xs font-bold text-[#0f172a] sm:text-sm">
+              {gramas.length} bodies ·{" "}
+              {gramas.reduce((s, g) => s + g.formedUnits, 0)} units
+            </p>
+          </div>
         </div>
       </div>
     </div>

@@ -7,7 +7,10 @@ import {
   Copy,
   Crop,
   Download,
+  Droplet,
   KeyRound,
+  Pencil,
+  Phone,
   Plus,
   Trash2,
   UserPlus,
@@ -64,6 +67,7 @@ interface OrgCommitteeFormProps {
   initialCommittee?: OrgCommitteeData;
   submitLabel?: string;
   saving?: boolean;
+  onCancel?: () => void;
   onSubmit: (payload: CommitteeFormSubmitPayload) => Promise<void> | void;
 }
 
@@ -194,6 +198,7 @@ export function OrgCommitteeForm({
   initialCommittee,
   submitLabel = "Save Committee Details",
   saving = false,
+  onCancel,
   onSubmit,
 }: OrgCommitteeFormProps) {
   const [president, setPresident] = React.useState<OfficerDraft>(() =>
@@ -500,7 +505,18 @@ export function OrgCommitteeForm({
         ))}
       </div>
 
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-end gap-2.5">
+        {onCancel && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={saving}
+            onClick={onCancel}
+            className="h-auto w-full rounded-full border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 sm:w-auto"
+          >
+            Cancel
+          </Button>
+        )}
         <Button
           type="submit"
           disabled={saving}
@@ -510,6 +526,164 @@ export function OrgCommitteeForm({
         </Button>
       </div>
     </form>
+  );
+}
+
+/**
+ * Clean read-only view of an organization's saved committee office bearers,
+ * unlocked into editing only when the user clicks the Edit button.
+ */
+export function OrgCommitteeViewer({
+  scopeTitle,
+  subtitle,
+  committee,
+  onEdit,
+}: {
+  scopeTitle: string;
+  subtitle?: string;
+  committee?: OrgCommitteeData;
+  onEdit: () => void;
+}) {
+  const coreSlots = [
+    { role: "President", member: committee?.president },
+    { role: "General Secretary", member: committee?.generalSecretary },
+    { role: "Treasurer", member: committee?.treasurer },
+  ];
+
+  const secondarySections = [
+    { title: "Vice Presidents", members: committee?.vicePresidents || [] },
+    { title: "Joint Secretaries", members: committee?.jointSecretaries || [] },
+  ];
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="font-display text-lg font-bold text-[#111827] sm:text-xl">
+            {scopeTitle}
+          </h2>
+          {subtitle && (
+            <p className="mt-1 text-xs text-slate-500">{subtitle}</p>
+          )}
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={onEdit}
+          className="rounded-full border-slate-300 bg-white text-xs font-bold text-[#111827] hover:border-[#056037] hover:text-[#056037]"
+        >
+          <Pencil className="h-3.5 w-3.5" />
+          <span>Edit Committee</span>
+        </Button>
+      </div>
+
+      {!committee ? (
+        <div className="rounded-2xl border border-dashed border-slate-200 py-10 text-center text-xs text-slate-500">
+          No committee details saved yet. Click Edit Committee to add office bearers.
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
+            {coreSlots.map((slot) => (
+              <Card
+                key={slot.role}
+                className="flex-row items-center gap-3.5 rounded-2xl border-slate-200/80 bg-slate-50/60 p-3.5 shadow-none sm:flex-col sm:items-start sm:p-4"
+              >
+                <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-slate-200 bg-white sm:h-20 sm:w-20">
+                  {slot.member?.photoSrc ? (
+                    <img
+                      src={slot.member.photoSrc}
+                      alt={slot.member.name || slot.role}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center text-slate-300">
+                      <Camera className="h-5 w-5" />
+                    </div>
+                  )}
+                </div>
+
+                <div className="min-w-0 flex-1 space-y-1">
+                  <Badge className="bg-[#056037] px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-white hover:bg-[#056037]">
+                    {slot.role}
+                  </Badge>
+                  <p className="truncate font-display text-sm font-bold text-[#111827] sm:text-base">
+                    {slot.member?.name || "—"}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                    {slot.member?.phone && (
+                      <a
+                        href={`tel:${slot.member.phone.replace(/\s+/g, "")}`}
+                        className="inline-flex items-center gap-1 font-mono text-[11px] font-medium hover:text-[#056037]"
+                      >
+                        <Phone className="h-3 w-3 text-[#056037]" />
+                        <span>{slot.member.phone}</span>
+                      </a>
+                    )}
+                    {slot.member?.bloodGroup && (
+                      <Badge className="bg-rose-100 px-1.5 py-0 font-mono text-[10px] font-bold text-rose-700 hover:bg-rose-100">
+                        <Droplet className="h-2.5 w-2.5" />
+                        {slot.member.bloodGroup}
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+              </Card>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-4">
+            {secondarySections.map((group) => (
+              <Card
+                key={group.title}
+                className="gap-2.5 rounded-2xl border-slate-200/80 bg-white p-4 shadow-none"
+              >
+                <div className="flex items-center justify-between">
+                  <h3 className="font-display text-sm font-bold text-[#111827] sm:text-base">
+                    {group.title}
+                  </h3>
+                  <Badge variant="secondary" className="font-mono text-[10px]">
+                    {group.members.length}
+                  </Badge>
+                </div>
+
+                {group.members.length === 0 ? (
+                  <p className="text-xs text-slate-400">
+                    No {group.title.toLowerCase()} added.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-slate-100">
+                    {group.members.map((m, idx) => (
+                      <div
+                        key={`${m.name}-${idx}`}
+                        className="flex items-center justify-between gap-2 py-2 text-xs first:pt-0 last:pb-0"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-[#111827]">
+                            {m.name}
+                          </p>
+                          {m.phone && (
+                            <p className="font-mono text-[11px] text-slate-500">
+                              {m.phone}
+                            </p>
+                          )}
+                        </div>
+                        {m.bloodGroup ? (
+                          <Badge className="shrink-0 bg-rose-100 px-1.5 py-0 font-mono text-[10px] font-bold text-rose-700 hover:bg-rose-100">
+                            {m.bloodGroup}
+                          </Badge>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </Card>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 

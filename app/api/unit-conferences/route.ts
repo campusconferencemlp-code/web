@@ -177,7 +177,12 @@ export async function POST(request: Request) {
     };
 
     await upsertUnitConference(conference);
-    await incrementConstituencyUnitCount(constituency);
+    await incrementConstituencyUnitCount(
+      constituency,
+      panchayath,
+      wardNo,
+      unitName,
+    );
     await writeAuditLog(
       "unit-report",
       "CREATE",
@@ -187,6 +192,8 @@ export async function POST(request: Request) {
 
     const updated = await getUnitsPageData();
     revalidatePath("/units");
+    revalidatePath("/constituency");
+    revalidatePath("/localbodies");
     revalidatePath("/");
 
     return NextResponse.json({

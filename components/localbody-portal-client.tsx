@@ -13,6 +13,7 @@ import {
   ListChecks,
   Lock,
   LogOut,
+  Pencil,
   Plus,
   Trash2,
   Users,
@@ -22,12 +23,14 @@ import type { PanchayathRecord } from "@/lib/cms-db";
 import type { PublicOrgAccount, UnitWardRecord } from "@/lib/org-portal-db";
 import {
   OrgCommitteeForm,
+  OrgCommitteeViewer,
   type CommitteeFormSubmitPayload,
 } from "@/components/org-committee-form";
 import {
   OrgKpiCard,
   OrgPortalBanner,
 } from "@/components/org-portal-chrome";
+import { UnitConferenceDetailDialog } from "@/components/unit-conference-detail-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -76,6 +79,10 @@ export function LocalBodyPortalClient() {
   const [activeTab, setActiveTab] = React.useState<
     "performance" | "wards" | "committee"
   >("performance");
+  const [editingWards, setEditingWards] = React.useState(false);
+  const [editingCommittee, setEditingCommittee] = React.useState(false);
+  const [selectedConference, setSelectedConference] =
+    React.useState<UnitConferenceItem | null>(null);
 
   const notify = (kind: "ok" | "err", text: string) => {
     setBanner({ kind, text });
@@ -195,8 +202,12 @@ export function LocalBodyPortalClient() {
       payload as unknown as Record<string, unknown>,
       "Local body committee saved.",
     );
-    if (res && !res.snapshot?.account?.setupCompleted) {
-      setSetupStep(2);
+    if (res) {
+      if (!res.snapshot?.account?.setupCompleted) {
+        setSetupStep(2);
+      } else {
+        setEditingCommittee(false);
+      }
     }
   };
 
@@ -207,11 +218,14 @@ export function LocalBodyPortalClient() {
       notify("err", "Add at least one Unit / Ward.");
       return;
     }
-    await postPortal(
+    const res = await postPortal(
       "saveUnitsWards",
       { units: cleaned },
       `Saved ${cleaned.length} units / wards under ${snapshot?.account.panchayathName || "local body"}.`,
     );
+    if (res) {
+      setEditingWards(false);
+    }
   };
 
   if (!checked) {
@@ -783,7 +797,8 @@ export function LocalBodyPortalClient() {
                       {unitConferences.map((uc) => (
                         <Card
                           key={uc.id}
-                          className="gap-3 rounded-2xl border-slate-200 bg-slate-50/70 p-4 shadow-none"
+                          onClick={() => setSelectedConference(uc)}
+                          className="cursor-pointer gap-3 rounded-2xl border-slate-200 bg-slate-50/70 p-4 shadow-none transition hover:border-[#056037]/50 hover:bg-emerald-50/20"
                         >
                           <img
                             src={uc.audiencePhotoSrc || uc.photoSrc}
@@ -793,7 +808,7 @@ export function LocalBodyPortalClient() {
                           <div className="space-y-1">
                             <div className="flex items-center justify-between gap-2">
                               <Badge className="bg-[#056037] text-[10px] text-white">
-                                {uc.wing}
+                                Unit Conference
                               </Badge>
                               {uc.wardNo && (
                                 <span className="font-mono text-[10px] text-slate-500">
@@ -818,125 +833,231 @@ export function LocalBodyPortalClient() {
                 </Card>
               </TabsContent>
 
-              {/* TAB 2: Add / Edit Units & Wards */}
+              {/* TAB 2: View / Edit Units & Wards */}
               <TabsContent value="wards">
-                <Card className="gap-5 rounded-3xl border-slate-200 bg-white p-6 shadow-none">
-                  <form onSubmit={handleSaveUnitsWards} className="space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <h2 className="font-display text-xl font-bold">
-                          Manage Units &amp; Wards
-                        </h2>
-                        <p className="text-xs text-slate-500">
-                          Add new wards or rename existing units in {account.panchayathName}.
-                        </p>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() =>
-                          setWardsDraft((prev) => [
-                            ...prev,
-                            {
-                              wardName: "",
-                              wardNumber: String(prev.length + 1),
-                              formed: false,
-                            },
-                          ])
-                        }
-                        className="rounded-full"
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                        <span>Add Ward / Unit</span>
-                      </Button>
-                    </div>
-
-                    <div className="space-y-2.5">
-                      {wardsDraft.map((row, idx) => (
-                        <div
-                          key={idx}
-                          className="grid grid-cols-12 items-center gap-2.5 rounded-2xl border border-slate-200 bg-slate-50/70 p-2.5"
-                        >
-                          <Input
-                            type="text"
-                            required
-                            value={row.wardNumber}
-                            onChange={(e) =>
-                              setWardsDraft((prev) =>
-                                prev.map((r, rIdx) =>
-                                  rIdx === idx
-                                    ? { ...r, wardNumber: e.target.value }
-                                    : r,
-                                ),
-                              )
-                            }
-                            placeholder="Ward No."
-                            className="col-span-3 h-auto rounded-xl border-slate-300 bg-white px-3 py-2 font-mono text-sm"
-                          />
-                          <Input
-                            type="text"
-                            required
-                            value={row.wardName}
-                            onChange={(e) =>
-                              setWardsDraft((prev) =>
-                                prev.map((r, rIdx) =>
-                                  rIdx === idx
-                                    ? { ...r, wardName: e.target.value }
-                                    : r,
-                                ),
-                              )
-                            }
-                            placeholder="Unit / Ward Name"
-                            className="col-span-8 h-auto rounded-xl border-slate-300 bg-white px-3 py-2 text-sm"
-                          />
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-xs"
-                            disabled={wardsDraft.length <= 1}
-                            onClick={() =>
-                              setWardsDraft((prev) =>
-                                prev.filter((_, rIdx) => rIdx !== idx),
-                              )
-                            }
-                            className="col-span-1 text-slate-400 hover:text-rose-600"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
+                <Card className="gap-5 rounded-2xl border-slate-200 bg-white p-4 shadow-none sm:rounded-3xl sm:p-6">
+                  {!editingWards ? (
+                    <div className="space-y-4">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <h2 className="font-display text-lg font-bold sm:text-xl">
+                            Units &amp; Wards
+                          </h2>
+                          <p className="text-xs text-slate-500">
+                            Listed wards and units under {account.panchayathName}.
+                          </p>
                         </div>
-                      ))}
-                    </div>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setWardsDraft(
+                              unitsWards.length > 0
+                                ? unitsWards.map((w) => ({
+                                    wardName: w.wardName,
+                                    wardNumber: w.wardNumber,
+                                    formed: w.formed,
+                                  }))
+                                : [
+                                    {
+                                      wardName: "",
+                                      wardNumber: "1",
+                                      formed: false,
+                                    },
+                                  ],
+                            );
+                            setEditingWards(true);
+                          }}
+                          className="rounded-full border-slate-300 bg-white text-xs font-bold text-[#111827] hover:border-[#056037] hover:text-[#056037]"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          <span>Edit</span>
+                        </Button>
+                      </div>
 
-                    <div className="flex justify-end">
-                      <Button
-                        type="submit"
-                        disabled={saving}
-                        className="h-auto rounded-full bg-[#056037] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#044d2c]"
-                      >
-                        {saving ? "Saving..." : "Save Units / Wards"}
-                      </Button>
+                      {unitsWards.length === 0 ? (
+                        <p className="rounded-2xl border border-dashed border-slate-200 py-8 text-center text-xs text-slate-500">
+                          No wards or units added yet. Click Edit to list wards.
+                        </p>
+                      ) : (
+                        <div className="space-y-2">
+                          {unitsWards.map((w) => (
+                            <div
+                              key={w.id}
+                              className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/50 p-3 text-xs"
+                            >
+                              <div className="flex min-w-0 items-center gap-3">
+                                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-[#056037]">
+                                  <Compass className="h-4 w-4" aria-hidden="true" />
+                                </div>
+                                <div className="min-w-0">
+                                  <p className="truncate font-bold text-[#111827]">
+                                    {w.wardName}
+                                  </p>
+                                  <p className="font-mono text-[10.5px] text-slate-500">
+                                    Ward {w.wardNumber}
+                                  </p>
+                                </div>
+                              </div>
+                              {w.formed ? (
+                                <Badge className="shrink-0 bg-emerald-100 text-[10px] font-bold text-emerald-800 hover:bg-emerald-100">
+                                  Unit Formed
+                                </Badge>
+                              ) : (
+                                <Badge
+                                  variant="secondary"
+                                  className="shrink-0 text-[10px] text-slate-600"
+                                >
+                                  Pending
+                                </Badge>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                  </form>
+                  ) : (
+                    <form onSubmit={handleSaveUnitsWards} className="space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <h2 className="font-display text-lg font-bold sm:text-xl">
+                            Edit Units &amp; Wards
+                          </h2>
+                          <p className="text-xs text-slate-500">
+                            Add new wards or rename existing units in {account.panchayathName}.
+                          </p>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            setWardsDraft((prev) => [
+                              ...prev,
+                              {
+                                wardName: "",
+                                wardNumber: String(prev.length + 1),
+                                formed: false,
+                              },
+                            ])
+                          }
+                          className="rounded-full"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          <span>Add Ward / Unit</span>
+                        </Button>
+                      </div>
+
+                      <div className="space-y-2.5">
+                        {wardsDraft.map((row, idx) => (
+                          <div
+                            key={idx}
+                            className="grid grid-cols-12 items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50/70 p-2.5"
+                          >
+                            <Input
+                              type="text"
+                              required
+                              value={row.wardNumber}
+                              onChange={(e) =>
+                                setWardsDraft((prev) =>
+                                  prev.map((r, rIdx) =>
+                                    rIdx === idx
+                                      ? { ...r, wardNumber: e.target.value }
+                                      : r,
+                                  ),
+                                )
+                              }
+                              placeholder="Ward No."
+                              className="col-span-3 h-auto rounded-xl border-slate-300 bg-white px-2.5 py-2 font-mono text-xs sm:px-3 sm:text-sm"
+                            />
+                            <Input
+                              type="text"
+                              required
+                              value={row.wardName}
+                              onChange={(e) =>
+                                setWardsDraft((prev) =>
+                                  prev.map((r, rIdx) =>
+                                    rIdx === idx
+                                      ? { ...r, wardName: e.target.value }
+                                      : r,
+                                  ),
+                                )
+                              }
+                              placeholder="Unit / Ward Name"
+                              className="col-span-8 h-auto rounded-xl border-slate-300 bg-white px-3 py-2 text-sm"
+                            />
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-xs"
+                              disabled={wardsDraft.length <= 1}
+                              onClick={() =>
+                                setWardsDraft((prev) =>
+                                  prev.filter((_, rIdx) => rIdx !== idx),
+                                )
+                              }
+                              className="col-span-1 text-slate-400 hover:text-rose-600"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="flex flex-wrap justify-end gap-2.5">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={saving}
+                          onClick={() => setEditingWards(false)}
+                          className="h-auto rounded-full border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700"
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          type="submit"
+                          disabled={saving}
+                          className="h-auto rounded-full bg-[#056037] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#044d2c]"
+                        >
+                          {saving ? "Saving..." : "Save Units / Wards"}
+                        </Button>
+                      </div>
+                    </form>
+                  )}
                 </Card>
               </TabsContent>
 
-              {/* TAB 3: Update Local Body Committee */}
+              {/* TAB 3: View / Update Local Body Committee */}
               <TabsContent value="committee">
-                <Card className="gap-5 rounded-3xl border-slate-200 bg-white p-6 shadow-none">
-                  <OrgCommitteeForm
-                    scopeTitle={`${account.panchayathName || ""} Committee`}
-                    initialCommittee={account.committee}
-                    submitLabel="Update Committee"
-                    saving={saving}
-                    onSubmit={handleSaveCommittee}
-                  />
+                <Card className="gap-5 rounded-2xl border-slate-200 bg-white p-4 shadow-none sm:rounded-3xl sm:p-6">
+                  {!editingCommittee ? (
+                    <OrgCommitteeViewer
+                      scopeTitle={`${account.panchayathName || ""} Committee`}
+                      subtitle="Saved local body executive committee members."
+                      committee={account.committee}
+                      onEdit={() => setEditingCommittee(true)}
+                    />
+                  ) : (
+                    <OrgCommitteeForm
+                      scopeTitle={`${account.panchayathName || ""} Committee`}
+                      initialCommittee={account.committee}
+                      submitLabel="Save Committee"
+                      saving={saving}
+                      onCancel={() => setEditingCommittee(false)}
+                      onSubmit={handleSaveCommittee}
+                    />
+                  )}
                 </Card>
               </TabsContent>
             </Tabs>
           </div>
         )}
       </main>
+      <UnitConferenceDetailDialog
+        conference={selectedConference}
+        onClose={() => setSelectedConference(null)}
+      />
     </div>
   );
 }

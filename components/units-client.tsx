@@ -10,17 +10,18 @@ import {
   MapPin,
   Plus,
 } from "lucide-react";
-import type {
-  UnitConferenceItem,
-  UnitTemplateSettings,
+import {
+  formatCampaignProgress,
+  type UnitConferenceItem,
+  type UnitTemplateSettings,
 } from "@/data/msf-data";
 import type { ConstituencyRecord } from "@/lib/cms-db";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { JoinModal } from "@/components/join-modal";
-import { PhotoLightbox } from "@/components/photo-lightbox";
 import { EditorialPageHero } from "@/components/editorial-page-hero";
 import { ReportUnitConferenceDialog } from "@/components/report-unit-conference-dialog";
+import { UnitConferenceDetailDialog } from "@/components/unit-conference-detail-dialog";
 import {
   downloadAffiliationCertificate,
   downloadUnitCommitteePoster,
@@ -29,13 +30,6 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
-
-const CONFERENCE_WINGS = [
-  "All",
-  "College",
-  "Higher Secondary",
-  "Haritha",
-] as const;
 
 export function UnitsClient({
   initialConstituencies,
@@ -60,11 +54,10 @@ export function UnitsClient({
   const [conferences, setConferences] = React.useState<UnitConferenceItem[]>(
     initialConferences,
   );
-  const [wingFilter, setWingFilter] =
-    React.useState<(typeof CONFERENCE_WINGS)[number]>("All");
 
   const [logOpen, setLogOpen] = React.useState(false);
-  const [lightboxIdx, setLightboxIdx] = React.useState<number | null>(null);
+  const [selectedConference, setSelectedConference] =
+    React.useState<UnitConferenceItem | null>(null);
 
   React.useEffect(() => {
     setConstituencyList(initialConstituencies);
@@ -78,67 +71,28 @@ export function UnitsClient({
     if (params.get("report") === "1") {
       setLogOpen(true);
     }
-  }, []);
+    const verifyCode = params.get("verify")?.trim();
+    if (verifyCode) {
+      const matched = initialConferences.find(
+        (c) =>
+          (c.affiliationCode || c.id).toLowerCase() ===
+          verifyCode.toLowerCase(),
+      );
+      if (matched) setSelectedConference(matched);
+    }
+  }, [initialConferences]);
 
   const totalUnits = React.useMemo(
     () => constituencyList.reduce((sum, c) => sum + c.charteredUnits, 0),
     [constituencyList],
   );
-  const completionPct =
-    targetGoal > 0
-      ? Math.min(100, Math.round((totalUnits / targetGoal) * 1000) / 10)
-      : 0;
+  const { label: completionLabel, barValue: completionBarValue } = React.useMemo(
+    () => formatCampaignProgress(totalUnits, targetGoal),
+    [totalUnits, targetGoal],
+  );
   const remainingUnits = Math.max(0, targetGoal - totalUnits);
-  const collegeCount = React.useMemo(
-    () => conferences.filter((c) => c.wing === "College").length,
-    [conferences],
-  );
-  const hssCount = React.useMemo(
-    () => conferences.filter((c) => c.wing === "Higher Secondary").length,
-    [conferences],
-  );
-  const harithaCount = React.useMemo(
-    () => conferences.filter((c) => c.wing === "Haritha").length,
-    [conferences],
-  );
 
-  const visibleConferences = React.useMemo(() => {
-    if (wingFilter === "All") return conferences;
-    return conferences.filter((c) => c.wing === wingFilter);
-  }, [conferences, wingFilter]);
-
-  const lightboxItems = React.useMemo(() => {
-    const items: Array<{
-      id: string;
-      src: string;
-      alt: string;
-      title?: string;
-      caption?: string;
-    }> = [];
-    for (const c of visibleConferences) {
-      items.push({
-        id: c.id,
-        src: c.photoSrc,
-        alt: c.photoAlt,
-        title: c.unitName,
-        caption: `${[c.panchayath, `${c.constituency} Constituency`]
-          .filter(Boolean)
-          .join(" · ")} · Venue · ${c.date}`,
-      });
-      if (c.audiencePhotoSrc) {
-        items.push({
-          id: `${c.id}-aud`,
-          src: c.audiencePhotoSrc,
-          alt: `${c.unitName} audience photograph`,
-          title: c.unitName,
-          caption: `${[c.panchayath, `${c.constituency} Constituency`]
-            .filter(Boolean)
-            .join(" · ")} · Audience · ${c.date}`,
-        });
-      }
-    }
-    return items;
-  }, [visibleConferences]);
+  const visibleConferences = conferences;
 
   return (
     <div className="min-h-dvh bg-white text-[#0f172a]">
@@ -146,7 +100,7 @@ export function UnitsClient({
 
       <EditorialPageHero
         title="Units"
-        subtitle="Real-time unit campaign progress across Malappuram's 16 constituencies alongside verified campus and local unit conference reports."
+        subtitle="Real-time unit campaign progress across Malappuram's 16 constituencies alongside verified unit conference reports."
         heroImageSrc="/images/page-hero-banner.jpg"
         heroImageAlt="MSF Malappuram Campus Express rally and unit committees"
         anchorLabel="explore unit tally"
@@ -166,30 +120,6 @@ export function UnitsClient({
             <span>Report Unit Conference</span>
           </Button>
         }
-        subBarRight={
-          <div
-            className="flex flex-wrap gap-1.5"
-            role="group"
-            aria-label="Filter conferences by wing"
-          >
-            {CONFERENCE_WINGS.map((w) => (
-              <Button
-                key={w}
-                type="button"
-                variant={wingFilter === w ? "default" : "ghost"}
-                aria-pressed={wingFilter === w}
-                onClick={() => setWingFilter(w)}
-                className={`h-auto rounded-full px-3 py-1 text-[11px] font-semibold ${
-                  wingFilter === w
-                    ? "bg-[#0f172a] text-white hover:bg-[#1e293b]"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-[#0f172a]"
-                }`}
-              >
-                {w}
-              </Button>
-            ))}
-          </div>
-        }
       />
 
       <main className="mx-auto max-w-7xl px-4 py-10 sm:px-8 sm:py-14 lg:py-16">
@@ -200,7 +130,7 @@ export function UnitsClient({
               Live unit campaign
             </h2>
             <p className="max-w-xs text-xs leading-relaxed text-slate-500">
-              Tracking formed campus, higher secondary, and Haritha units towards the {targetGoal}-unit district target.
+              Tracking formed units towards the {targetGoal}-unit district target.
             </p>
           </div>
 
@@ -222,7 +152,7 @@ export function UnitsClient({
 
               <div className="text-right">
                 <span className="block font-mono text-2xl font-bold text-[#0f172a] sm:text-3xl">
-                  {completionPct}%
+                  {completionLabel}%
                 </span>
                 <span className="font-mono text-[11px] text-slate-500">
                   {remainingUnits} units remaining
@@ -232,33 +162,25 @@ export function UnitsClient({
 
             <Progress
               aria-label="Malappuram District Unit Campaign Progress"
-              value={completionPct}
+              value={completionBarValue}
               className="h-3 bg-slate-200 [&>[data-slot=progress-indicator]]:rounded-full [&>[data-slot=progress-indicator]]:bg-[#056037]"
             />
 
-            <div className="grid grid-cols-2 gap-4 border-t border-slate-200 pt-5 text-xs sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-4 border-t border-slate-200 pt-5 text-xs sm:grid-cols-3">
               <div>
                 <span className="font-mono text-[10px] uppercase text-slate-500">
-                  College Units
+                  Units Formed
                 </span>
                 <p className="mt-0.5 font-mono text-lg font-bold text-[#0f172a]">
-                  {collegeCount}
+                  {totalUnits}
                 </p>
               </div>
               <div>
                 <span className="font-mono text-[10px] uppercase text-slate-500">
-                  Higher Secondary
+                  Conferences Logged
                 </span>
                 <p className="mt-0.5 font-mono text-lg font-bold text-[#0f172a]">
-                  {hssCount}
-                </p>
-              </div>
-              <div>
-                <span className="font-mono text-[10px] uppercase text-slate-500">
-                  Haritha Units
-                </span>
-                <p className="mt-0.5 font-mono text-lg font-bold text-[#0f172a]">
-                  {harithaCount}
+                  {conferences.length}
                 </p>
               </div>
               <div>
@@ -283,7 +205,7 @@ export function UnitsClient({
               Unit conferences
             </h2>
             <p className="max-w-xs text-xs leading-relaxed text-slate-500">
-              Verified campus, higher secondary, and Haritha conferences from across all 16 constituencies.
+              Verified unit conferences from across all 16 constituencies in Malappuram.
             </p>
           </div>
 
@@ -299,7 +221,6 @@ export function UnitsClient({
           ) : (
             <div className="grid grid-cols-1 gap-x-7 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
               {visibleConferences.map((conf, idx) => {
-                const lbIndex = lightboxItems.findIndex((i) => i.id === conf.id);
                 return (
                   <Card
                     key={conf.id}
@@ -307,7 +228,7 @@ export function UnitsClient({
                   >
                     <button
                       type="button"
-                      onClick={() => setLightboxIdx(lbIndex >= 0 ? lbIndex : idx)}
+                      onClick={() => setSelectedConference(conf)}
                       className="flex flex-1 flex-col text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#056037]"
                     >
                       <div className="relative aspect-[16/10] w-full overflow-hidden rounded-lg bg-slate-100">
@@ -330,7 +251,7 @@ export function UnitsClient({
                       </div>
 
                       <p className="mt-1.5 text-xs leading-relaxed text-slate-500 line-clamp-2">
-                        {conf.wing} Unit · Pres: {conf.president} · Sec: {conf.secretary}
+                        Pres: {conf.president} · Sec: {conf.secretary}
                         {conf.treasurer ? ` · Treas: ${conf.treasurer}` : ""}
                       </p>
 
@@ -450,11 +371,10 @@ export function UnitsClient({
 
       <SiteFooter />
 
-      <PhotoLightbox
-        items={lightboxItems}
-        activeIndex={lightboxIdx}
-        onClose={() => setLightboxIdx(null)}
-        onChangeIndex={(idx) => setLightboxIdx(idx)}
+      <UnitConferenceDetailDialog
+        conference={selectedConference}
+        templates={templates}
+        onClose={() => setSelectedConference(null)}
       />
 
       <ReportUnitConferenceDialog

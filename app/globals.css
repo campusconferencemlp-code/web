@@ -118,6 +118,10 @@ h3,
   font-family: "TA-Vaaka", var(--font-display), sans-serif;
 }
 
+.font-anek {
+  font-family: "Anek Malayalam", var(--font-display), sans-serif;
+}
+
 html {
   scroll-behavior: smooth;
   scrollbar-gutter: stable;

@@ -15,7 +15,6 @@ import type {
   BloodGroup,
   UnitConferenceItem,
   UnitTemplateSettings,
-  WingCategory,
 } from "@/data/msf-data";
 import type { ConstituencyRecord } from "@/lib/cms-db";
 import { filesToUploadQueue } from "@/components/bulk-image-dropzone";
@@ -349,7 +348,6 @@ export function ReportUnitConferenceDialog({
     constituencies[0]?.name || "Malappuram",
   );
   const [panchayath, setPanchayath] = React.useState("");
-  const [wing, setWing] = React.useState<WingCategory>("College");
   const [venuePhotoDataUrl, setVenuePhotoDataUrl] = React.useState<
     string | undefined
   >();
@@ -395,7 +393,6 @@ export function ReportUnitConferenceDialog({
     setUnitName("");
     setWardNo("");
     setPanchayath("");
-    setWing("College");
     setVenuePhotoDataUrl(undefined);
     setAudiencePhotoDataUrl(undefined);
     setPresident(emptyPrimary());
@@ -421,7 +418,6 @@ export function ReportUnitConferenceDialog({
           wardNo,
           constituency,
           panchayath,
-          wing,
           venuePhotoDataUrl,
           audiencePhotoDataUrl,
           president,
@@ -614,7 +610,7 @@ export function ReportUnitConferenceDialog({
               </h3>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
-                <div className="sm:col-span-6">
+                <div className="sm:col-span-8">
                   <Label htmlFor="uc-unit-name" className="text-xs font-semibold">
                     Unit Name *
                   </Label>
@@ -625,12 +621,12 @@ export function ReportUnitConferenceDialog({
                     autoFocus
                     value={unitName}
                     onChange={(e) => setUnitName(e.target.value)}
-                    placeholder="e.g., PSMO College Tirurangadi Unit"
+                    placeholder="e.g., Nirapp Unit"
                     className="mt-1 h-auto rounded-xl border-slate-200 px-3.5 py-2.5 text-sm"
                   />
                 </div>
 
-                <div className="sm:col-span-3">
+                <div className="sm:col-span-4">
                   <Label htmlFor="uc-ward-no" className="text-xs font-semibold">
                     Ward No. (Optional)
                   </Label>
@@ -642,22 +638,6 @@ export function ReportUnitConferenceDialog({
                     placeholder="e.g., 12"
                     className="mt-1 h-auto rounded-xl border-slate-200 px-3.5 py-2.5 text-sm"
                   />
-                </div>
-
-                <div className="sm:col-span-3">
-                  <Label htmlFor="uc-wing" className="text-xs font-semibold">
-                    Wing
-                  </Label>
-                  <select
-                    id="uc-wing"
-                    value={wing}
-                    onChange={(e) => setWing(e.target.value as WingCategory)}
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"
-                  >
-                    <option value="College">College</option>
-                    <option value="Higher Secondary">Higher Secondary</option>
-                    <option value="Haritha">Haritha</option>
-                  </select>
                 </div>
               </div>
 

@@ -951,10 +951,81 @@ export async function upsertUnitConference(
 
 export async function incrementConstituencyUnitCount(
   constituencyName: string,
+  panchayathName?: string,
+  wardNo?: string,
+  unitName?: string,
 ): Promise<void> {
+  const cleanConst = constituencyName.trim();
+  const cleanPan = panchayathName?.trim();
+
+  if (cleanPan) {
+    const panRows = await dbQuery<{
+      id: string;
+      constituency_id: string;
+      constituency_name: string;
+      name: string;
+      formed_units: number | string;
+      target_units: number | string;
+    }>(
+      "SELECT id, constituency_id, constituency_name, name, formed_units, target_units FROM panchayaths WHERE LOWER(constituency_name) = LOWER(?) AND LOWER(name) = LOWER(?) LIMIT 1",
+      [cleanConst, cleanPan],
+    );
+
+    if (panRows[0]) {
+      const p = panRows[0];
+      const nextFormed = Number(p.formed_units ?? 0) + 1;
+      const targetUnits = Number(p.target_units ?? 10);
+      const nextStatus = computeStatus(nextFormed, targetUnits);
+
+      const stmts: D1Statement[] = [
+        {
+          sql: "UPDATE panchayaths SET formed_units = ?, status = ? WHERE id = ?",
+          params: [nextFormed, nextStatus, p.id],
+        },
+        {
+          sql: "UPDATE constituencies SET chartered_units = COALESCE((SELECT SUM(formed_units) FROM panchayaths WHERE constituency_id = constituencies.id), chartered_units + 1) WHERE id = ?",
+          params: [p.constituency_id],
+        },
+      ];
+
+      if (unitName?.trim()) {
+        const cleanUnit = unitName.trim();
+        const cleanWard = wardNo?.trim() || "";
+        const wardId = `ward-${p.id}-${cleanWard ? cleanWard.toLowerCase().replace(/[^a-z0-9]+/g, "-") : cleanUnit.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 24)}`;
+        const existingWards = await dbQuery<{ id: string }>(
+          "SELECT id FROM units_wards WHERE panchayath_id = ? AND (LOWER(ward_name) = LOWER(?) OR (? != '' AND LOWER(ward_number) = LOWER(?))) LIMIT 1",
+          [p.id, cleanUnit, cleanWard, cleanWard],
+        );
+        if (existingWards[0]) {
+          stmts.push({
+            sql: "UPDATE units_wards SET formed = 1 WHERE id = ?",
+            params: [existingWards[0].id],
+          });
+        } else {
+          stmts.push({
+            sql: "INSERT INTO units_wards (id, panchayath_id, panchayath_name, constituency_id, constituency_name, ward_name, ward_number, formed, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)",
+            params: [
+              wardId,
+              p.id,
+              p.name,
+              p.constituency_id,
+              p.constituency_name,
+              cleanUnit,
+              cleanWard || "1",
+              new Date().toISOString(),
+            ],
+          });
+        }
+      }
+
+      await dbBatch(stmts);
+      return;
+    }
+  }
+
   await dbQuery(
     "UPDATE constituencies SET chartered_units = chartered_units + 1 WHERE LOWER(name) = LOWER(?)",
-    [constituencyName.trim()],
+    [cleanConst],
   );
 }
 

@@ -10,6 +10,7 @@ import {
   deleteGalleryPhoto,
   deleteGalleryPhotos,
   getCmsSnapshot,
+  incrementConstituencyUnitCount,
   saveCmsImageUpload,
   updateAboutSettings,
   updateUnitTemplates,
@@ -298,6 +299,12 @@ export async function POST(request: Request) {
           photoAlt: String(d.photoAlt || `${d.unitName} unit conference`),
         };
         await upsertUnitConference(uc);
+        await incrementConstituencyUnitCount(
+          uc.constituency,
+          uc.panchayath,
+          uc.wardNo,
+          uc.unitName,
+        );
         await writeAuditLog(session.email, "UPSERT", "unit_conferences", uc.unitName);
         break;
       }
@@ -320,6 +327,8 @@ export async function POST(request: Request) {
             String(d.posterAccentColor || "#056037").trim(),
           certificateAccentColor:
             String(d.certificateAccentColor || "#056037").trim(),
+          posterLayout: d.posterLayout || undefined,
+          certificateLayout: d.certificateLayout || undefined,
         };
         if (d.posterTemplateDataUrl) {
           templates.posterTemplateSrc = await saveCmsImageUpload(
