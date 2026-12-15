@@ -49,7 +49,6 @@ import type {
   ConstituencyRecord,
   PanchayathRecord,
 } from "@/lib/cms-db";
-import { SiteHeader } from "@/components/site-header";
 import { MemberPortrait } from "@/components/member-profile-modal";
 import {
   CampaignDonut,
@@ -961,7 +960,6 @@ export default function AdminDashboardPage() {
   if (!authChecked) {
     return (
       <div className="min-h-dvh bg-[#f8fafc] text-[#0f172a]">
-        <SiteHeader onOpenJoin={() => {}} />
         <main className="mx-auto max-w-md px-5 py-24 text-center">
           <p className="font-mono text-xs text-slate-500">
             Verifying administrator session...
@@ -975,8 +973,6 @@ export default function AdminDashboardPage() {
   if (!authenticated) {
     return (
       <div className="min-h-dvh bg-[#f8fafc] text-[#0f172a]">
-        <SiteHeader onOpenJoin={() => {}} />
-
         <main className="mx-auto max-w-md px-5 py-16 sm:py-24">
           <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-7 shadow-lg sm:p-9">
             <div className="flex items-center gap-3">
@@ -1122,8 +1118,6 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="min-h-dvh bg-[#f8fafc] text-[#0f172a]">
-      <SiteHeader onOpenJoin={() => {}} />
-
       {/* Admin Top Status Strip */}
       <div className="border-b border-slate-200 bg-white px-5 py-4 sm:px-8">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4">

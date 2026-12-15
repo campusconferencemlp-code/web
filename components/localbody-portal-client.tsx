@@ -3,15 +3,16 @@
 import * as React from "react";
 import {
   Activity,
+  Calendar,
   CalendarCheck,
   Check,
-  CheckCircle2,
+  Compass,
   Eye,
   EyeOff,
+  Flag,
   ListChecks,
   Lock,
   LogOut,
-  MapPin,
   Plus,
   Trash2,
   Users,
@@ -19,11 +20,14 @@ import {
 import type { UnitConferenceItem } from "@/data/msf-data";
 import type { PanchayathRecord } from "@/lib/cms-db";
 import type { PublicOrgAccount, UnitWardRecord } from "@/lib/org-portal-db";
-import { SiteHeader } from "@/components/site-header";
 import {
   OrgCommitteeForm,
   type CommitteeFormSubmitPayload,
 } from "@/components/org-committee-form";
+import {
+  OrgKpiCard,
+  OrgPortalBanner,
+} from "@/components/org-portal-chrome";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -69,6 +73,9 @@ export function LocalBodyPortalClient() {
     kind: "ok" | "err";
     text: string;
   } | null>(null);
+  const [activeTab, setActiveTab] = React.useState<
+    "performance" | "wards" | "committee"
+  >("performance");
 
   const notify = (kind: "ok" | "err", text: string) => {
     setBanner({ kind, text });
@@ -210,7 +217,6 @@ export function LocalBodyPortalClient() {
   if (!checked) {
     return (
       <div className="min-h-screen bg-[#f8fafc]">
-        <SiteHeader />
         <div className="mx-auto max-w-md px-5 py-24 text-center text-sm text-slate-500">
           Verifying local body session...
         </div>
@@ -222,7 +228,6 @@ export function LocalBodyPortalClient() {
   if (!snapshot) {
     return (
       <div className="min-h-screen bg-[#f8fafc] text-[#111827]">
-        <SiteHeader />
         <main className="mx-auto max-w-md px-5 py-16">
           <Card className="gap-5 rounded-3xl border-slate-200 bg-white p-7 shadow-none">
             <div className="flex items-center gap-3">
@@ -334,50 +339,16 @@ export function LocalBodyPortalClient() {
 
   return (
     <div className="min-h-screen bg-[#f8fafc] text-[#111827]">
-      <SiteHeader />
-
       <main className="mx-auto max-w-6xl space-y-5 px-4 py-6 sm:space-y-6 sm:px-6 sm:py-10">
-        {/* Top Portal Header */}
-        <Card className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-slate-200 bg-white p-4 shadow-none sm:flex-row sm:gap-4 sm:rounded-3xl sm:p-6">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge className="bg-[#056037] font-mono text-[10px] font-bold uppercase tracking-wider text-white hover:bg-[#056037]">
-                {account.panchayathKind || "Local Body"} Portal
-              </Badge>
-              <span className="inline-flex items-center gap-1 font-mono text-xs text-slate-500">
-                <MapPin className="h-3 w-3 text-[#056037]" />
-                {account.constituencyName} Constituency
-              </span>
-              <span className="font-mono text-xs text-slate-400">
-                @{account.username}
-              </span>
-              {account.setupCompleted ? (
-                <Badge className="bg-emerald-50 text-[10px] font-bold text-emerald-700 hover:bg-emerald-50">
-                  <CheckCircle2 className="h-3 w-3" />
-                  Setup Complete
-                </Badge>
-              ) : (
-                <Badge className="bg-amber-50 text-[10px] font-bold text-amber-800 hover:bg-amber-50">
-                  Onboarding Required
-                </Badge>
-              )}
-            </div>
-            <h1 className="mt-1.5 font-display text-2xl font-extrabold tracking-tight text-[#111827] sm:mt-2 sm:text-3xl">
-              {account.panchayathName || panchayath?.name}
-            </h1>
-          </div>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleLogout}
-            className="rounded-full"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            <span>Sign Out</span>
-          </Button>
-        </Card>
+        {/* Top Emerald Portal Hero Banner */}
+        <OrgPortalBanner
+          portalLabel={`${account.panchayathKind || "Local Body"} Portal`}
+          title={account.panchayathName || panchayath?.name || "Local Body"}
+          subtitle={`${account.constituencyName} Constituency`}
+          username={account.username}
+          setupCompleted={account.setupCompleted}
+          onLogout={handleLogout}
+        />
 
         {banner && (
           <div
@@ -558,66 +529,107 @@ export function LocalBodyPortalClient() {
           /* LOCAL BODY DASHBOARD (strictly scoped to own Panchayath/Municipality) */
           <div className="space-y-5 sm:space-y-6">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
-              <Card className="col-span-2 gap-1.5 rounded-2xl border-slate-200 bg-white p-4 shadow-none sm:col-span-1 sm:gap-2 sm:rounded-3xl sm:p-5">
-                <span className="font-mono text-[10px] font-semibold uppercase text-slate-500 sm:text-[11px]">
-                  Units Formed
-                </span>
-                <p className="font-display text-2xl font-extrabold text-[#056037] sm:text-3xl">
-                  {panchayath?.formedUnits ?? formedCount}{" "}
-                  <span className="text-sm font-normal text-slate-500 sm:text-base">
-                    / {targetUnits}
-                  </span>
-                </p>
-                <Progress value={progressPct} className="h-1.5 bg-slate-100 sm:h-2" />
-              </Card>
+              <OrgKpiCard
+                tone="emerald"
+                icon={<Users className="h-4 w-4 sm:h-5 sm:w-5" />}
+                label="Units Formed"
+                value={panchayath?.formedUnits ?? formedCount}
+                denominator={targetUnits}
+                progress={progressPct}
+                className="col-span-2 sm:col-span-1"
+              />
 
-              <Card className="gap-1 rounded-2xl border-slate-200 bg-white p-4 shadow-none sm:gap-1.5 sm:rounded-3xl sm:p-5">
-                <span className="font-mono text-[10px] font-semibold uppercase text-slate-500 sm:text-[11px]">
-                  Wards / Units
-                </span>
-                <p className="font-display text-2xl font-extrabold text-[#111827] sm:text-3xl">
-                  {unitsWards.length}
-                </p>
-                <p className="text-[11px] text-slate-500 sm:text-xs">
-                  {formedCount} formed
-                </p>
-              </Card>
+              <OrgKpiCard
+                tone="sky"
+                icon={<Flag className="h-4 w-4 sm:h-5 sm:w-5" />}
+                label="Wards / Units"
+                value={unitsWards.length}
+                helper={`${formedCount} formed`}
+              />
 
-              <Card className="gap-1 rounded-2xl border-slate-200 bg-white p-4 shadow-none sm:gap-1.5 sm:rounded-3xl sm:p-5">
-                <span className="font-mono text-[10px] font-semibold uppercase text-slate-500 sm:text-[11px]">
-                  Conferences
-                </span>
-                <p className="font-display text-2xl font-extrabold text-[#1453d4] sm:text-3xl">
-                  {unitConferences.length}
-                </p>
-                <p className="text-[11px] text-slate-500 sm:text-xs">
-                  {account.panchayathName}
-                </p>
-              </Card>
+              <OrgKpiCard
+                tone="amber"
+                icon={<Calendar className="h-4 w-4 sm:h-5 sm:w-5" />}
+                label="Conferences"
+                value={unitConferences.length}
+                helper={account.panchayathName}
+              />
             </div>
 
-            <Tabs defaultValue="performance" className="space-y-5 sm:space-y-6">
-              <TabsList className="grid h-auto w-full grid-cols-3 gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5 sm:flex sm:w-auto sm:flex-wrap sm:justify-start sm:gap-2">
+            <Tabs
+              value={activeTab}
+              onValueChange={(v) =>
+                setActiveTab(v as "performance" | "wards" | "committee")
+              }
+              className="space-y-4 sm:space-y-6"
+            >
+              {/* Mobile 2-Tier Segmented + Underlined Tabs */}
+              <div className="space-y-2.5 sm:hidden">
+                <div className="grid grid-cols-2 gap-1 rounded-2xl border border-slate-200 bg-white p-1 shadow-2xs">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("performance")}
+                    className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold transition ${
+                      activeTab === "performance"
+                        ? "bg-[#056037] text-white shadow-xs"
+                        : "text-slate-700 hover:bg-slate-50"
+                    }`}
+                  >
+                    <Activity className="h-3.5 w-3.5" />
+                    <span>Performance</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("wards")}
+                    className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold transition ${
+                      activeTab === "wards"
+                        ? "bg-[#056037] text-white shadow-xs"
+                        : "text-slate-700 hover:bg-slate-50"
+                    }`}
+                  >
+                    <ListChecks className="h-3.5 w-3.5" />
+                    <span>Wards ({unitsWards.length})</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 border-b border-slate-200">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("committee")}
+                    className={`flex items-center justify-center gap-1.5 border-b-2 py-2 text-xs font-bold transition ${
+                      activeTab === "committee"
+                        ? "border-[#056037] text-[#111827]"
+                        : "border-transparent text-slate-500"
+                    }`}
+                  >
+                    <Users className="h-3.5 w-3.5 text-[#056037]" />
+                    <span>Edit Local Body Committee</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Desktop Tab Bar */}
+              <TabsList className="hidden h-auto flex-wrap justify-start gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 sm:inline-flex">
                 <TabsTrigger
                   value="performance"
-                  className="rounded-xl px-2.5 py-2 text-[11px] font-bold data-[state=active]:bg-[#056037] data-[state=active]:text-white sm:px-4 sm:text-xs"
+                  className="rounded-xl px-4 py-2 text-xs font-bold data-[state=active]:bg-[#056037] data-[state=active]:text-white"
                 >
-                  <Activity className="mr-1 h-3.5 w-3.5 sm:mr-1.5" />
-                  <span>Performance</span>
+                  <Activity className="mr-1.5 h-3.5 w-3.5" />
+                  <span>Performance &amp; Reports</span>
                 </TabsTrigger>
                 <TabsTrigger
                   value="wards"
-                  className="rounded-xl px-2.5 py-2 text-[11px] font-bold data-[state=active]:bg-[#056037] data-[state=active]:text-white sm:px-4 sm:text-xs"
+                  className="rounded-xl px-4 py-2 text-xs font-bold data-[state=active]:bg-[#056037] data-[state=active]:text-white"
                 >
-                  <ListChecks className="mr-1 h-3.5 w-3.5 sm:mr-1.5" />
-                  <span>Wards ({unitsWards.length})</span>
+                  <ListChecks className="mr-1.5 h-3.5 w-3.5" />
+                  <span>Manage Wards ({unitsWards.length})</span>
                 </TabsTrigger>
                 <TabsTrigger
                   value="committee"
-                  className="rounded-xl px-2.5 py-2 text-[11px] font-bold data-[state=active]:bg-[#056037] data-[state=active]:text-white sm:px-4 sm:text-xs"
+                  className="rounded-xl px-4 py-2 text-xs font-bold data-[state=active]:bg-[#056037] data-[state=active]:text-white"
                 >
-                  <Users className="mr-1 h-3.5 w-3.5 sm:mr-1.5" />
-                  <span>Committee</span>
+                  <Users className="mr-1.5 h-3.5 w-3.5" />
+                  <span>Edit Committee</span>
                 </TabsTrigger>
               </TabsList>
 
@@ -633,20 +645,34 @@ export function LocalBodyPortalClient() {
                     </p>
                   </div>
 
-                  {/* Minimal Mobile Wards List */}
+                  {/* Minimal Mobile Wards List with Left Circular Icon */}
                   <div className="space-y-2.5 sm:hidden">
                     {unitsWards.map((w) => (
                       <div
                         key={w.id}
-                        className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs"
+                        className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/50 p-3 text-xs"
                       >
-                        <div className="min-w-0">
-                          <p className="font-bold text-[#111827]">
-                            {w.wardName}
-                          </p>
-                          <p className="font-mono text-[11px] text-[#056037]">
-                            Ward {w.wardNumber} · {w.formed ? "Formed" : "Pending"}
-                          </p>
+                        <div className="flex min-w-0 items-center gap-3">
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-[#056037]">
+                            <Compass className="h-4 w-4" aria-hidden="true" />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="truncate font-bold text-[#111827]">
+                              {w.wardName}
+                            </p>
+                            <p className="font-mono text-[10.5px] text-slate-500">
+                              Ward {w.wardNumber} ·{" "}
+                              <span
+                                className={
+                                  w.formed
+                                    ? "font-semibold text-[#056037]"
+                                    : "text-slate-500"
+                                }
+                              >
+                                {w.formed ? "Unit Formed" : "Pending"}
+                              </span>
+                            </p>
+                          </div>
                         </div>
                         <Button
                           type="button"
@@ -667,7 +693,7 @@ export function LocalBodyPortalClient() {
                           }
                         >
                           <Check className="h-3 w-3" />
-                          <span>{w.formed ? "Formed ✓" : "Mark Formed"}</span>
+                          <span>{w.formed ? "Formed" : "Mark"}</span>
                         </Button>
                       </div>
                     ))}
