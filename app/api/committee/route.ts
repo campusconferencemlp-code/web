@@ -10,11 +10,13 @@ import {
 import {
   deleteCommitteeMember,
   getCmsSnapshot,
+  invalidateCmsCache,
   resetCommitteeMembers,
   saveCmsImageUpload,
   upsertCommitteeMember,
   writeAuditLog,
 } from "@/lib/cms-db";
+import { ensureUnitWardUnderLocalBody } from "@/lib/org-portal-db";
 
 export async function GET() {
   const { committeeMembers } = await getCmsSnapshot();
@@ -27,6 +29,9 @@ interface MemberPayload {
   role?: string;
   level?: "district" | "constituency";
   constituency?: string;
+  panchayath?: string;
+  unitName?: string;
+  higherPosition?: string;
   phone?: string;
   bloodGroup?: BloodGroup;
   email?: string;
@@ -68,12 +73,19 @@ export async function POST(request: Request) {
       photoSrc = await saveCmsImageUpload("committee", id, body.photoDataUrl);
     }
 
+    const panchayath = String(body.panchayath || "").trim() || undefined;
+    const unitName = String(body.unitName || "").trim() || undefined;
+    const higherPosition = String(body.higherPosition || "").trim() || undefined;
+
     const created: CommitteeMemberRecord = {
       id,
       name,
       role,
       level,
       constituency,
+      panchayath,
+      unitName,
+      higherPosition,
       zone: level === "district" ? "District" : matchedConst?.zone ?? "Central",
       phone: String(body.phone || "+91 98470 00000").trim(),
       bloodGroup: body.bloodGroup || "O+",
@@ -102,9 +114,19 @@ export async function POST(request: Request) {
     };
 
     await upsertCommitteeMember(created);
+    if (unitName && panchayath) {
+      await ensureUnitWardUnderLocalBody({
+        constituencyName: constituency,
+        panchayathName: panchayath,
+        unitName,
+      });
+    }
+    invalidateCmsCache();
     await writeAuditLog(session.email, "CREATE", "committee", created.name);
     const updated = await getCmsSnapshot();
     revalidatePath("/committee");
+    revalidatePath("/units");
+    revalidatePath("/");
     return NextResponse.json(
       { member: created, members: updated.committeeMembers },
       { status: 201 },
@@ -158,12 +180,28 @@ export async function PUT(request: Request) {
       (c) => c.name === constituency,
     );
 
+    const panchayath =
+      body.panchayath !== undefined
+        ? body.panchayath.trim() || undefined
+        : existing.panchayath;
+    const unitName =
+      body.unitName !== undefined
+        ? body.unitName.trim() || undefined
+        : existing.unitName;
+    const higherPosition =
+      body.higherPosition !== undefined
+        ? body.higherPosition.trim() || undefined
+        : existing.higherPosition;
+
     const updatedRecord: CommitteeMemberRecord = {
       ...existing,
       name: body.name?.trim() || existing.name,
       role: body.role?.trim() || existing.role,
       level,
       constituency,
+      panchayath,
+      unitName,
+      higherPosition,
       zone: level === "district" ? "District" : matchedConst?.zone ?? existing.zone,
       phone: body.phone?.trim() || existing.phone,
       bloodGroup: body.bloodGroup || existing.bloodGroup,
@@ -181,9 +219,19 @@ export async function PUT(request: Request) {
     };
 
     await upsertCommitteeMember(updatedRecord);
+    if (unitName && panchayath) {
+      await ensureUnitWardUnderLocalBody({
+        constituencyName: constituency,
+        panchayathName: panchayath,
+        unitName,
+      });
+    }
+    invalidateCmsCache();
     await writeAuditLog(session.email, "UPDATE", "committee", updatedRecord.name);
     const updated = await getCmsSnapshot();
     revalidatePath("/committee");
+    revalidatePath("/units");
+    revalidatePath("/");
     return NextResponse.json({
       member: updatedRecord,
       members: updated.committeeMembers,

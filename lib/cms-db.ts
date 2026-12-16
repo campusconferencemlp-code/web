@@ -10,8 +10,10 @@ import {
   GALLERY_PHOTOS,
   INITIAL_UNIT_CONFERENCES,
   INSTAGRAM_POSTS,
+  mergeDefaultCampaigns,
   UNIT_CAMPAIGN_TOTAL_TARGET,
   type BloodGroup,
+  type CampaignItem,
   type CircularItem,
   type CommitteeMemberRecord,
   type EventItem,
@@ -21,6 +23,7 @@ import {
   type UnitCommitteeMemberInput,
   type UnitConferenceItem,
   type UnitTemplateSettings,
+  type UpcomingScheduleItem,
 } from "@/data/msf-data";
 import {
   d1Batch,
@@ -79,6 +82,8 @@ export interface CmsSnapshot {
   events: EventItem[];
   feedPosts: InstagramPost[];
   circulars: CircularItem[];
+  upcomingEvents: UpcomingScheduleItem[];
+  campaigns: CampaignItem[];
   galleryFolders: GalleryFolder[];
   gallery: GalleryPhoto[];
   constituencies: ConstituencyRecord[];
@@ -135,6 +140,12 @@ CREATE TABLE IF NOT EXISTS feed_posts (
 );
 
 CREATE TABLE IF NOT EXISTS circulars (
+  id TEXT PRIMARY KEY,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  payload TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS upcoming_events (
   id TEXT PRIMARY KEY,
   sort_order INTEGER NOT NULL DEFAULT 0,
   payload TEXT NOT NULL
@@ -312,8 +323,9 @@ async function ensureInitialized(): Promise<void> {
             oa: number | string;
             uw: number | string;
             circ: number | string;
+            ue: number | string;
           }>(
-            "SELECT (SELECT COUNT(*) FROM site_settings WHERE key = ?) as ok, (SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='gallery_folders') as gf, (SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='org_accounts') as oa, (SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='units_wards') as uw, (SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='circulars') as circ",
+            "SELECT (SELECT COUNT(*) FROM site_settings WHERE key = ?) as ok, (SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='gallery_folders') as gf, (SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='org_accounts') as oa, (SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='units_wards') as uw, (SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='circulars') as circ, (SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='upcoming_events') as ue",
             ["about"],
           );
           if (
@@ -321,7 +333,8 @@ async function ensureInitialized(): Promise<void> {
             Number(check[0]?.gf) > 0 &&
             Number(check[0]?.oa) > 0 &&
             Number(check[0]?.uw) > 0 &&
-            Number(check[0]?.circ) > 0
+            Number(check[0]?.circ) > 0 &&
+            Number(check[0]?.ue) > 0
           ) {
             return;
           }
@@ -518,6 +531,7 @@ export async function getCmsSnapshot(): Promise<CmsSnapshot> {
       eventRows,
       feedRows,
       circularRows,
+      upcomingRows,
       folderRows,
       galleryRows,
       constRows,
@@ -527,12 +541,13 @@ export async function getCmsSnapshot(): Promise<CmsSnapshot> {
       auditRows,
     ] = await dbReadBatch([
       {
-        sql: "SELECT key, value FROM site_settings WHERE key IN (?, ?)",
-        params: ["about", "unit_templates"],
+        sql: "SELECT key, value FROM site_settings WHERE key IN (?, ?, ?)",
+        params: ["about", "unit_templates", "campaigns"],
       },
       { sql: "SELECT payload FROM events ORDER BY sort_order ASC" },
       { sql: "SELECT payload FROM feed_posts ORDER BY sort_order ASC" },
       { sql: "SELECT payload FROM circulars ORDER BY sort_order ASC" },
+      { sql: "SELECT payload FROM upcoming_events ORDER BY sort_order ASC" },
       { sql: "SELECT payload FROM gallery_folders ORDER BY sort_order ASC" },
       { sql: "SELECT payload FROM gallery_photos ORDER BY sort_order ASC" },
       { sql: "SELECT * FROM constituencies ORDER BY name ASC" },
@@ -559,6 +574,14 @@ export async function getCmsSnapshot(): Promise<CmsSnapshot> {
           ) as UnitTemplateSettings),
         }
       : DEFAULT_UNIT_TEMPLATES;
+    let campaigns: CampaignItem[] = [];
+    if (settingsMap.get("campaigns")) {
+      try {
+        campaigns = JSON.parse(settingsMap.get("campaigns")!) as CampaignItem[];
+      } catch {
+        campaigns = [];
+      }
+    }
 
     const snapshot: CmsSnapshot = {
       about,
@@ -570,6 +593,10 @@ export async function getCmsSnapshot(): Promise<CmsSnapshot> {
       circulars: circularRows.map(
         (r) => JSON.parse(String(r.payload)) as CircularItem,
       ),
+      upcomingEvents: upcomingRows.map(
+        (r) => JSON.parse(String(r.payload)) as UpcomingScheduleItem,
+      ),
+      campaigns: mergeDefaultCampaigns(campaigns),
       galleryFolders: folderRows.map(
         (r) => JSON.parse(String(r.payload)) as GalleryFolder,
       ),
@@ -626,7 +653,10 @@ export async function getPublicCmsSnapshot(): Promise<CmsSnapshot> {
 }
 
 export async function getHomePageData(): Promise<
-  Pick<CmsSnapshot, "about" | "events" | "feedPosts" | "constituencies"> & {
+  Pick<
+    CmsSnapshot,
+    "about" | "events" | "feedPosts" | "upcomingEvents" | "constituencies"
+  > & {
     unitConferencesCount: number;
     panchayathsCount: number;
   }
@@ -636,22 +666,31 @@ export async function getHomePageData(): Promise<
       about: cachedSnapshot.about,
       events: cachedSnapshot.events,
       feedPosts: cachedSnapshot.feedPosts,
+      upcomingEvents: cachedSnapshot.upcomingEvents,
       constituencies: cachedSnapshot.constituencies,
       unitConferencesCount: cachedSnapshot.unitConferences.length,
       panchayathsCount: cachedSnapshot.panchayaths.length,
     };
   }
-  const [aboutRows, eventRows, feedRows, constRows, ucCountRows, panCountRows] =
-    await dbReadBatch([
-      { sql: "SELECT value FROM site_settings WHERE key = ?", params: ["about"] },
-      { sql: "SELECT payload FROM events ORDER BY sort_order ASC" },
-      { sql: "SELECT payload FROM feed_posts ORDER BY sort_order ASC" },
-      {
-        sql: "SELECT id, name, zone, chartered_units, target_units FROM constituencies ORDER BY name ASC",
-      },
-      { sql: "SELECT COUNT(*) as c FROM unit_conferences" },
-      { sql: "SELECT COUNT(*) as c FROM panchayaths" },
-    ]);
+  const [
+    aboutRows,
+    eventRows,
+    feedRows,
+    upcomingRows,
+    constRows,
+    ucCountRows,
+    panCountRows,
+  ] = await dbReadBatch([
+    { sql: "SELECT value FROM site_settings WHERE key = ?", params: ["about"] },
+    { sql: "SELECT payload FROM events ORDER BY sort_order ASC" },
+    { sql: "SELECT payload FROM feed_posts ORDER BY sort_order ASC" },
+    { sql: "SELECT payload FROM upcoming_events ORDER BY sort_order ASC" },
+    {
+      sql: "SELECT id, name, zone, chartered_units, target_units FROM constituencies ORDER BY name ASC",
+    },
+    { sql: "SELECT COUNT(*) as c FROM unit_conferences" },
+    { sql: "SELECT COUNT(*) as c FROM panchayaths" },
+  ]);
   const aboutRow = aboutRows[0] as { value?: string } | undefined;
   return {
     about: aboutRow?.value
@@ -660,6 +699,9 @@ export async function getHomePageData(): Promise<
     events: eventRows.map((r) => JSON.parse(String(r.payload)) as EventItem),
     feedPosts: feedRows.map(
       (r) => JSON.parse(String(r.payload)) as InstagramPost,
+    ),
+    upcomingEvents: upcomingRows.map(
+      (r) => JSON.parse(String(r.payload)) as UpcomingScheduleItem,
     ),
     constituencies: constRows.map((r) => ({
       id: String(r.id),
@@ -675,16 +717,6 @@ export async function getHomePageData(): Promise<
       (panCountRows[0] as { c?: number | string } | undefined)?.c ?? 0,
     ),
   };
-}
-
-export async function getCircularsPageData(): Promise<CircularItem[]> {
-  if (cachedSnapshot && Date.now() < cacheExpiresAt) {
-    return cachedSnapshot.circulars;
-  }
-  const rows = await dbQuery<{ payload: string }>(
-    "SELECT payload FROM circulars ORDER BY sort_order ASC",
-  );
-  return rows.map((r) => JSON.parse(String(r.payload)) as CircularItem);
 }
 
 export async function getCommitteePageData(): Promise<CommitteeMemberRecord[]> {
@@ -728,6 +760,86 @@ export async function getGalleryPageData(): Promise<{
     photos: photoRows.map(
       (r) => JSON.parse(String(r.payload)) as GalleryPhoto,
     ),
+  };
+}
+
+export async function getCampaignsPageData(): Promise<{
+  campaigns: CampaignItem[];
+  constituencies: ConstituencyRecord[];
+  panchayaths: PanchayathRecord[];
+  unitConferences: UnitConferenceItem[];
+  upcomingEvents: UpcomingScheduleItem[];
+  unitCampaignTarget: number;
+}> {
+  if (cachedSnapshot && Date.now() < cacheExpiresAt) {
+    return {
+      campaigns: cachedSnapshot.campaigns,
+      constituencies: cachedSnapshot.constituencies,
+      panchayaths: cachedSnapshot.panchayaths,
+      unitConferences: cachedSnapshot.unitConferences,
+      upcomingEvents: cachedSnapshot.upcomingEvents,
+      unitCampaignTarget: cachedSnapshot.about.unitCampaignTarget,
+    };
+  }
+  const [settingsRows, constRows, panRows, ucRows, upcomingRows] =
+    await dbReadBatch([
+      {
+        sql: "SELECT key, value FROM site_settings WHERE key IN (?, ?)",
+        params: ["about", "campaigns"],
+      },
+      {
+        sql: "SELECT id, name, zone, chartered_units, target_units FROM constituencies ORDER BY name ASC",
+      },
+      {
+        sql: "SELECT * FROM panchayaths ORDER BY constituency_name ASC, name ASC",
+      },
+      { sql: "SELECT payload FROM unit_conferences ORDER BY sort_order ASC" },
+      { sql: "SELECT payload FROM upcoming_events ORDER BY sort_order ASC" },
+    ]);
+
+  const settingsMap = new Map<string, string>();
+  for (const r of settingsRows as Array<{ key?: string; value?: string }>) {
+    if (r.key && r.value) settingsMap.set(r.key, r.value);
+  }
+  const about = settingsMap.get("about")
+    ? (JSON.parse(settingsMap.get("about")!) as AboutSettings)
+    : DEFAULT_ABOUT;
+  let parsedCampaigns: CampaignItem[] = [];
+  if (settingsMap.get("campaigns")) {
+    try {
+      parsedCampaigns = JSON.parse(settingsMap.get("campaigns")!) as CampaignItem[];
+    } catch {
+      parsedCampaigns = [];
+    }
+  }
+
+  return {
+    campaigns: mergeDefaultCampaigns(parsedCampaigns),
+    constituencies: constRows.map((r) => ({
+      id: String(r.id),
+      name: String(r.name),
+      zone: r.zone as ConstituencyRecord["zone"],
+      charteredUnits: Number(r.chartered_units),
+      targetUnits: Number(r.target_units),
+    })),
+    panchayaths: panRows.map((r) => ({
+      id: String(r.id),
+      constituencyId: String(r.constituency_id),
+      constituencyName: String(r.constituency_name),
+      name: String(r.name),
+      kind: r.kind as PanchayathRecord["kind"],
+      formedUnits: Number(r.formed_units),
+      targetUnits: Number(r.target_units),
+      activeCampuses: Number(r.active_campuses),
+      status: r.status as PanchayathRecord["status"],
+    })),
+    unitConferences: ucRows.map(
+      (r) => JSON.parse(String(r.payload)) as UnitConferenceItem,
+    ),
+    upcomingEvents: upcomingRows.map(
+      (r) => JSON.parse(String(r.payload)) as UpcomingScheduleItem,
+    ),
+    unitCampaignTarget: Number(about.unitCampaignTarget ?? 2000),
   };
 }
 
@@ -809,6 +921,7 @@ async function upsertOrderedJson(
     | "events"
     | "feed_posts"
     | "circulars"
+    | "upcoming_events"
     | "gallery_folders"
     | "gallery_photos"
     | "unit_conferences"
@@ -858,6 +971,64 @@ export async function upsertCircular(circular: CircularItem): Promise<void> {
 
 export async function deleteCircular(id: string): Promise<void> {
   await dbQuery("DELETE FROM circulars WHERE id = ?", [id]);
+}
+
+export async function upsertCampaign(item: CampaignItem): Promise<CampaignItem[]> {
+  const rows = await dbQuery<{ value: string }>(
+    "SELECT value FROM site_settings WHERE key = ? LIMIT 1",
+    ["campaigns"],
+  );
+  let list: CampaignItem[] = [];
+  if (rows[0]?.value) {
+    try {
+      list = JSON.parse(String(rows[0].value)) as CampaignItem[];
+    } catch {
+      list = [];
+    }
+  }
+  const idx = list.findIndex((c) => c.id === item.id);
+  const next =
+    idx >= 0
+      ? list.map((c) => (c.id === item.id ? item : c))
+      : [item, ...list];
+  await dbQuery(
+    "INSERT INTO site_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+    ["campaigns", JSON.stringify(next)],
+  );
+  invalidateCmsCache();
+  return next;
+}
+
+export async function deleteCampaign(id: string): Promise<CampaignItem[]> {
+  const rows = await dbQuery<{ value: string }>(
+    "SELECT value FROM site_settings WHERE key = ? LIMIT 1",
+    ["campaigns"],
+  );
+  let list: CampaignItem[] = [];
+  if (rows[0]?.value) {
+    try {
+      list = JSON.parse(String(rows[0].value)) as CampaignItem[];
+    } catch {
+      list = [];
+    }
+  }
+  const next = list.filter((c) => c.id !== id);
+  await dbQuery(
+    "INSERT INTO site_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+    ["campaigns", JSON.stringify(next)],
+  );
+  invalidateCmsCache();
+  return next;
+}
+
+export async function upsertUpcomingEvent(
+  item: UpcomingScheduleItem,
+): Promise<void> {
+  await upsertOrderedJson("upcoming_events", item.id, item);
+}
+
+export async function deleteUpcomingEvent(id: string): Promise<void> {
+  await dbQuery("DELETE FROM upcoming_events WHERE id = ?", [id]);
 }
 
 async function deleteRowsById(
@@ -997,6 +1168,10 @@ export async function upsertUnitConference(
   await upsertOrderedJson("unit_conferences", uc.id, uc);
 }
 
+export async function deleteUnitConference(id: string): Promise<void> {
+  await dbQuery("DELETE FROM unit_conferences WHERE id = ?", [id]);
+}
+
 export async function incrementConstituencyUnitCount(
   constituencyName: string,
   panchayathName?: string,
@@ -1106,7 +1281,8 @@ export async function saveCmsImageUpload(
     | "gallery"
     | "units"
     | "hero"
-    | "templates",
+    | "templates"
+    | "campaigns",
   prefix: string,
   dataUrl: string,
 ): Promise<string> {

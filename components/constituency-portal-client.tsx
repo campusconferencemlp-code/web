@@ -9,6 +9,7 @@ import {
   Compass,
   Eye,
   EyeOff,
+  FileText,
   Flag,
   KeyRound,
   Landmark,
@@ -22,7 +23,11 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
-import type { UnitConferenceItem } from "@/data/msf-data";
+import type {
+  CircularItem,
+  UnitConferenceItem,
+  UpcomingScheduleItem,
+} from "@/data/msf-data";
 import type { ConstituencyRecord, PanchayathRecord } from "@/lib/cms-db";
 import type {
   GeneratedCredentialRow,
@@ -40,6 +45,8 @@ import {
   OrgPortalBanner,
 } from "@/components/org-portal-chrome";
 import { UnitConferenceDetailDialog } from "@/components/unit-conference-detail-dialog";
+import { OrgCircularsSection } from "@/components/org-circulars-section";
+import { OrgScheduleUnitSection } from "@/components/org-schedule-unit-section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -55,6 +62,8 @@ interface ConstituencySnapshot {
   unitsWards: UnitWardRecord[];
   localBodyAccounts: PublicOrgAccount[];
   unitConferences: UnitConferenceItem[];
+  circulars: CircularItem[];
+  scheduledUnits: UpcomingScheduleItem[];
 }
 
 interface LocalBodyDraftRow {
@@ -91,7 +100,7 @@ export function ConstituencyPortalClient() {
     GeneratedCredentialRow[]
   >([]);
   const [activeTab, setActiveTab] = React.useState<
-    "reports" | "logins" | "localbodies" | "committee"
+    "reports" | "logins" | "localbodies" | "committee" | "circulars"
   >("reports");
   const [editingLocalBodies, setEditingLocalBodies] = React.useState(false);
   const [editingCommittee, setEditingCommittee] = React.useState(false);
@@ -456,8 +465,14 @@ export function ConstituencyPortalClient() {
             {setupStep === 1 ? (
               <OrgCommitteeForm
                 scopeTitle={`${account.constituencyName} Constituency Committee`}
-                subtitle="Upload photos and details for President, General Secretary, and Treasurer (automatically published to the public Committee page), plus Vice Presidents and Joint Secretaries."
+                subtitle="Upload photos and details with Unit Name for President, General Secretary, Treasurer, Vice Presidents, Joint Secretaries, and District Working Committee / Higher Committee members."
                 initialCommittee={account.committee}
+                panchayathOptions={panchayaths.map((p) => p.name)}
+                unitSuggestions={Array.from(
+                  new Set(unitsWards.map((w) => w.wardName)),
+                )}
+                showUnitField
+                showDistrictWorkingMembers
                 submitLabel="Save Committee & Continue to Step 2"
                 saving={saving}
                 onSubmit={handleSaveCommittee}
@@ -647,7 +662,12 @@ export function ConstituencyPortalClient() {
               value={activeTab}
               onValueChange={(v) =>
                 setActiveTab(
-                  v as "reports" | "logins" | "localbodies" | "committee",
+                  v as
+                    | "reports"
+                    | "logins"
+                    | "localbodies"
+                    | "committee"
+                    | "circulars",
                 )
               }
               className="space-y-4 sm:space-y-6"
@@ -681,11 +701,11 @@ export function ConstituencyPortalClient() {
                   </button>
                 </div>
 
-                <div className="grid grid-cols-2 border-b border-slate-200">
+                <div className="grid grid-cols-3 border-b border-slate-200">
                   <button
                     type="button"
                     onClick={() => setActiveTab("localbodies")}
-                    className={`flex items-center justify-center gap-1.5 border-b-2 py-2 text-xs font-bold transition ${
+                    className={`flex items-center justify-center gap-1 border-b-2 py-2 text-[11px] font-bold transition ${
                       activeTab === "localbodies"
                         ? "border-[#056037] text-[#111827]"
                         : "border-transparent text-slate-500"
@@ -697,7 +717,7 @@ export function ConstituencyPortalClient() {
                   <button
                     type="button"
                     onClick={() => setActiveTab("committee")}
-                    className={`flex items-center justify-center gap-1.5 border-b-2 py-2 text-xs font-bold transition ${
+                    className={`flex items-center justify-center gap-1 border-b-2 py-2 text-[11px] font-bold transition ${
                       activeTab === "committee"
                         ? "border-[#056037] text-[#111827]"
                         : "border-transparent text-slate-500"
@@ -705,6 +725,18 @@ export function ConstituencyPortalClient() {
                   >
                     <Users className="h-3.5 w-3.5" />
                     <span>Committee</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("circulars")}
+                    className={`flex items-center justify-center gap-1 border-b-2 py-2 text-[11px] font-bold transition ${
+                      activeTab === "circulars"
+                        ? "border-[#056037] text-[#111827]"
+                        : "border-transparent text-slate-500"
+                    }`}
+                  >
+                    <FileText className="h-3.5 w-3.5 text-[#056037]" />
+                    <span>Circulars ({snapshot.circulars?.length ?? 0})</span>
                   </button>
                 </div>
               </div>
@@ -738,6 +770,13 @@ export function ConstituencyPortalClient() {
                 >
                   <Users className="mr-1.5 h-3.5 w-3.5" />
                   Edit Committee
+                </TabsTrigger>
+                <TabsTrigger
+                  value="circulars"
+                  className="rounded-xl px-4 py-2 text-xs font-bold data-[state=active]:bg-[#056037] data-[state=active]:text-white"
+                >
+                  <FileText className="mr-1.5 h-3.5 w-3.5" />
+                  Circulars ({snapshot.circulars?.length ?? 0})
                 </TabsTrigger>
               </TabsList>
 
@@ -917,6 +956,30 @@ export function ConstituencyPortalClient() {
                     </table>
                   </div>
                 </Card>
+
+                {/* Schedule an Unit Conference (Published to Home Upcoming Events) */}
+                <OrgScheduleUnitSection
+                  role="constituency"
+                  scopeTitle={`${account.constituencyName} Constituency`}
+                  panchayathOptions={panchayaths.map((p) => p.name)}
+                  scheduledUnits={snapshot.scheduledUnits ?? []}
+                  saving={saving}
+                  onScheduleUnit={async (payload) => {
+                    const res = await postPortal(
+                      "scheduleUnit",
+                      payload as unknown as Record<string, unknown>,
+                      `Scheduled "${payload.unitName}" on Upcoming Events.`,
+                    );
+                    return Boolean(res);
+                  }}
+                  onDeleteScheduledUnit={async (id, title) => {
+                    await postPortal(
+                      "deleteScheduledUnit",
+                      { id },
+                      `Removed scheduled unit "${title}".`,
+                    );
+                  }}
+                />
 
                 {/* Scoped Unit Conferences */}
                 <Card className="gap-4 rounded-3xl border-slate-200 bg-white p-6 shadow-none">
@@ -1378,8 +1441,14 @@ export function ConstituencyPortalClient() {
                   ) : (
                     <OrgCommitteeForm
                       scopeTitle={`${account.constituencyName} Constituency Committee`}
-                      subtitle="Updating President, General Secretary, or Treasurer updates their cards and photos on the public Committee page."
+                      subtitle="Updating office bearers or District Working Committee members updates the public Committee page and auto-lists their Units."
                       initialCommittee={account.committee}
+                      panchayathOptions={panchayaths.map((p) => p.name)}
+                      unitSuggestions={Array.from(
+                        new Set(unitsWards.map((w) => w.wardName)),
+                      )}
+                      showUnitField
+                      showDistrictWorkingMembers
                       submitLabel="Save Committee"
                       saving={saving}
                       onCancel={() => setEditingCommittee(false)}
@@ -1387,6 +1456,14 @@ export function ConstituencyPortalClient() {
                     />
                   )}
                 </Card>
+              </TabsContent>
+
+              {/* TAB 5: Official District Circulars */}
+              <TabsContent value="circulars">
+                <OrgCircularsSection
+                  circulars={snapshot.circulars ?? []}
+                  scopeLabel={`${account.constituencyName} Constituency`}
+                />
               </TabsContent>
             </Tabs>
           </div>

@@ -9,6 +9,7 @@ import {
   Compass,
   Eye,
   EyeOff,
+  FileText,
   Flag,
   ListChecks,
   Lock,
@@ -18,7 +19,11 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
-import type { UnitConferenceItem } from "@/data/msf-data";
+import type {
+  CircularItem,
+  UnitConferenceItem,
+  UpcomingScheduleItem,
+} from "@/data/msf-data";
 import type { PanchayathRecord } from "@/lib/cms-db";
 import type { PublicOrgAccount, UnitWardRecord } from "@/lib/org-portal-db";
 import {
@@ -31,6 +36,8 @@ import {
   OrgPortalBanner,
 } from "@/components/org-portal-chrome";
 import { UnitConferenceDetailDialog } from "@/components/unit-conference-detail-dialog";
+import { OrgCircularsSection } from "@/components/org-circulars-section";
+import { OrgScheduleUnitSection } from "@/components/org-schedule-unit-section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -44,6 +51,8 @@ interface LocalBodySnapshot {
   panchayath: PanchayathRecord | null;
   unitsWards: UnitWardRecord[];
   unitConferences: UnitConferenceItem[];
+  circulars: CircularItem[];
+  scheduledUnits: UpcomingScheduleItem[];
 }
 
 interface WardDraftRow {
@@ -77,7 +86,7 @@ export function LocalBodyPortalClient() {
     text: string;
   } | null>(null);
   const [activeTab, setActiveTab] = React.useState<
-    "performance" | "wards" | "committee"
+    "performance" | "wards" | "committee" | "circulars"
   >("performance");
   const [editingWards, setEditingWards] = React.useState(false);
   const [editingCommittee, setEditingCommittee] = React.useState(false);
@@ -417,8 +426,13 @@ export function LocalBodyPortalClient() {
             {setupStep === 1 ? (
               <OrgCommitteeForm
                 scopeTitle={`${account.panchayathName || ""} Committee`}
-                subtitle="Enter details & photos for President, General Secretary, and Treasurer, plus Vice Presidents and Joint Secretaries."
+                subtitle="Enter details, photos & unit names for President, General Secretary, Treasurer, Vice Presidents, and Joint Secretaries."
                 initialCommittee={account.committee}
+                fixedPanchayathName={account.panchayathName || ""}
+                unitSuggestions={Array.from(
+                  new Set(unitsWards.map((w) => w.wardName)),
+                )}
+                showUnitField
                 submitLabel="Save Committee & Continue to Step 2"
                 saving={saving}
                 onSubmit={handleSaveCommittee}
@@ -573,7 +587,9 @@ export function LocalBodyPortalClient() {
             <Tabs
               value={activeTab}
               onValueChange={(v) =>
-                setActiveTab(v as "performance" | "wards" | "committee")
+                setActiveTab(
+                  v as "performance" | "wards" | "committee" | "circulars",
+                )
               }
               className="space-y-4 sm:space-y-6"
             >
@@ -606,7 +622,7 @@ export function LocalBodyPortalClient() {
                   </button>
                 </div>
 
-                <div className="grid grid-cols-1 border-b border-slate-200">
+                <div className="grid grid-cols-2 border-b border-slate-200">
                   <button
                     type="button"
                     onClick={() => setActiveTab("committee")}
@@ -617,7 +633,19 @@ export function LocalBodyPortalClient() {
                     }`}
                   >
                     <Users className="h-3.5 w-3.5 text-[#056037]" />
-                    <span>Edit Local Body Committee</span>
+                    <span>Committee</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("circulars")}
+                    className={`flex items-center justify-center gap-1.5 border-b-2 py-2 text-xs font-bold transition ${
+                      activeTab === "circulars"
+                        ? "border-[#056037] text-[#111827]"
+                        : "border-transparent text-slate-500"
+                    }`}
+                  >
+                    <FileText className="h-3.5 w-3.5 text-[#056037]" />
+                    <span>Circulars ({snapshot.circulars?.length ?? 0})</span>
                   </button>
                 </div>
               </div>
@@ -644,6 +672,13 @@ export function LocalBodyPortalClient() {
                 >
                   <Users className="mr-1.5 h-3.5 w-3.5" />
                   <span>Edit Committee</span>
+                </TabsTrigger>
+                <TabsTrigger
+                  value="circulars"
+                  className="rounded-xl px-4 py-2 text-xs font-bold data-[state=active]:bg-[#056037] data-[state=active]:text-white"
+                >
+                  <FileText className="mr-1.5 h-3.5 w-3.5" />
+                  <span>Circulars ({snapshot.circulars?.length ?? 0})</span>
                 </TabsTrigger>
               </TabsList>
 
@@ -778,6 +813,30 @@ export function LocalBodyPortalClient() {
                     </table>
                   </div>
                 </Card>
+
+                {/* Schedule an Unit Conference (Published to Home Upcoming Events) */}
+                <OrgScheduleUnitSection
+                  role="localbody"
+                  scopeTitle={account.panchayathName || account.constituencyName}
+                  fixedPanchayathName={account.panchayathName || ""}
+                  scheduledUnits={snapshot.scheduledUnits ?? []}
+                  saving={saving}
+                  onScheduleUnit={async (payload) => {
+                    const res = await postPortal(
+                      "scheduleUnit",
+                      payload as unknown as Record<string, unknown>,
+                      `Scheduled "${payload.unitName}" on Upcoming Events.`,
+                    );
+                    return Boolean(res);
+                  }}
+                  onDeleteScheduledUnit={async (id, title) => {
+                    await postPortal(
+                      "deleteScheduledUnit",
+                      { id },
+                      `Removed scheduled unit "${title}".`,
+                    );
+                  }}
+                />
 
                 {/* Local Body Unit Conferences */}
                 <Card className="gap-4 rounded-3xl border-slate-200 bg-white p-6 shadow-none">
@@ -1042,6 +1101,11 @@ export function LocalBodyPortalClient() {
                     <OrgCommitteeForm
                       scopeTitle={`${account.panchayathName || ""} Committee`}
                       initialCommittee={account.committee}
+                      fixedPanchayathName={account.panchayathName || ""}
+                      unitSuggestions={Array.from(
+                        new Set(unitsWards.map((w) => w.wardName)),
+                      )}
+                      showUnitField
                       submitLabel="Save Committee"
                       saving={saving}
                       onCancel={() => setEditingCommittee(false)}
@@ -1049,6 +1113,14 @@ export function LocalBodyPortalClient() {
                     />
                   )}
                 </Card>
+              </TabsContent>
+
+              {/* TAB 4: Official District Circulars */}
+              <TabsContent value="circulars">
+                <OrgCircularsSection
+                  circulars={snapshot.circulars ?? []}
+                  scopeLabel={account.panchayathName || account.constituencyName}
+                />
               </TabsContent>
             </Tabs>
           </div>

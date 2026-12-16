@@ -1,7 +1,13 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { getOrgSession } from "@/lib/auth";
-import { writeAuditLog } from "@/lib/cms-db";
+import {
+  deleteUpcomingEvent,
+  getCmsSnapshot,
+  upsertUpcomingEvent,
+  writeAuditLog,
+} from "@/lib/cms-db";
+import type { UpcomingScheduleItem } from "@/data/msf-data";
 import {
   generateBulkLocalBodyAccounts,
   getConstituencyPortalSnapshot,
@@ -67,7 +73,9 @@ export async function POST(request: Request) {
         | "generateBulkLocalBodyAccounts"
         | "resetLocalBodyPassword"
         | "saveUnitsWards"
-        | "toggleWardFormed";
+        | "toggleWardFormed"
+        | "scheduleUnit"
+        | "deleteScheduledUnit";
       data: Record<string, unknown>;
     };
 
@@ -100,6 +108,8 @@ export async function POST(request: Request) {
             account.constituencyName,
           );
           revalidatePath("/committee");
+          revalidatePath("/units");
+          revalidatePath("/");
         } else {
           await saveLocalBodyCommittee(account, payload);
           await writeAuditLog(
@@ -108,6 +118,8 @@ export async function POST(request: Request) {
             "localbody_committee",
             account.panchayathName || account.constituencyName,
           );
+          revalidatePath("/units");
+          revalidatePath("/");
         }
         break;
       }
@@ -223,6 +235,99 @@ export async function POST(request: Request) {
         );
         revalidatePath("/");
         revalidatePath("/units");
+        break;
+      }
+
+      case "scheduleUnit": {
+        const title = String(body.data?.unitName || "").trim();
+        const date = String(body.data?.date || "").trim();
+        const venue = String(body.data?.venue || "").trim();
+        const wardNo = String(body.data?.wardNo || "").trim() || undefined;
+        const time = String(body.data?.time || "").trim() || undefined;
+        const description =
+          String(body.data?.description || "").trim() || undefined;
+        const panchayath =
+          account.role === "localbody"
+            ? account.panchayathName || ""
+            : String(body.data?.panchayath || "").trim();
+
+        if (!title || !date || !venue || !panchayath) {
+          return NextResponse.json(
+            {
+              error:
+                "Unit name, Panchayath/Municipality, date, and venue are required.",
+            },
+            { status: 400 },
+          );
+        }
+
+        const item: UpcomingScheduleItem = {
+          id: `upunit-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
+          kind: "unit",
+          title,
+          date,
+          time,
+          venue,
+          constituency: account.constituencyName,
+          panchayath,
+          wardNo,
+          organizerLabel:
+            account.role === "localbody"
+              ? `${account.panchayathName || panchayath} (${account.panchayathKind || "Local Body"})`
+              : `${account.constituencyName} Constituency`,
+          description,
+          createdByRole: account.role,
+          createdAt: new Date().toISOString(),
+        };
+
+        await upsertUpcomingEvent(item);
+        await writeAuditLog(
+          account.username,
+          "SCHEDULE_UNIT",
+          "upcoming_events",
+          `${item.title} (${item.panchayath}, ${item.constituency})`,
+        );
+        revalidatePath("/");
+        break;
+      }
+
+      case "deleteScheduledUnit": {
+        const id = String(body.data?.id || "").trim();
+        if (!id) {
+          return NextResponse.json(
+            { error: "Schedule ID is required." },
+            { status: 400 },
+          );
+        }
+        const { upcomingEvents } = await getCmsSnapshot();
+        const target = upcomingEvents.find((u) => u.id === id);
+        if (!target || target.kind !== "unit") {
+          return NextResponse.json(
+            { error: "Scheduled unit conference not found." },
+            { status: 404 },
+          );
+        }
+        if (
+          (target.constituency || "").toLowerCase() !==
+          account.constituencyName.toLowerCase()
+        ) {
+          return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+        }
+        if (
+          account.role === "localbody" &&
+          (target.panchayath || "").toLowerCase() !==
+            (account.panchayathName || "").toLowerCase()
+        ) {
+          return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+        }
+        await deleteUpcomingEvent(id);
+        await writeAuditLog(
+          account.username,
+          "DELETE_SCHEDULED_UNIT",
+          "upcoming_events",
+          target.title,
+        );
+        revalidatePath("/");
         break;
       }
 

@@ -7,10 +7,10 @@ import {
   ArrowRight,
   ArrowUpRight,
   Calendar,
-  FileText,
   Flag,
   Home,
   Images,
+  Megaphone,
   Menu,
   Users,
   X,
@@ -27,8 +27,8 @@ const PRIMARY_ROUTES = [
   { href: "/committee", label: "Committee", subtitle: "District & Blocks", icon: Users },
   { href: "/events", label: "Events", subtitle: "Reports & Photos", icon: Calendar },
   { href: "/gallery", label: "Gallery", subtitle: "Visual Archives", icon: Images },
+  { href: "/campaigns", label: "Campaigns", subtitle: "Open Drives", icon: Megaphone },
   { href: "/units", label: "Units", subtitle: "Live Tally", icon: Flag },
-  { href: "/circulars", label: "Circulars", subtitle: "Official Notices", icon: FileText },
 ] as const;
 
 export function SiteHeader({ onOpenJoin }: SiteHeaderProps) {
@@ -50,7 +50,7 @@ export function SiteHeader({ onOpenJoin }: SiteHeaderProps) {
 
   return (
     <header className="sticky top-0 z-40">
-      <div className="bg-[#fde01c] text-[#141414]">
+      <div className="bg-[#f0bd00] text-[#141414]">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3.5 sm:px-8">
           <div className="flex items-center gap-7 lg:gap-9">
             <Link
@@ -125,7 +125,7 @@ export function SiteHeader({ onOpenJoin }: SiteHeaderProps) {
         className="pointer-events-none h-[9px] w-full"
         style={{
           backgroundImage:
-            "radial-gradient(circle at 9px 9px, transparent 6.5px, #fde01c 7px)",
+            "radial-gradient(circle at 9px 9px, transparent 6.5px, #f0bd00 7px)",
           backgroundSize: "18px 9px",
           backgroundRepeat: "repeat-x",
         }}
@@ -168,7 +168,7 @@ export function SiteHeader({ onOpenJoin }: SiteHeaderProps) {
                     onClick={() => setDrawerOpen(false)}
                     className={`group flex flex-col justify-between gap-2.5 rounded-2xl border p-3.5 transition ${
                       active
-                        ? "border-[#fde01c] bg-[#fde01c] text-[#141414] shadow-2xs"
+                        ? "border-[#f0bd00] bg-[#f0bd00] text-[#141414] shadow-2xs"
                         : "border-slate-200/80 bg-[#f8fafc] text-[#141414] hover:bg-slate-100"
                     }`}
                   >
@@ -176,7 +176,7 @@ export function SiteHeader({ onOpenJoin }: SiteHeaderProps) {
                       <span
                         className={`inline-flex h-8 w-8 items-center justify-center rounded-xl ${
                           active
-                            ? "bg-[#141414] text-[#fde01c]"
+                            ? "bg-[#141414] text-[#f0bd00]"
                             : "border border-slate-200/80 bg-white text-[#056037]"
                         }`}
                       >

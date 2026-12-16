@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth";
 import {
   deleteCircular,
+  deleteCampaign,
   deleteConstituency,
   deleteEvent,
   deleteFeedPost,
@@ -10,6 +11,8 @@ import {
   deleteGalleryFolder,
   deleteGalleryPhoto,
   deleteGalleryPhotos,
+  deleteUnitConference,
+  deleteUpcomingEvent,
   getCmsSnapshot,
   incrementConstituencyUnitCount,
   saveCmsDocumentUpload,
@@ -17,6 +20,7 @@ import {
   updateAboutSettings,
   updateUnitTemplates,
   upsertCircular,
+  upsertCampaign,
   upsertConstituency,
   upsertEvent,
   upsertFeedPost,
@@ -24,12 +28,15 @@ import {
   upsertGalleryPhoto,
   upsertPanchayath,
   upsertUnitConference,
+  upsertUpcomingEvent,
   writeAuditLog,
   type AboutSettings,
   type ConstituencyRecord,
   type PanchayathRecord,
 } from "@/lib/cms-db";
 import type {
+  CampaignItem,
+  CampaignLevel,
   CircularItem,
   EventItem,
   GalleryFolder,
@@ -37,10 +44,12 @@ import type {
   InstagramPost,
   UnitConferenceItem,
   UnitTemplateSettings,
+  UpcomingScheduleItem,
 } from "@/data/msf-data";
 import {
   generateBulkConstituencyAccounts,
   listAllOrgAccountsSummary,
+  listAllUnitsWards,
   resetSingleOrgAccountPassword,
   type GeneratedCredentialRow,
 } from "@/lib/org-portal-db";
@@ -50,8 +59,10 @@ export async function GET() {
   const snapshot = await getCmsSnapshot();
   return NextResponse.json({
     ...snapshot,
+    circulars: session ? snapshot.circulars : [],
     auditLogs: session ? snapshot.auditLogs : [],
     orgAccounts: session ? await listAllOrgAccountsSummary() : [],
+    unitsWards: session ? await listAllUnitsWards() : [],
   });
 }
 
@@ -66,6 +77,8 @@ export async function POST(request: Request) {
       type:
         | "about"
         | "event"
+        | "upcomingEvent"
+        | "campaign"
         | "feed"
         | "feedBulkDelete"
         | "circular"
@@ -143,6 +156,82 @@ export async function POST(request: Request) {
         break;
       }
 
+      case "campaign": {
+        const d = body.data as Partial<CampaignItem> & {
+          bannerDataUrl?: string;
+        };
+        const title = String(d.title || "").trim();
+        if (!title) {
+          return NextResponse.json(
+            { error: "Campaign title is required." },
+            { status: 400 },
+          );
+        }
+        const id = d.id?.trim() || `camp-${Date.now()}`;
+        const rawLevel = String(d.level || "unit");
+        const level: CampaignLevel =
+          rawLevel === "constituency" || rawLevel === "panchayath"
+            ? rawLevel
+            : "unit";
+        let bannerSrc = d.bannerSrc?.trim() || undefined;
+        const uploadBanner = d.bannerDataUrl || body.photoDataUrl;
+        if (uploadBanner) {
+          bannerSrc = await saveCmsImageUpload("campaigns", id, uploadBanner);
+        }
+        const item: CampaignItem = {
+          id,
+          title,
+          description: d.description ? String(d.description).trim() : undefined,
+          bannerSrc,
+          level,
+          isOpen: d.isOpen !== false,
+          targetDate: d.targetDate ? String(d.targetDate).trim() : undefined,
+          trackingMode:
+            d.trackingMode === "custom" ? "custom" : "unit_conference",
+          unitStatuses: d.unitStatuses || {},
+          createdAt: d.createdAt || new Date().toISOString(),
+        };
+        await upsertCampaign(item);
+        await writeAuditLog(session.email, "UPSERT_CAMPAIGN", "campaigns", item.title);
+        break;
+      }
+
+      case "upcomingEvent": {
+        const d = body.data as Partial<UpcomingScheduleItem>;
+        const title = String(d.title || "").trim();
+        const date = String(d.date || "").trim();
+        const venue = String(d.venue || "").trim();
+        if (!title || !date || !venue) {
+          return NextResponse.json(
+            { error: "Event title, date, and venue are required." },
+            { status: 400 },
+          );
+        }
+        const id = d.id?.trim() || `upev-${Date.now()}`;
+        const item: UpcomingScheduleItem = {
+          id,
+          kind: "event",
+          title,
+          date,
+          time: d.time ? String(d.time).trim() : undefined,
+          venue,
+          organizerLabel:
+            String(d.organizerLabel || "").trim() ||
+            "MSF Malappuram District Committee",
+          description: d.description ? String(d.description).trim() : undefined,
+          createdByRole: "admin",
+          createdAt: d.createdAt || new Date().toISOString(),
+        };
+        await upsertUpcomingEvent(item);
+        await writeAuditLog(
+          session.email,
+          "SCHEDULE_EVENT",
+          "upcoming_events",
+          item.title,
+        );
+        break;
+      }
+
       case "feed": {
         const d = body.data as Partial<InstagramPost>;
         const id = d.id?.trim() || `ig-${Date.now()}`;
@@ -205,11 +294,29 @@ export async function POST(request: Request) {
           );
         }
 
+        const audienceRaw = String(d.targetAudience || "both");
+        const targetAudience: CircularItem["targetAudience"] =
+          audienceRaw === "constituency" || audienceRaw === "localbody"
+            ? audienceRaw
+            : "both";
+        const targetConstituencyId =
+          d.targetConstituencyId && String(d.targetConstituencyId).trim() !== "all"
+            ? String(d.targetConstituencyId).trim()
+            : "all";
+
         const item: CircularItem = {
           id,
           title,
           refNumber: d.refNumber ? String(d.refNumber).trim() : undefined,
           category: d.category ? String(d.category).trim() : "General",
+          targetAudience,
+          targetConstituencyId,
+          targetConstituencyName:
+            targetConstituencyId === "all"
+              ? "All Constituencies"
+              : d.targetConstituencyName
+                ? String(d.targetConstituencyName).trim()
+                : undefined,
           issuedDate: String(d.issuedDate || "December 2026").trim(),
           description: d.description ? String(d.description).trim() : undefined,
           fileUrl,
@@ -491,17 +598,18 @@ export async function POST(request: Request) {
         );
     }
 
-    const [snapshot, orgAccounts] = await Promise.all([
+    const [snapshot, orgAccounts, unitsWards] = await Promise.all([
       getCmsSnapshot(),
       listAllOrgAccountsSummary(),
+      listAllUnitsWards(),
     ]);
     revalidatePath("/");
     revalidatePath("/events");
+    revalidatePath("/campaigns");
     revalidatePath("/gallery");
     revalidatePath("/units");
     revalidatePath("/committee");
-    revalidatePath("/circulars");
-    return NextResponse.json({ ...snapshot, orgAccounts });
+    return NextResponse.json({ ...snapshot, orgAccounts, unitsWards });
   } catch (err) {
     return NextResponse.json(
       {
@@ -535,6 +643,9 @@ export async function DELETE(request: Request) {
   else if (type === "galleryFolder") await deleteGalleryFolder(id);
   else if (type === "gallery") await deleteGalleryPhoto(id);
   else if (type === "constituency") await deleteConstituency(id);
+  else if (type === "unitConference") await deleteUnitConference(id);
+  else if (type === "upcomingEvent") await deleteUpcomingEvent(id);
+  else if (type === "campaign") await deleteCampaign(id);
   else {
     return NextResponse.json({ error: "Unsupported type" }, { status: 400 });
   }
@@ -543,9 +654,9 @@ export async function DELETE(request: Request) {
   const snapshot = await getCmsSnapshot();
   revalidatePath("/");
   revalidatePath("/events");
+  revalidatePath("/campaigns");
   revalidatePath("/gallery");
   revalidatePath("/units");
   revalidatePath("/committee");
-  revalidatePath("/circulars");
   return NextResponse.json(snapshot);
 }

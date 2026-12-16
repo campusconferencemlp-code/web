@@ -189,6 +189,23 @@ export function MemberProfileModal({
                     </dd>
                   </div>
 
+                  {member.unitName ? (
+                    <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
+                      <dt className="inline-flex items-center gap-2 font-medium text-slate-600">
+                        <MapPin className="h-4 w-4 text-[#1d56d4]" aria-hidden="true" />
+                        Unit
+                      </dt>
+                      <dd className="text-right font-semibold text-[#141414]">
+                        {member.unitName}
+                        {member.panchayath ? (
+                          <span className="ml-1 text-xs font-normal text-slate-500">
+                            ({member.panchayath})
+                          </span>
+                        ) : null}
+                      </dd>
+                    </div>
+                  ) : null}
+
                   {member.bloodGroup ? (
                     <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
                       <dt className="inline-flex items-center gap-2 font-medium text-slate-600">

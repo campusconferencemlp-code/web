@@ -4,14 +4,18 @@ import * as React from "react";
 import Link from "next/link";
 import {
   Activity,
+  Archive,
   ArrowUpRight,
+  Award,
   BarChart3,
   Building2,
   Calendar,
+  CalendarPlus,
   Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Compass,
   Crop,
   Download,
@@ -21,10 +25,12 @@ import {
   EyeOff,
   FileEdit,
   FileText,
+  Flag,
   Folder,
   FolderOpen,
   FolderPlus,
   Globe,
+  Image as ImageIcon,
   Images,
   KeyRound,
   Landmark,
@@ -47,13 +53,20 @@ import {
   X,
 } from "lucide-react";
 import {
+  DISTRICT_UNIT_CAMPAIGN_ID,
+  HIGHER_COMMITTEE_POSITIONS,
   STAMP_PALETTE,
   type BloodGroup,
+  type CampaignItem,
+  type CampaignLevel,
+  type CampaignUnitStatus,
   type CircularItem,
   type CommitteeMemberRecord,
   type EventItem,
   type GalleryFolder,
+  type UnitConferenceItem,
   type UnitTemplateSettings,
+  type UpcomingScheduleItem,
 } from "@/data/msf-data";
 import type {
   AboutSettings,
@@ -74,14 +87,27 @@ import {
 import { CredentialsTableCard } from "@/components/org-committee-form";
 import { OrgKpiCard } from "@/components/org-portal-chrome";
 import { UnitTemplateEditor } from "@/components/unit-template-editor";
+import { UnitConferenceDetailDialog } from "@/components/unit-conference-detail-dialog";
+import {
+  bulkDownloadUnitAssetsZip,
+  downloadAffiliationCertificate,
+  downloadUnitCommitteePoster,
+} from "@/lib/unit-document-generator";
 import type {
   GeneratedCredentialRow,
   PublicOrgAccount,
+  UnitWardRecord,
 } from "@/lib/org-portal-db";
 import { PhotoCropModal } from "@/components/photo-crop-modal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
@@ -92,9 +118,11 @@ type AdminTab =
   | "public"
   | "circulars"
   | "events"
+  | "campaigns"
   | "committee"
   | "gallery"
-  | "units";
+  | "units"
+  | "unitAssets";
 
 const BLOOD_GROUPS: BloodGroup[] = [
   "O+",
@@ -239,6 +267,10 @@ export default function AdminDashboardPage() {
   const [circTitle, setCircTitle] = React.useState("");
   const [circRef, setCircRef] = React.useState("");
   const [circCategory, setCircCategory] = React.useState("General");
+  const [circAudience, setCircAudience] = React.useState<
+    "both" | "constituency" | "localbody"
+  >("both");
+  const [circConstId, setCircConstId] = React.useState("all");
   const [circDate, setCircDate] = React.useState("15 Dec 2026");
   const [circDesc, setCircDesc] = React.useState("");
   const [circDocDataUrl, setCircDocDataUrl] = React.useState<
@@ -269,6 +301,18 @@ export default function AdminDashboardPage() {
   );
   const [evPhotoData, setEvPhotoData] = React.useState<string | undefined>();
 
+  // Upcoming Events scheduler state (DC Admin)
+  const [scheduleEventOpen, setScheduleEventOpen] = React.useState(false);
+  const [upEvTitle, setUpEvTitle] = React.useState("");
+  const [upEvDate, setUpEvDate] = React.useState("");
+  const [upEvTime, setUpEvTime] = React.useState("10:00 AM");
+  const [upEvVenue, setUpEvVenue] = React.useState("");
+  const [upEvOrganizer, setUpEvOrganizer] = React.useState(
+    "MSF Malappuram District Committee",
+  );
+  const [upEvDesc, setUpEvDesc] = React.useState("");
+  const [upEvSaving, setUpEvSaving] = React.useState(false);
+
   // Committee form state
   const [editingMemberId, setEditingMemberId] = React.useState<string | null>(
     null,
@@ -279,6 +323,9 @@ export default function AdminDashboardPage() {
     "district",
   );
   const [mConstituency, setMConstituency] = React.useState("Malappuram");
+  const [mPanchayath, setMPanchayath] = React.useState("");
+  const [mUnitName, setMUnitName] = React.useState("");
+  const [mHigherPosition, setMHigherPosition] = React.useState("");
   const [mBlood, setMBlood] = React.useState<BloodGroup | "">("O+");
   const [mPhone, setMPhone] = React.useState("");
   const [mEmail, setMEmail] = React.useState("");
@@ -317,6 +364,23 @@ export default function AdminDashboardPage() {
 
   const [selectedConstId, setSelectedConstId] = React.useState("all");
 
+  // Registered Units & Asset Downloads state
+  const [unitSearch, setUnitSearch] = React.useState("");
+  const [unitConstFilter, setUnitConstFilter] = React.useState("all");
+  const [unitPanchayathFilter, setUnitPanchayathFilter] = React.useState("all");
+  const [bulkAssetKind, setBulkAssetKind] = React.useState<
+    "certificates" | "posters" | "both"
+  >("certificates");
+  const [bulkUnitProgress, setBulkUnitProgress] = React.useState<{
+    done: number;
+    total: number;
+  } | null>(null);
+  const [selectedUnitConf, setSelectedUnitConf] =
+    React.useState<UnitConferenceItem | null>(null);
+  const [downloadingUnitAsset, setDownloadingUnitAsset] = React.useState<
+    string | null
+  >(null);
+
   // Unit Templates (Committee Poster + Affiliation Certificate)
   const [unitTemplatesForm, setUnitTemplatesForm] =
     React.useState<UnitTemplateSettings>({
@@ -332,12 +396,40 @@ export default function AdminDashboardPage() {
     string | undefined
   >();
 
-  // Constituency Portal Accounts state
+  // Constituency Portal Accounts & Units state
   const [orgAccounts, setOrgAccounts] = React.useState<PublicOrgAccount[]>([]);
+  const [unitsWards, setUnitsWards] = React.useState<UnitWardRecord[]>([]);
   const [generatedCreds, setGeneratedCreds] = React.useState<
     GeneratedCredentialRow[]
   >([]);
   const [credBusy, setCredBusy] = React.useState(false);
+
+  // Charted Campaigns & DWC Unit Status Tracker state
+  const [activeCampaignId, setActiveCampaignId] = React.useState<string>(
+    DISTRICT_UNIT_CAMPAIGN_ID,
+  );
+  const [editingCampaignId, setEditingCampaignId] = React.useState<
+    string | null
+  >(null);
+  const [campTitle, setCampTitle] = React.useState("");
+  const [campLevel, setCampLevel] = React.useState<CampaignLevel>("unit");
+  const [campIsOpen, setCampIsOpen] = React.useState(true);
+  const [campDate, setCampDate] = React.useState("");
+  const [campDesc, setCampDesc] = React.useState("");
+  const [campMode, setCampMode] = React.useState<"unit_conference" | "custom">(
+    "unit_conference",
+  );
+  const [campBannerDataUrl, setCampBannerDataUrl] = React.useState<
+    string | undefined
+  >();
+  const [campBannerPreview, setCampBannerPreview] = React.useState<
+    string | undefined
+  >();
+  const [campSaving, setCampSaving] = React.useState(false);
+  const [campConstFilter, setCampConstFilter] = React.useState("all");
+  const [campStatusFilter, setCampStatusFilter] = React.useState<
+    "all" | CampaignUnitStatus
+  >("all");
 
   const notify = (kind: "ok" | "err", text: string) => {
     setToast({ kind, text });
@@ -349,11 +441,15 @@ export default function AdminDashboardPage() {
     if (!res.ok) return;
     const data = (await res.json()) as CmsSnapshot & {
       orgAccounts?: PublicOrgAccount[];
+      unitsWards?: UnitWardRecord[];
     };
     setCms(data);
     setAboutForm(data.about);
     if (Array.isArray(data.orgAccounts)) {
       setOrgAccounts(data.orgAccounts);
+    }
+    if (Array.isArray(data.unitsWards)) {
+      setUnitsWards(data.unitsWards);
     }
     if (data.unitTemplates) {
       setUnitTemplatesForm(data.unitTemplates);
@@ -377,6 +473,9 @@ export default function AdminDashboardPage() {
         setMRole(m.role);
         setMLevel(m.level);
         setMConstituency(m.constituency);
+        setMPanchayath(m.panchayath || "");
+        setMUnitName(m.unitName || "");
+        setMHigherPosition(m.higherPosition || "");
         setMBlood(m.bloodGroup);
         setMPhone(m.phone);
         setMEmail(m.email);
@@ -439,6 +538,8 @@ export default function AdminDashboardPage() {
     type:
       | "about"
       | "event"
+      | "upcomingEvent"
+      | "campaign"
       | "feed"
       | "feedBulkDelete"
       | "circular"
@@ -468,6 +569,12 @@ export default function AdminDashboardPage() {
     }
     setCms(payload as CmsSnapshot);
     setAboutForm(payload.about);
+    if (Array.isArray(payload.orgAccounts)) {
+      setOrgAccounts(payload.orgAccounts);
+    }
+    if (Array.isArray(payload.unitsWards)) {
+      setUnitsWards(payload.unitsWards);
+    }
     if (payload.unitTemplates) {
       setUnitTemplatesForm(payload.unitTemplates);
     }
@@ -562,7 +669,10 @@ export default function AdminDashboardPage() {
       | "circular"
       | "galleryFolder"
       | "gallery"
-      | "constituency",
+      | "constituency"
+      | "unitConference"
+      | "upcomingEvent"
+      | "campaign",
     id: string,
     label: string,
   ) => {
@@ -712,6 +822,8 @@ export default function AdminDashboardPage() {
     setCircTitle("");
     setCircRef("");
     setCircCategory("General");
+    setCircAudience("both");
+    setCircConstId("all");
     setCircDate("15 Dec 2026");
     setCircDesc("");
     setCircDocDataUrl(undefined);
@@ -733,6 +845,10 @@ export default function AdminDashboardPage() {
     }
     setCircSaving(true);
     try {
+      const targetConstName =
+        circConstId === "all"
+          ? "All Constituencies"
+          : cms?.constituencies.find((c) => c.id === circConstId)?.name || "";
       const ok = await postCms(
         "circular",
         {
@@ -740,6 +856,9 @@ export default function AdminDashboardPage() {
           title: circTitle,
           refNumber: circRef,
           category: circCategory,
+          targetAudience: circAudience,
+          targetConstituencyId: circConstId,
+          targetConstituencyName: targetConstName,
           issuedDate: circDate,
           description: circDesc,
           fileName: circFileName || "document.pdf",
@@ -751,7 +870,13 @@ export default function AdminDashboardPage() {
         undefined,
         editingCircularId
           ? `Updated circular "${circTitle}".`
-          : `Published circular "${circTitle}".`,
+          : `Sent circular "${circTitle}" to ${
+              circAudience === "both"
+                ? "Constituency & Panchayath dashboards"
+                : circAudience === "constituency"
+                  ? "Constituency dashboards"
+                  : "Panchayath / Municipal dashboards"
+            }.`,
       );
       if (ok) resetCircularForm();
     } finally {
@@ -795,6 +920,48 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const handleSaveUpcomingEvent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!upEvTitle.trim() || !upEvDate.trim() || !upEvVenue.trim()) {
+      notify("err", "Event title, date, and venue are required.");
+      return;
+    }
+    const parsedDate = new Date(`${upEvDate}T00:00:00`);
+    const readableDate = Number.isNaN(parsedDate.getTime())
+      ? upEvDate.trim()
+      : new Intl.DateTimeFormat("en-IN", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        }).format(parsedDate);
+    setUpEvSaving(true);
+    try {
+      const ok = await postCms(
+        "upcomingEvent",
+        {
+          title: upEvTitle.trim(),
+          date: readableDate,
+          time: upEvTime.trim() || undefined,
+          venue: upEvVenue.trim(),
+          organizerLabel:
+            upEvOrganizer.trim() || "MSF Malappuram District Committee",
+          description: upEvDesc.trim() || undefined,
+        },
+        undefined,
+        `Scheduled "${upEvTitle.trim()}" on Home Upcoming Events.`,
+      );
+      if (ok) {
+        setUpEvTitle("");
+        setUpEvDate("");
+        setUpEvVenue("");
+        setUpEvDesc("");
+        setScheduleEventOpen(false);
+      }
+    } finally {
+      setUpEvSaving(false);
+    }
+  };
+
   const handleSaveMember = async (e: React.FormEvent) => {
     e.preventDefault();
     const method = editingMemberId ? "PUT" : "POST";
@@ -807,6 +974,9 @@ export default function AdminDashboardPage() {
         role: mRole,
         level: mLevel,
         constituency: mConstituency,
+        panchayath: mPanchayath,
+        unitName: mUnitName,
+        higherPosition: mHigherPosition,
         bloodGroup: mBlood,
         phone: mPhone,
         email: mEmail,
@@ -831,6 +1001,9 @@ export default function AdminDashboardPage() {
     );
     setEditingMemberId(null);
     setMName("");
+    setMPanchayath("");
+    setMUnitName("");
+    setMHigherPosition("");
     setMPhone("");
     setMEmail("");
     setMPhotoData(undefined);
@@ -1113,6 +1286,439 @@ export default function AdminDashboardPage() {
     (p) => selectedConstId === "all" || p.constituencyId === selectedConstId,
   );
 
+  const unitPanchayathOptions = Array.from(
+    new Set(
+      (cms?.unitConferences ?? [])
+        .filter(
+          (uc) =>
+            unitConstFilter === "all" ||
+            uc.constituency.toLowerCase() === unitConstFilter.toLowerCase(),
+        )
+        .map((uc) => uc.panchayath?.trim())
+        .filter((name): name is string => Boolean(name)),
+    ),
+  ).sort((a, b) => a.localeCompare(b));
+
+  const filteredUnitConferences = (cms?.unitConferences ?? []).filter((uc) => {
+    if (
+      unitConstFilter !== "all" &&
+      uc.constituency.toLowerCase() !== unitConstFilter.toLowerCase()
+    ) {
+      return false;
+    }
+    if (
+      unitPanchayathFilter !== "all" &&
+      (uc.panchayath || "").trim().toLowerCase() !==
+        unitPanchayathFilter.toLowerCase()
+    ) {
+      return false;
+    }
+    const q = unitSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      uc.unitName.toLowerCase().includes(q) ||
+      (uc.panchayath || "").toLowerCase().includes(q) ||
+      uc.constituency.toLowerCase().includes(q) ||
+      (uc.affiliationCode || "").toLowerCase().includes(q) ||
+      uc.president.toLowerCase().includes(q) ||
+      uc.secretary.toLowerCase().includes(q) ||
+      (uc.treasurer || "").toLowerCase().includes(q)
+    );
+  });
+
+  const handleBulkDownloadUnitAssets = async () => {
+    if (!cms || filteredUnitConferences.length === 0) return;
+    const toSlug = (val: string, fallback: string) =>
+      val
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "") || fallback;
+
+    const constSlug =
+      unitConstFilter === "all"
+        ? "all-constituencies"
+        : toSlug(unitConstFilter, "constituency");
+    const panchSlug =
+      unitPanchayathFilter === "all"
+        ? ""
+        : `-${toSlug(unitPanchayathFilter, "localbody")}`;
+    const zipName = `msf-${constSlug}${panchSlug}-${bulkAssetKind}.zip`;
+
+    setBulkUnitProgress({ done: 0, total: filteredUnitConferences.length });
+    try {
+      await bulkDownloadUnitAssetsZip(
+        filteredUnitConferences,
+        cms.unitTemplates,
+        bulkAssetKind,
+        zipName,
+        (done, total) => setBulkUnitProgress({ done, total }),
+      );
+      setToast({
+        kind: "ok",
+        text: `Downloaded ${filteredUnitConferences.length} unit ${bulkAssetKind} archive (${zipName}).`,
+      });
+    } catch {
+      setToast({
+        kind: "err",
+        text: "Could not build bulk unit assets zip archive.",
+      });
+    } finally {
+      setBulkUnitProgress(null);
+    }
+  };
+
+  interface TrackedDwcMemberRow {
+    rowId: string;
+    name: string;
+    position: string;
+    constituency: string;
+    panchayath: string;
+    unitName: string;
+    phone?: string;
+    source: "Constituency Setup" | "District Committee";
+    jurisdictionKey: string;
+    jurisdictionLabel: string;
+    status: CampaignUnitStatus;
+  }
+
+  const chartedCampaigns: CampaignItem[] = cms?.campaigns ?? [];
+  const activeCampaign: CampaignItem =
+    chartedCampaigns.find((c) => c.id === activeCampaignId) ??
+    chartedCampaigns[0] ?? {
+      id: DISTRICT_UNIT_CAMPAIGN_ID,
+      title: "District Unit Campaign",
+      level: "unit",
+      isOpen: true,
+      trackingMode: "unit_conference",
+      unitStatuses: {},
+      createdAt: "",
+    };
+
+  const resolveJurisdictionForMember = (
+    constituency: string,
+    panchayath: string,
+    unitName: string,
+    campaign: CampaignItem,
+  ): {
+    status: CampaignUnitStatus;
+    jurisdictionKey: string;
+    jurisdictionLabel: string;
+  } => {
+    const cleanConst = constituency.trim();
+    const cleanConstLower = cleanConst.toLowerCase();
+    const cleanUnit = unitName.trim();
+    const cleanUnitLower = cleanUnit.toLowerCase();
+
+    const matchedWard =
+      cleanUnitLower && !panchayath.trim()
+        ? unitsWards.find(
+            (w) =>
+              w.constituencyName.trim().toLowerCase() === cleanConstLower &&
+              w.wardName.trim().toLowerCase() === cleanUnitLower,
+          )
+        : undefined;
+    const resolvedPan = (panchayath.trim() || matchedWard?.panchayathName || "").trim();
+    const resolvedPanLower = resolvedPan.toLowerCase();
+
+    if (campaign.level === "constituency") {
+      const jurisdictionKey = `constituency::${cleanConstLower}`;
+      const jurisdictionLabel = `${cleanConst} Constituency`;
+      const manualStatus = campaign.unitStatuses?.[jurisdictionKey];
+      if (manualStatus && campaign.trackingMode === "custom") {
+        return { status: manualStatus, jurisdictionKey, jurisdictionLabel };
+      }
+
+      const constRec = cms?.constituencies.find(
+        (c) => c.name.trim().toLowerCase() === cleanConstLower,
+      );
+      if (
+        constRec &&
+        constRec.targetUnits > 0 &&
+        constRec.charteredUnits >= constRec.targetUnits
+      ) {
+        return { status: "completed", jurisdictionKey, jurisdictionLabel };
+      }
+      if (manualStatus === "completed" || manualStatus === "scheduled") {
+        return { status: manualStatus, jurisdictionKey, jurisdictionLabel };
+      }
+      const hasScheduled = (cms?.upcomingEvents ?? []).some(
+        (ev) =>
+          ev.kind === "unit" &&
+          (ev.constituency || "").trim().toLowerCase() === cleanConstLower,
+      );
+      return {
+        status: hasScheduled ? "scheduled" : "pending",
+        jurisdictionKey,
+        jurisdictionLabel,
+      };
+    }
+
+    if (campaign.level === "panchayath") {
+      const jurisdictionKey = resolvedPanLower
+        ? `panchayath::${cleanConstLower}::${resolvedPanLower}`
+        : "";
+      const jurisdictionLabel = resolvedPan
+        ? `${resolvedPan} · ${cleanConst}`
+        : `Panchayath Not Linked (${cleanConst})`;
+      if (!jurisdictionKey) {
+        return { status: "pending", jurisdictionKey, jurisdictionLabel };
+      }
+
+      const manualStatus = campaign.unitStatuses?.[jurisdictionKey];
+      if (manualStatus && campaign.trackingMode === "custom") {
+        return { status: manualStatus, jurisdictionKey, jurisdictionLabel };
+      }
+
+      const panRec = cms?.panchayaths.find(
+        (p) =>
+          p.constituencyName.trim().toLowerCase() === cleanConstLower &&
+          p.name.trim().toLowerCase() === resolvedPanLower,
+      );
+      if (
+        panRec &&
+        (panRec.status === "Completed" ||
+          (panRec.targetUnits > 0 && panRec.formedUnits >= panRec.targetUnits))
+      ) {
+        return { status: "completed", jurisdictionKey, jurisdictionLabel };
+      }
+      if (manualStatus === "completed" || manualStatus === "scheduled") {
+        return { status: manualStatus, jurisdictionKey, jurisdictionLabel };
+      }
+      const hasScheduled = (cms?.upcomingEvents ?? []).some(
+        (ev) =>
+          ev.kind === "unit" &&
+          (ev.constituency || "").trim().toLowerCase() === cleanConstLower &&
+          (ev.panchayath || "").trim().toLowerCase() === resolvedPanLower,
+      );
+      return {
+        status: hasScheduled ? "scheduled" : "pending",
+        jurisdictionKey,
+        jurisdictionLabel,
+      };
+    }
+
+    // Default: Unit level
+    const jurisdictionKey = cleanUnitLower
+      ? `unit::${cleanConstLower}::${cleanUnitLower}`
+      : "";
+    const legacyKey = cleanUnitLower ? `${cleanConstLower}::${cleanUnitLower}` : "";
+    const jurisdictionLabel = cleanUnit
+      ? `${cleanUnit}${resolvedPan ? ` · ${resolvedPan}` : ""} (${cleanConst})`
+      : `Unit Not Entered (${cleanConst})`;
+
+    if (!cleanUnitLower) {
+      return { status: "pending", jurisdictionKey, jurisdictionLabel };
+    }
+
+    const manualStatus =
+      campaign.unitStatuses?.[jurisdictionKey] ??
+      campaign.unitStatuses?.[legacyKey];
+    if (manualStatus && campaign.trackingMode === "custom") {
+      return { status: manualStatus, jurisdictionKey, jurisdictionLabel };
+    }
+
+    const isConferenceCompleted = (cms?.unitConferences ?? []).some(
+      (uc) =>
+        uc.constituency.trim().toLowerCase() === cleanConstLower &&
+        uc.unitName.trim().toLowerCase() === cleanUnitLower &&
+        (!resolvedPanLower ||
+          !uc.panchayath ||
+          uc.panchayath.trim().toLowerCase() === resolvedPanLower),
+    );
+    const isWardFormed = unitsWards.some(
+      (w) =>
+        w.constituencyName.trim().toLowerCase() === cleanConstLower &&
+        w.wardName.trim().toLowerCase() === cleanUnitLower &&
+        w.formed,
+    );
+    if (isConferenceCompleted || isWardFormed) {
+      return { status: "completed", jurisdictionKey, jurisdictionLabel };
+    }
+    if (manualStatus === "completed" || manualStatus === "scheduled") {
+      return { status: manualStatus, jurisdictionKey, jurisdictionLabel };
+    }
+    const isScheduled = (cms?.upcomingEvents ?? []).some(
+      (ev) =>
+        ev.kind === "unit" &&
+        (ev.constituency || "").trim().toLowerCase() === cleanConstLower &&
+        (ev.title.trim().toLowerCase() === cleanUnitLower ||
+          ev.title.toLowerCase().includes(cleanUnitLower)),
+    );
+    return {
+      status: isScheduled ? "scheduled" : "pending",
+      jurisdictionKey,
+      jurisdictionLabel,
+    };
+  };
+
+  const trackedDwcMembers: TrackedDwcMemberRow[] = (() => {
+    const rows: TrackedDwcMemberRow[] = [];
+    const seen = new Set<string>();
+
+    for (const acc of orgAccounts) {
+      if (acc.role !== "constituency") continue;
+      for (const nom of acc.committee?.districtWorkingMembers ?? []) {
+        const key = `${acc.constituencyName.toLowerCase()}|${nom.name.trim().toLowerCase()}|${nom.unitName.trim().toLowerCase()}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const resolved = resolveJurisdictionForMember(
+          acc.constituencyName,
+          nom.panchayath || "",
+          nom.unitName || "",
+          activeCampaign,
+        );
+        rows.push({
+          rowId: `nom-${acc.constituencyId}-${rows.length}`,
+          name: nom.name,
+          position: nom.position || "District Working Committee Member",
+          constituency: acc.constituencyName,
+          panchayath: nom.panchayath || "",
+          unitName: nom.unitName || "",
+          phone: nom.phone,
+          source: "Constituency Setup",
+          jurisdictionKey: resolved.jurisdictionKey,
+          jurisdictionLabel: resolved.jurisdictionLabel,
+          status: resolved.status,
+        });
+      }
+    }
+
+    for (const m of cms?.committeeMembers ?? []) {
+      if (m.level !== "district" && !m.higherPosition) continue;
+      const pan = m.panchayath || "";
+      const unit = m.unitName || "";
+      const key = `${m.constituency.toLowerCase()}|${m.name.trim().toLowerCase()}|${unit.trim().toLowerCase()}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const resolved = resolveJurisdictionForMember(
+        m.constituency,
+        pan,
+        unit,
+        activeCampaign,
+      );
+      rows.push({
+        rowId: `cm-${m.id}`,
+        name: m.name,
+        position: m.higherPosition || m.role,
+        constituency: m.constituency,
+        panchayath: pan,
+        unitName: unit,
+        phone: m.phone,
+        source: "District Committee",
+        jurisdictionKey: resolved.jurisdictionKey,
+        jurisdictionLabel: resolved.jurisdictionLabel,
+        status: resolved.status,
+      });
+    }
+
+    return rows;
+  })();
+
+  const resetCampaignForm = () => {
+    setEditingCampaignId(null);
+    setCampTitle("");
+    setCampLevel("unit");
+    setCampIsOpen(true);
+    setCampDate("");
+    setCampDesc("");
+    setCampMode("unit_conference");
+    setCampBannerDataUrl(undefined);
+    setCampBannerPreview(undefined);
+  };
+
+  const handleSaveCampaign = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!campTitle.trim()) return;
+    setCampSaving(true);
+    try {
+      const existing = editingCampaignId
+        ? chartedCampaigns.find((c) => c.id === editingCampaignId)
+        : undefined;
+      const id = editingCampaignId || `camp-${Date.now()}`;
+      const res = await postCms(
+        "campaign",
+        {
+          id,
+          title: campTitle.trim(),
+          level: campLevel,
+          isOpen: campIsOpen,
+          targetDate: campDate.trim() || undefined,
+          description: campDesc.trim() || undefined,
+          bannerSrc:
+            !campBannerDataUrl && campBannerPreview
+              ? campBannerPreview
+              : undefined,
+          bannerDataUrl: campBannerDataUrl,
+          trackingMode: campMode,
+          unitStatuses: existing?.unitStatuses ?? {},
+          createdAt: existing?.createdAt,
+        },
+        undefined,
+        editingCampaignId
+          ? `Updated campaign "${campTitle.trim()}".`
+          : `Charted campaign "${campTitle.trim()}".`,
+      );
+      if (res) {
+        setActiveCampaignId(id);
+        resetCampaignForm();
+      }
+    } finally {
+      setCampSaving(false);
+    }
+  };
+
+  const handleUpdateCampaignJurisdictionStatus = async (
+    campaign: CampaignItem,
+    jurisdictionKey: string,
+    status: CampaignUnitStatus,
+  ) => {
+    if (!jurisdictionKey) return;
+    await postCms(
+      "campaign",
+      {
+        ...campaign,
+        unitStatuses: {
+          ...(campaign.unitStatuses ?? {}),
+          [jurisdictionKey]: status,
+        },
+      },
+      undefined,
+      `Marked jurisdiction status as ${status}.`,
+    );
+  };
+
+  const downloadRemoteUnitPhoto = async (
+    src: string,
+    fileName: string,
+    busyKey: string,
+  ) => {
+    setDownloadingUnitAsset(busyKey);
+    try {
+      const res = await fetch(src);
+      if (!res.ok) throw new Error("Failed");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      const a = document.createElement("a");
+      a.href = src;
+      a.download = fileName;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } finally {
+      setDownloadingUnitAsset(null);
+    }
+  };
+
   const navTabs: Array<{
     id: AdminTab;
     label: string;
@@ -1121,10 +1727,12 @@ export default function AdminDashboardPage() {
     { id: "dashboard", label: "Analytics & Logs", icon: BarChart3 },
     { id: "public", label: "Home & District Feed", icon: Globe },
     { id: "circulars", label: "Circulars", icon: FileText },
+    { id: "campaigns", label: "Campaigns", icon: Target },
     { id: "events", label: "Events", icon: Calendar },
     { id: "committee", label: "Committee", icon: Users },
     { id: "gallery", label: "Gallery", icon: Images },
-    { id: "units", label: "Constituencies & Units", icon: Building2 },
+    { id: "units", label: "Constituencies & Logins", icon: Building2 },
+    { id: "unitAssets", label: "Units", icon: Flag },
   ];
 
   const activeTabMeta =
@@ -1508,6 +2116,30 @@ export default function AdminDashboardPage() {
                           <span>{campaignPct}% Formed</span>
                           <span>GOAL 2026</span>
                         </div>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-100 bg-slate-50 px-3 py-2 text-[11px]">
+                        <div className="flex items-center gap-2 font-mono font-bold">
+                          <span className="inline-flex items-center gap-1 text-emerald-700">
+                            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                            {trackedDwcMembers.filter((r) => r.status === "completed").length}
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-blue-700">
+                            <span className="h-2 w-2 rounded-full bg-blue-500" />
+                            {trackedDwcMembers.filter((r) => r.status === "scheduled").length}
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-rose-700">
+                            <span className="h-2 w-2 rounded-full bg-rose-500" />
+                            {trackedDwcMembers.filter((r) => r.status === "pending").length}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setTab("campaigns")}
+                          className="font-semibold text-[#056037] hover:underline"
+                        >
+                          Open Campaigns
+                        </button>
                       </div>
                     </Card>
 
@@ -2139,11 +2771,7 @@ export default function AdminDashboardPage() {
                         <span>Circulars &amp; Official Documents</span>
                       </h2>
                       <p className="mt-1 text-xs text-slate-500">
-                        Upload official district circulars, guidelines, and notifications published to the{" "}
-                        <Link href="/circulars" className="font-semibold text-[#056037] hover:underline">
-                          /circulars
-                        </Link>{" "}
-                        page.
+                        Upload official district circulars and dispatch them directly to Constituency and Panchayath (Local Body) admin dashboards.
                       </p>
                     </div>
                     {editingCircularId && (
@@ -2242,6 +2870,54 @@ export default function AdminDashboardPage() {
                         />
                       </div>
 
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                          <Label className="text-xs font-bold">
+                            Send To Dashboard *
+                          </Label>
+                          <select
+                            value={circAudience}
+                            onChange={(e) =>
+                              setCircAudience(
+                                e.target.value as
+                                  | "both"
+                                  | "constituency"
+                                  | "localbody",
+                              )
+                            }
+                            className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold"
+                          >
+                            <option value="both">
+                              Both Constituency &amp; Panchayath
+                            </option>
+                            <option value="constituency">
+                              Constituency Dashboards Only
+                            </option>
+                            <option value="localbody">
+                              Panchayath / Municipal Dashboards Only
+                            </option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <Label className="text-xs font-bold">
+                            Target Constituency
+                          </Label>
+                          <select
+                            value={circConstId}
+                            onChange={(e) => setCircConstId(e.target.value)}
+                            className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold"
+                          >
+                            <option value="all">All 16 Constituencies</option>
+                            {cms.constituencies.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {c.name} Only
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                         <div>
                           <Label className="text-xs font-bold">
@@ -2309,10 +2985,10 @@ export default function AdminDashboardPage() {
                         <Upload className="h-4 w-4" />
                         <span>
                           {circSaving
-                            ? "Uploading Circular..."
+                            ? "Sending Circular..."
                             : editingCircularId
                               ? "Update Circular"
-                              : "Publish Circular"}
+                              : "Send Circular to Dashboard(s)"}
                         </span>
                       </Button>
                     </form>
@@ -2339,6 +3015,20 @@ export default function AdminDashboardPage() {
                                 <div className="flex flex-wrap items-center gap-1.5">
                                   <Badge className="rounded-full bg-[#e8f4ee] px-2 py-0.5 font-mono text-[10px] font-bold text-[#056037] hover:bg-[#e8f4ee]">
                                     {item.fileType || "DOC"}
+                                  </Badge>
+                                  <Badge
+                                    variant="outline"
+                                    className="rounded-full border-slate-200 bg-white px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-700"
+                                  >
+                                    {item.targetAudience === "constituency"
+                                      ? "Constituency Only"
+                                      : item.targetAudience === "localbody"
+                                        ? "Panchayath Only"
+                                        : "Constituency & Panchayath"}
+                                    {item.targetConstituencyId &&
+                                    item.targetConstituencyId !== "all"
+                                      ? ` · ${item.targetConstituencyName || item.targetConstituencyId}`
+                                      : ""}
                                   </Badge>
                                   {item.refNumber && (
                                     <span className="font-mono text-[10px] font-semibold text-[#1d56d4]">
@@ -2386,6 +3076,12 @@ export default function AdminDashboardPage() {
                                     setCircTitle(item.title);
                                     setCircRef(item.refNumber || "");
                                     setCircCategory(item.category || "General");
+                                    setCircAudience(
+                                      item.targetAudience || "both",
+                                    );
+                                    setCircConstId(
+                                      item.targetConstituencyId || "all",
+                                    );
                                     setCircDate(item.issuedDate);
                                     setCircDesc(item.description || "");
                                     setCircExistingUrl(item.fileUrl);
@@ -2423,9 +3119,817 @@ export default function AdminDashboardPage() {
               </div>
             )}
 
+            {/* TAB: CAMPAIGNS (SEPARATE SECTION FOR 3-LEVEL CAMPAIGNS + DWC TRACKER) */}
+            {tab === "campaigns" && (() => {
+              const openCampaignsCount = chartedCampaigns.filter(
+                (c) => c.isOpen !== false,
+              ).length;
+              const scopedRows = trackedDwcMembers.filter(
+                (r) =>
+                  campConstFilter === "all" ||
+                  r.constituency.toLowerCase() ===
+                    campConstFilter.toLowerCase(),
+              );
+              const greenCount = scopedRows.filter(
+                (r) => r.status === "completed",
+              ).length;
+              const blueCount = scopedRows.filter(
+                (r) => r.status === "scheduled",
+              ).length;
+              const redCount = scopedRows.filter(
+                (r) => r.status === "pending",
+              ).length;
+              const visibleRows = scopedRows.filter(
+                (r) =>
+                  campStatusFilter === "all" || r.status === campStatusFilter,
+              );
+
+              return (
+                <div className="space-y-8">
+                  {/* Top Summary Metrics */}
+                  <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                    <Card className="gap-1 rounded-3xl border-slate-200 bg-white p-5 shadow-none">
+                      <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Total Campaigns
+                      </span>
+                      <p className="font-display text-3xl font-extrabold text-[#111827]">
+                        {chartedCampaigns.length}
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        Unit, Panchayath &amp; Constituency
+                      </p>
+                    </Card>
+
+                    <Card className="gap-1 rounded-3xl border-slate-200 bg-white p-5 shadow-none">
+                      <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Open Campaigns
+                      </span>
+                      <p className="font-display text-3xl font-extrabold text-[#056037]">
+                        {openCampaignsCount}
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        Live on public /campaigns page
+                      </p>
+                    </Card>
+
+                    <Card className="gap-1 rounded-3xl border-slate-200 bg-white p-5 shadow-none">
+                      <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Selected Campaign Level
+                      </span>
+                      <p className="font-display text-lg font-extrabold text-[#111827]">
+                        {activeCampaign.level === "constituency"
+                          ? "Constituency Level"
+                          : activeCampaign.level === "panchayath"
+                            ? "Panchayath / Municipal"
+                            : "Unit Level"}
+                      </p>
+                      <p className="truncate text-[11px] text-slate-500">
+                        {activeCampaign.title}
+                      </p>
+                    </Card>
+
+                    <Card className="gap-1 rounded-3xl border-slate-200 bg-white p-5 shadow-none">
+                      <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        DWC Jurisdictions
+                      </span>
+                      <div className="flex items-center gap-2.5 pt-1 font-mono text-sm font-bold">
+                        <span className="inline-flex items-center gap-1 text-emerald-700">
+                          <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                          {greenCount}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-blue-700">
+                          <span className="h-2.5 w-2.5 rounded-full bg-blue-500" />
+                          {blueCount}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-rose-700">
+                          <span className="h-2.5 w-2.5 rounded-full bg-rose-500" />
+                          {redCount}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-500">
+                        Done · Scheduled · Not Done
+                      </p>
+                    </Card>
+                  </div>
+
+                  {/* Create / Edit Campaign + Campaigns List */}
+                  <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+                    <Card className="gap-4 rounded-3xl border-slate-200 bg-white p-6 shadow-none lg:col-span-5">
+                      <div className="flex items-center justify-between gap-2">
+                        <h2 className="inline-flex items-center gap-2 font-display text-xl font-bold">
+                          <Target className="h-5 w-5 text-[#056037]" />
+                          <span>
+                            {editingCampaignId
+                              ? "Edit Campaign"
+                              : "Chart New Campaign"}
+                          </span>
+                        </h2>
+                        {editingCampaignId && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="xs"
+                            onClick={resetCampaignForm}
+                            className="rounded-full text-xs text-slate-500"
+                          >
+                            Cancel Edit
+                          </Button>
+                        )}
+                      </div>
+
+                      <form onSubmit={handleSaveCampaign} className="space-y-3.5">
+                        {/* Banner Image Upload */}
+                        <div className="space-y-1.5">
+                          <Label className="text-xs font-bold">
+                            Campaign Banner Image
+                          </Label>
+                          {campBannerDataUrl || campBannerPreview ? (
+                            <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
+                              <img
+                                src={campBannerDataUrl || campBannerPreview}
+                                alt="Campaign banner preview"
+                                className="aspect-[16/9] w-full object-cover"
+                              />
+                              <Button
+                                type="button"
+                                size="xs"
+                                variant="secondary"
+                                onClick={() => {
+                                  setCampBannerDataUrl(undefined);
+                                  setCampBannerPreview(undefined);
+                                }}
+                                className="absolute top-2 right-2 rounded-full bg-white/90 text-[11px] font-bold text-slate-800 shadow-xs"
+                              >
+                                <X className="h-3 w-3" />
+                                <span>Remove</span>
+                              </Button>
+                            </div>
+                          ) : null}
+                          <div className="flex items-center gap-2">
+                            <Label
+                              htmlFor="adm-camp-banner-file"
+                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-300 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                            >
+                              <Upload className="h-3.5 w-3.5 text-[#056037]" />
+                              <span>
+                                {campBannerDataUrl || campBannerPreview
+                                  ? "Replace Banner Image"
+                                  : "Upload Banner Image"}
+                              </span>
+                            </Label>
+                            <input
+                              id="adm-camp-banner-file"
+                              type="file"
+                              accept="image/*"
+                              onChange={async (e) => {
+                                const f = e.target.files?.[0];
+                                if (!f) return;
+                                const dataUrl = await fileToDataUrl(f);
+                                setCampBannerDataUrl(dataUrl);
+                                e.target.value = "";
+                              }}
+                              className="sr-only"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <Label className="text-xs font-bold">
+                            Campaign Title *
+                          </Label>
+                          <Input
+                            type="text"
+                            required
+                            value={campTitle}
+                            onChange={(e) => setCampTitle(e.target.value)}
+                            placeholder="e.g. Campus Membership Drive 2026"
+                            className="mt-1 h-auto rounded-xl border-slate-300 px-3.5 py-2 text-sm"
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <Label className="text-xs font-bold">
+                              Campaign Level *
+                            </Label>
+                            <select
+                              value={campLevel}
+                              onChange={(e) =>
+                                setCampLevel(e.target.value as CampaignLevel)
+                              }
+                              aria-label="Campaign Level"
+                              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold"
+                            >
+                              <option value="unit">Unit Level</option>
+                              <option value="panchayath">
+                                Panchayath / Municipal Level
+                              </option>
+                              <option value="constituency">
+                                Constituency Level
+                              </option>
+                            </select>
+                          </div>
+
+                          <div>
+                            <Label className="text-xs font-bold">
+                              Campaign Status
+                            </Label>
+                            <select
+                              value={campIsOpen ? "open" : "closed"}
+                              onChange={(e) =>
+                                setCampIsOpen(e.target.value === "open")
+                              }
+                              aria-label="Campaign Status"
+                              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold"
+                            >
+                              <option value="open">Open Campaign</option>
+                              <option value="closed">
+                                Completed / Closed
+                              </option>
+                            </select>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <Label className="text-xs font-bold">
+                              Target Date (Optional)
+                            </Label>
+                            <Input
+                              type="date"
+                              value={campDate}
+                              onChange={(e) => setCampDate(e.target.value)}
+                              className="mt-1 h-auto rounded-xl border-slate-300 px-3 py-2 text-xs"
+                            />
+                          </div>
+
+                          <div>
+                            <Label className="text-xs font-bold">
+                              Tracking Source
+                            </Label>
+                            <select
+                              value={campMode}
+                              onChange={(e) =>
+                                setCampMode(
+                                  e.target.value as
+                                    | "unit_conference"
+                                    | "custom",
+                                )
+                              }
+                              aria-label="Tracking Source"
+                              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold"
+                            >
+                              <option value="unit_conference">
+                                Auto Sync Unit Conferences
+                              </option>
+                              <option value="custom">
+                                Custom Campaign Tracker
+                              </option>
+                            </select>
+                          </div>
+                        </div>
+
+                        <div>
+                          <Label className="text-xs font-bold">
+                            Description (Optional)
+                          </Label>
+                          <Textarea
+                            rows={2}
+                            value={campDesc}
+                            onChange={(e) => setCampDesc(e.target.value)}
+                            placeholder="Objectives & action points..."
+                            className="mt-1 rounded-xl border-slate-300 px-3.5 py-2 text-xs"
+                          />
+                        </div>
+
+                        <Button
+                          type="submit"
+                          disabled={campSaving}
+                          className="h-auto w-full rounded-full bg-[#056037] py-2.5 text-xs font-bold text-white hover:bg-[#044d2c]"
+                        >
+                          {campSaving
+                            ? "Saving Campaign..."
+                            : editingCampaignId
+                              ? "Update Campaign"
+                              : "Publish & Chart Campaign"}
+                        </Button>
+                      </form>
+                    </Card>
+
+                    <Card className="gap-4 rounded-3xl border-slate-200 bg-white p-6 shadow-none lg:col-span-7">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h2 className="font-display text-xl font-bold">
+                            District Campaigns ({chartedCampaigns.length})
+                          </h2>
+                          <p className="text-xs text-slate-500">
+                            Click any campaign to inspect DWC members&apos; jurisdiction completion below or edit its banner &amp; level.
+                          </p>
+                        </div>
+                        <Link
+                          href="/campaigns"
+                          target="_blank"
+                          className="inline-flex items-center gap-1 rounded-full border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                          <span>View /campaigns</span>
+                          <ExternalLink className="h-3 w-3" />
+                        </Link>
+                      </div>
+
+                      <div className="space-y-3">
+                        {chartedCampaigns.map((camp) => {
+                          const isSelected = activeCampaign.id === camp.id;
+                          const isCoreDistrictCampaign =
+                            camp.id === DISTRICT_UNIT_CAMPAIGN_ID;
+                          const lvlLabel =
+                            camp.level === "constituency"
+                              ? "Constituency Level"
+                              : camp.level === "panchayath"
+                                ? "Panchayath / Municipal Level"
+                                : "Unit Level";
+
+                          return (
+                            <div
+                              key={camp.id}
+                              className={`flex flex-col justify-between gap-3 rounded-2xl border p-4 transition sm:flex-row sm:items-center ${
+                                isSelected
+                                  ? "border-[#056037] bg-emerald-50/40"
+                                  : "border-slate-200 bg-slate-50/60"
+                              }`}
+                            >
+                              <div className="flex min-w-0 items-start gap-3">
+                                <div className="h-16 w-24 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-white">
+                                  {camp.bannerSrc ? (
+                                    <img
+                                      src={camp.bannerSrc}
+                                      alt={camp.title}
+                                      className="h-full w-full object-cover"
+                                    />
+                                  ) : (
+                                    <div className="flex h-full w-full items-center justify-center bg-[#056037] text-white">
+                                      <Megaphone className="h-5 w-5 text-[#f5cf00]" />
+                                    </div>
+                                  )}
+                                </div>
+
+                                <div className="min-w-0 space-y-1">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <Badge
+                                      className={`rounded-full px-2 py-0.5 font-mono text-[9.5px] font-bold ${
+                                        camp.isOpen !== false
+                                          ? "bg-[#056037] text-white hover:bg-[#056037]"
+                                          : "bg-slate-600 text-white hover:bg-slate-600"
+                                      }`}
+                                    >
+                                      {camp.isOpen !== false
+                                        ? "Open Campaign"
+                                        : "Closed"}
+                                    </Badge>
+                                    <Badge className="rounded-full bg-white px-2 py-0.5 font-mono text-[9.5px] font-bold text-slate-700 hover:bg-white">
+                                      {lvlLabel}
+                                    </Badge>
+                                    {camp.targetDate && (
+                                      <span className="font-mono text-[10px] text-slate-500">
+                                        {camp.targetDate}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <h3 className="truncate font-display text-base font-bold text-[#111827]">
+                                    {camp.title}
+                                  </h3>
+                                  {camp.description && (
+                                    <p className="line-clamp-1 text-xs text-slate-600">
+                                      {camp.description}
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <Button
+                                  type="button"
+                                  size="xs"
+                                  variant={isSelected ? "default" : "outline"}
+                                  onClick={() => setActiveCampaignId(camp.id)}
+                                  className={
+                                    isSelected
+                                      ? "rounded-full bg-[#056037] text-white hover:bg-[#044d2c]"
+                                      : "rounded-full bg-white"
+                                  }
+                                >
+                                  {isSelected ? "Tracking" : "Track DWC"}
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="icon-xs"
+                                  variant="outline"
+                                  aria-label={`Edit ${camp.title}`}
+                                  onClick={() => {
+                                    setEditingCampaignId(camp.id);
+                                    setCampTitle(camp.title);
+                                    setCampLevel(camp.level);
+                                    setCampIsOpen(camp.isOpen !== false);
+                                    setCampDate(camp.targetDate || "");
+                                    setCampDesc(camp.description || "");
+                                    setCampMode(camp.trackingMode);
+                                    setCampBannerPreview(camp.bannerSrc);
+                                    setCampBannerDataUrl(undefined);
+                                  }}
+                                  className="rounded-full bg-white text-slate-600 hover:text-[#056037]"
+                                >
+                                  <Pencil className="h-3 w-3" />
+                                </Button>
+                                {!isCoreDistrictCampaign && (
+                                  <Button
+                                    type="button"
+                                    size="icon-xs"
+                                    variant="ghost"
+                                    aria-label={`Delete ${camp.title}`}
+                                    onClick={() => {
+                                      if (activeCampaignId === camp.id) {
+                                        setActiveCampaignId(
+                                          DISTRICT_UNIT_CAMPAIGN_ID,
+                                        );
+                                      }
+                                      void deleteCms(
+                                        "campaign",
+                                        camp.id,
+                                        camp.title,
+                                      );
+                                    }}
+                                    className="rounded-full text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </Button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </Card>
+                  </div>
+
+                  {/* DWC Members Jurisdiction Tracker for Selected Campaign */}
+                  <Card className="gap-5 rounded-3xl border-slate-200 bg-white p-6 shadow-none">
+                    <div className="flex flex-wrap items-end justify-between gap-4">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h2 className="inline-flex items-center gap-2 font-display text-2xl font-bold">
+                            <ShieldCheck className="h-5 w-5 text-[#056037]" />
+                            <span>
+                              DWC Member Jurisdiction Status ·{" "}
+                              {activeCampaign.title}
+                            </span>
+                          </h2>
+                          <Badge className="rounded-full bg-slate-900 font-mono text-[10px] text-white">
+                            {activeCampaign.level === "constituency"
+                              ? "Constituency Level"
+                              : activeCampaign.level === "panchayath"
+                                ? "Panchayath / Municipal Level"
+                                : "Unit Level"}
+                          </Badge>
+                        </div>
+                        <p className="mt-1 text-xs text-slate-500">
+                          Checking{" "}
+                          {activeCampaign.level === "constituency"
+                            ? "Constituency"
+                            : activeCampaign.level === "panchayath"
+                              ? "Panchayath / Municipal"
+                              : "Unit"}{" "}
+                          completion across all District Working Committee &amp; higher position members:{" "}
+                          <span className="font-semibold text-emerald-700">
+                            Green = Completed
+                          </span>
+                          ,{" "}
+                          <span className="font-semibold text-blue-700">
+                            Blue = Scheduled
+                          </span>
+                          ,{" "}
+                          <span className="font-semibold text-rose-700">
+                            Red = Not Completed
+                          </span>
+                          .
+                        </p>
+                      </div>
+
+                      <select
+                        value={campConstFilter}
+                        onChange={(e) => setCampConstFilter(e.target.value)}
+                        aria-label="Filter tracker by constituency"
+                        className="rounded-full border border-slate-300 bg-white px-4 py-2 text-xs font-semibold"
+                      >
+                        <option value="all">All 16 Constituencies</option>
+                        {cms.constituencies.map((c) => (
+                          <option key={c.id} value={c.name}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 border-y border-slate-100 py-3">
+                      <button
+                        type="button"
+                        onClick={() => setCampStatusFilter("all")}
+                        className={`rounded-full px-3 py-1 font-mono text-[11px] font-bold ${
+                          campStatusFilter === "all"
+                            ? "bg-slate-900 text-white"
+                            : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                        }`}
+                      >
+                        All ({scopedRows.length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCampStatusFilter("completed")}
+                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-[11px] font-bold ${
+                          campStatusFilter === "completed"
+                            ? "bg-emerald-600 text-white"
+                            : "bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                        }`}
+                      >
+                        <span
+                          className={`h-2.5 w-2.5 rounded-full ${
+                            campStatusFilter === "completed"
+                              ? "bg-white"
+                              : "bg-emerald-500"
+                          }`}
+                        />
+                        <span>Completed ({greenCount})</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCampStatusFilter("scheduled")}
+                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-[11px] font-bold ${
+                          campStatusFilter === "scheduled"
+                            ? "bg-blue-600 text-white"
+                            : "bg-blue-50 text-blue-800 hover:bg-blue-100"
+                        }`}
+                      >
+                        <span
+                          className={`h-2.5 w-2.5 rounded-full ${
+                            campStatusFilter === "scheduled"
+                              ? "bg-white"
+                              : "bg-blue-500"
+                          }`}
+                        />
+                        <span>Scheduled ({blueCount})</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCampStatusFilter("pending")}
+                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-[11px] font-bold ${
+                          campStatusFilter === "pending"
+                            ? "bg-rose-600 text-white"
+                            : "bg-rose-50 text-rose-800 hover:bg-rose-100"
+                        }`}
+                      >
+                        <span
+                          className={`h-2.5 w-2.5 rounded-full ${
+                            campStatusFilter === "pending"
+                              ? "bg-white"
+                              : "bg-rose-500"
+                          }`}
+                        />
+                        <span>Not Completed ({redCount})</span>
+                      </button>
+                    </div>
+
+                    {visibleRows.length === 0 ? (
+                      <div className="rounded-2xl border border-dashed border-slate-200 py-10 text-center text-xs text-slate-500">
+                        {trackedDwcMembers.length === 0
+                          ? "No District Working Committee or higher position members added yet. Add them in Constituency Setup or the Committee tab."
+                          : "No members match the selected status or constituency filter."}
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                        {visibleRows.map((row) => {
+                          const indicator =
+                            row.status === "completed"
+                              ? {
+                                  dot: "bg-emerald-500",
+                                  pill: "border-emerald-200 bg-emerald-50 text-emerald-800",
+                                  card: "border-emerald-200/80 bg-emerald-50/25",
+                                  label: "Completed",
+                                }
+                              : row.status === "scheduled"
+                                ? {
+                                    dot: "bg-blue-500",
+                                    pill: "border-blue-200 bg-blue-50 text-blue-800",
+                                    card: "border-blue-200/80 bg-blue-50/25",
+                                    label: "Scheduled",
+                                  }
+                                : {
+                                    dot: "bg-rose-500",
+                                    pill: "border-rose-200 bg-rose-50 text-rose-800",
+                                    card: "border-rose-200/80 bg-rose-50/25",
+                                    label: row.jurisdictionKey
+                                      ? "Not Completed"
+                                      : "Jurisdiction Missing",
+                                  };
+
+                          return (
+                            <div
+                              key={row.rowId}
+                              className={`flex flex-col justify-between gap-3 rounded-2xl border p-4 ${indicator.card}`}
+                            >
+                              <div className="flex items-start justify-between gap-3">
+                                <div className="min-w-0 space-y-1">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <Badge className="bg-white/90 px-2 py-0.5 font-mono text-[10px] font-bold text-[#111827] hover:bg-white">
+                                      {row.position}
+                                    </Badge>
+                                    <span className="font-mono text-[10px] text-slate-400">
+                                      {row.source}
+                                    </span>
+                                  </div>
+                                  <p className="truncate font-display text-base font-bold text-[#111827]">
+                                    {row.name}
+                                  </p>
+                                  <p className="truncate text-xs text-slate-600">
+                                    <strong className="font-semibold text-[#111827]">
+                                      {row.jurisdictionLabel}
+                                    </strong>
+                                  </p>
+                                </div>
+
+                                <span
+                                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10.5px] font-bold ${indicator.pill}`}
+                                >
+                                  <span
+                                    className={`h-2.5 w-2.5 rounded-full ${indicator.dot}`}
+                                  />
+                                  <span>{indicator.label}</span>
+                                </span>
+                              </div>
+
+                              {row.jurisdictionKey && (
+                                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-2.5">
+                                  <span className="font-mono text-[10px] text-slate-500">
+                                    Mark jurisdiction status:
+                                  </span>
+                                  <div className="flex items-center gap-1">
+                                    {(
+                                      [
+                                        {
+                                          val: "completed",
+                                          text: "Done",
+                                          cls: "border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100",
+                                          dot: "bg-emerald-500",
+                                        },
+                                        {
+                                          val: "scheduled",
+                                          text: "Scheduled",
+                                          cls: "border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100",
+                                          dot: "bg-blue-500",
+                                        },
+                                        {
+                                          val: "pending",
+                                          text: "Not Done",
+                                          cls: "border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100",
+                                          dot: "bg-rose-500",
+                                        },
+                                      ] as const
+                                    ).map((opt) => (
+                                      <button
+                                        key={opt.val}
+                                        type="button"
+                                        onClick={() =>
+                                          handleUpdateCampaignJurisdictionStatus(
+                                            activeCampaign,
+                                            row.jurisdictionKey,
+                                            opt.val,
+                                          )
+                                        }
+                                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold transition ${
+                                          row.status === opt.val
+                                            ? opt.cls
+                                            : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50"
+                                        }`}
+                                      >
+                                        <span
+                                          className={`h-1.5 w-1.5 rounded-full ${opt.dot}`}
+                                        />
+                                        <span>{opt.text}</span>
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </Card>
+                </div>
+              );
+            })()}
+
             {/* TAB 3: EVENTS MANAGER */}
             {tab === "events" && (
-              <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+              <div className="space-y-8">
+                {/* Upcoming Events Scheduler Card */}
+                <Card className="gap-5 rounded-3xl border-slate-200 bg-white p-6 shadow-none">
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      <h2 className="inline-flex items-center gap-2 font-display text-2xl font-bold">
+                        <CalendarPlus className="h-5 w-5 text-[#056037]" />
+                        <span>
+                          Scheduled Upcoming Events (
+                          {cms.upcomingEvents?.length ?? 0})
+                        </span>
+                      </h2>
+                      <p className="mt-1 text-xs text-slate-500">
+                        District events scheduled here and Unit Conferences scheduled by Constituencies &amp; Panchayaths appear live in Upcoming Events on the Home page.
+                      </p>
+                    </div>
+
+                    <Button
+                      type="button"
+                      onClick={() => setScheduleEventOpen(true)}
+                      className="h-auto rounded-full bg-[#056037] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#0a7f4b]"
+                    >
+                      <CalendarPlus className="h-4 w-4" />
+                      <span>Schedule an event</span>
+                    </Button>
+                  </div>
+
+                  {(cms.upcomingEvents?.length ?? 0) === 0 ? (
+                    <div className="rounded-2xl border border-dashed border-slate-200 py-8 text-center text-xs text-slate-500">
+                      No upcoming events or unit conferences scheduled yet. Click &ldquo;Schedule an event&rdquo; to publish one to the Home page.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+                      {(cms.upcomingEvents ?? []).map(
+                        (item: UpcomingScheduleItem) => (
+                          <div
+                            key={item.id}
+                            className="flex items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4"
+                          >
+                            <div className="min-w-0 space-y-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <Badge
+                                  className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold ${
+                                    item.kind === "unit"
+                                      ? "bg-amber-100 text-amber-900 hover:bg-amber-100"
+                                      : "bg-[#e8f4ee] text-[#056037] hover:bg-[#e8f4ee]"
+                                  }`}
+                                >
+                                  {item.kind === "unit"
+                                    ? "Unit Conference"
+                                    : "District Event"}
+                                </Badge>
+                                <span className="font-mono text-[10.5px] font-semibold text-slate-700">
+                                  {item.date}
+                                </span>
+                                {item.time && (
+                                  <span className="inline-flex items-center gap-0.5 font-mono text-[10px] text-slate-500">
+                                    <Clock className="h-2.5 w-2.5" />
+                                    {item.time}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="truncate font-display text-sm font-bold text-[#111827]">
+                                {item.title}
+                              </p>
+                              <p className="truncate text-xs text-slate-600">
+                                {item.venue}
+                                {item.panchayath ? ` · ${item.panchayath}` : ""}
+                                {item.constituency
+                                  ? ` · ${item.constituency}`
+                                  : ""}
+                              </p>
+                              <p className="truncate font-mono text-[10px] text-slate-400">
+                                {item.organizerLabel}
+                              </p>
+                            </div>
+
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-xs"
+                              aria-label={`Remove ${item.title}`}
+                              onClick={() =>
+                                deleteCms(
+                                  "upcomingEvent",
+                                  item.id,
+                                  item.title,
+                                )
+                              }
+                              className="shrink-0 rounded-full text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        ),
+                      )}
+                    </div>
+                  )}
+                </Card>
+
+                <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
                 <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-6 shadow-none lg:col-span-5">
                   <div className="mb-4 flex items-center justify-between">
                     <h2 className="font-display text-2xl font-bold">
@@ -2640,6 +4144,7 @@ export default function AdminDashboardPage() {
                     </Card>
                   ))}
                 </section>
+                </div>
               </div>
             )}
 
@@ -2808,6 +4313,77 @@ export default function AdminDashboardPage() {
                     </div>
 
                     <div className="grid grid-cols-2 gap-2.5">
+                      <div>
+                        <Input
+                          type="text"
+                          list="adm-member-panchayaths"
+                          value={mPanchayath}
+                          onChange={(e) => setMPanchayath(e.target.value)}
+                          placeholder="Panchayath / Municipality"
+                          className="h-auto rounded-xl border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <datalist id="adm-member-panchayaths">
+                          {cms.panchayaths
+                            .filter(
+                              (p) =>
+                                p.constituencyName.toLowerCase() ===
+                                mConstituency.toLowerCase(),
+                            )
+                            .map((p) => (
+                              <option key={p.id} value={p.name} />
+                            ))}
+                        </datalist>
+                      </div>
+
+                      <div>
+                        <Input
+                          type="text"
+                          list="adm-member-units"
+                          value={mUnitName}
+                          onChange={(e) => setMUnitName(e.target.value)}
+                          placeholder="Unit Name (auto-added)"
+                          className="h-auto rounded-xl border-slate-300 px-3 py-2 text-sm"
+                        />
+                        <datalist id="adm-member-units">
+                          {Array.from(
+                            new Set(
+                              unitsWards
+                                .filter(
+                                  (w) =>
+                                    w.constituencyName.toLowerCase() ===
+                                      mConstituency.toLowerCase() &&
+                                    (!mPanchayath.trim() ||
+                                      w.panchayathName.toLowerCase() ===
+                                        mPanchayath.trim().toLowerCase()),
+                                )
+                                .map((w) => w.wardName),
+                            ),
+                          ).map((unit) => (
+                            <option key={unit} value={unit} />
+                          ))}
+                        </datalist>
+                      </div>
+                    </div>
+
+                    {mLevel === "district" && (
+                      <select
+                        value={mHigherPosition}
+                        onChange={(e) => setMHigherPosition(e.target.value)}
+                        aria-label="Working or Higher Committee Position"
+                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                      >
+                        <option value="">
+                          Working / Higher Position (Optional)
+                        </option>
+                        {HIGHER_COMMITTEE_POSITIONS.map((pos) => (
+                          <option key={pos} value={pos}>
+                            {pos}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+
+                    <div className="grid grid-cols-2 gap-2.5">
                       <Input
                         type="tel"
                         required
@@ -2906,9 +4482,16 @@ export default function AdminDashboardPage() {
                               ) : null}
                             </p>
                             <p className="text-[11px] text-slate-500">
-                              {m.role} · {m.constituency} ·{" "}
+                              {m.role} · {m.constituency}
+                              {m.unitName ? ` · Unit: ${m.unitName}` : ""}
+                              {m.panchayath ? ` (${m.panchayath})` : ""} ·{" "}
                               <span className="font-mono">{m.qrCodeId}</span>
                             </p>
+                            {m.higherPosition && (
+                              <Badge className="mt-1 bg-emerald-50 px-2 py-0 font-mono text-[9.5px] font-bold text-[#056037] hover:bg-emerald-50">
+                                {m.higherPosition}
+                              </Badge>
+                            )}
                           </div>
                         </div>
 
@@ -2923,6 +4506,9 @@ export default function AdminDashboardPage() {
                               setMRole(m.role);
                               setMLevel(m.level);
                               setMConstituency(m.constituency);
+                              setMPanchayath(m.panchayath || "");
+                              setMUnitName(m.unitName || "");
+                              setMHigherPosition(m.higherPosition || "");
                               setMBlood(m.bloodGroup);
                               setMPhone(m.phone);
                               setMEmail(m.email);
@@ -3508,17 +5094,6 @@ export default function AdminDashboardPage() {
                   </div>
                 </Card>
 
-                {/* Admin Visual Template Studio: Committee Poster & Affiliation Certificate */}
-                <UnitTemplateEditor
-                  value={unitTemplatesForm}
-                  posterPreviewDataUrl={posterTplDataUrl}
-                  certificatePreviewDataUrl={certTplDataUrl}
-                  onChange={setUnitTemplatesForm}
-                  onPosterUpload={setPosterTplDataUrl}
-                  onCertificateUpload={setCertTplDataUrl}
-                  onSubmit={handleSaveUnitTemplates}
-                />
-
                 {/* Panchayath & Unit Performance Monitor Table */}
                 <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-6 shadow-none">
                   <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
@@ -3700,10 +5275,510 @@ export default function AdminDashboardPage() {
                 </Card>
               </div>
             )}
+
+            {/* TAB 7: UNITS & UNIT ASSETS MANAGER */}
+            {tab === "unitAssets" && (
+              <div className="space-y-8">
+                {/* Summary Bar */}
+                <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                  <Card className="gap-1 rounded-3xl border-slate-200 bg-white p-5 shadow-none">
+                    <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Registered Units
+                    </span>
+                    <p className="font-display text-3xl font-extrabold text-[#111827]">
+                      {cms.unitConferences.length}
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      With committees &amp; assets
+                    </p>
+                  </Card>
+
+                  <Card className="gap-1 rounded-3xl border-slate-200 bg-white p-5 shadow-none">
+                    <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Constituencies Active
+                    </span>
+                    <p className="font-display text-3xl font-extrabold text-[#056037]">
+                      {
+                        new Set(
+                          cms.unitConferences.map((u) =>
+                            u.constituency.toLowerCase(),
+                          ),
+                        ).size
+                      }
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      Of {cms.constituencies.length} constituencies
+                    </p>
+                  </Card>
+
+                  <Card className="gap-1 rounded-3xl border-slate-200 bg-white p-5 shadow-none">
+                    <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Poster Template
+                    </span>
+                    <p className="font-display text-lg font-bold text-[#111827]">
+                      {cms.unitTemplates.posterTemplateSrc
+                        ? "Custom Uploaded"
+                        : "Default Layout"}
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      Ready for PNG export
+                    </p>
+                  </Card>
+
+                  <Card className="gap-1 rounded-3xl border-slate-200 bg-white p-5 shadow-none">
+                    <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Certificate Template
+                    </span>
+                    <p className="font-display text-lg font-bold text-[#111827]">
+                      {cms.unitTemplates.certificateTemplateSrc
+                        ? "Custom Uploaded"
+                        : "Default Layout"}
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      Includes auto unique QR
+                    </p>
+                  </Card>
+                </div>
+
+                {/* Registered Units & Asset Downloads */}
+                <Card className="gap-5 rounded-3xl border-slate-200 bg-white p-6 shadow-none">
+                  <div className="flex flex-wrap items-end justify-between gap-4">
+                    <div>
+                      <h2 className="inline-flex items-center gap-2 font-display text-2xl font-bold">
+                        <Flag className="h-5 w-5 text-[#056037]" />
+                        <span>Registered Units &amp; Asset Downloads</span>
+                      </h2>
+                      <p className="mt-1 text-xs text-slate-500">
+                        Inspect unit committees and download Committee Posters, Affiliation Certificates with unique QR codes, and conference photographs.
+                      </p>
+                    </div>
+
+                    <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
+                      <Input
+                        type="search"
+                        value={unitSearch}
+                        onChange={(e) => setUnitSearch(e.target.value)}
+                        placeholder="Search unit, panchayath, code..."
+                        className="h-auto rounded-full border-slate-300 px-4 py-2 text-xs sm:w-56"
+                      />
+                      <select
+                        value={unitConstFilter}
+                        onChange={(e) => {
+                          setUnitConstFilter(e.target.value);
+                          setUnitPanchayathFilter("all");
+                        }}
+                        aria-label="Filter units by constituency"
+                        className="rounded-full border border-slate-300 bg-white px-4 py-2 text-xs font-semibold"
+                      >
+                        <option value="all">All Constituencies</option>
+                        {cms.constituencies.map((c) => (
+                          <option key={c.id} value={c.name}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        value={unitPanchayathFilter}
+                        onChange={(e) => setUnitPanchayathFilter(e.target.value)}
+                        aria-label="Filter units by panchayath or municipality"
+                        className="rounded-full border border-slate-300 bg-white px-4 py-2 text-xs font-semibold"
+                      >
+                        <option value="all">All Local Bodies</option>
+                        {unitPanchayathOptions.map((name) => (
+                          <option key={name} value={name}>
+                            {name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Filtered Bulk Download Toolbar */}
+                  <div className="flex flex-col justify-between gap-3 rounded-2xl border border-emerald-200/80 bg-emerald-50/50 px-4 py-3 sm:flex-row sm:items-center">
+                    <div className="space-y-0.5 text-xs">
+                      <p className="font-bold text-[#111827]">
+                        Bulk Export ({filteredUnitConferences.length}{" "}
+                        {filteredUnitConferences.length === 1 ? "unit" : "units"}
+                        {unitConstFilter !== "all" ? ` · ${unitConstFilter}` : ""}
+                        {unitPanchayathFilter !== "all"
+                          ? ` · ${unitPanchayathFilter}`
+                          : ""}
+                        )
+                      </p>
+                      <p className="text-[11px] text-slate-600">
+                        Downloads a ZIP organized by constituency based on your active filters above.
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        value={bulkAssetKind}
+                        onChange={(e) =>
+                          setBulkAssetKind(
+                            e.target.value as
+                              | "certificates"
+                              | "posters"
+                              | "both",
+                          )
+                        }
+                        aria-label="Select bulk download asset type"
+                        className="rounded-full border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-[#111827]"
+                      >
+                        <option value="certificates">
+                          Affiliation Certificates
+                        </option>
+                        <option value="posters">Committee Posters</option>
+                        <option value="both">
+                          Certificates &amp; Posters
+                        </option>
+                      </select>
+                      <Button
+                        type="button"
+                        disabled={
+                          filteredUnitConferences.length === 0 ||
+                          bulkUnitProgress !== null
+                        }
+                        onClick={handleBulkDownloadUnitAssets}
+                        className="h-auto rounded-full bg-[#056037] px-4 py-2 text-xs font-bold text-white hover:bg-[#044d2c]"
+                      >
+                        <Archive className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>
+                          {bulkUnitProgress
+                            ? `Generating ${bulkUnitProgress.done}/${bulkUnitProgress.total}...`
+                            : `Bulk Download (${filteredUnitConferences.length})`}
+                        </span>
+                      </Button>
+                    </div>
+                  </div>
+
+                  {filteredUnitConferences.length === 0 ? (
+                    <div className="rounded-2xl border border-dashed border-slate-200 py-12 text-center text-xs text-slate-500">
+                      {cms.unitConferences.length === 0
+                        ? "No units registered yet. Units logged from /units or Unit Registration will appear here with downloadable posters and certificates."
+                        : "No units match your search or constituency filter."}
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {filteredUnitConferences.map((uc) => {
+                        const slug =
+                          uc.unitName
+                            .toLowerCase()
+                            .replace(/[^a-z0-9]+/g, "-")
+                            .replace(/^-+|-+$/g, "") || "unit";
+                        const hasVenue =
+                          Boolean(uc.photoSrc) &&
+                          uc.photoSrc !== "/images/unit-conference.jpg";
+                        return (
+                          <div
+                            key={uc.id}
+                            className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 lg:flex-row lg:items-center"
+                          >
+                            <div className="flex min-w-0 items-start gap-3.5">
+                              <div className="h-16 w-22 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-white">
+                                <img
+                                  src={
+                                    uc.photoSrc || "/images/unit-conference.jpg"
+                                  }
+                                  alt={uc.photoAlt || uc.unitName}
+                                  className="h-full w-full object-cover"
+                                />
+                              </div>
+
+                              <div className="min-w-0 space-y-1">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  {uc.affiliationCode && (
+                                    <Badge className="rounded-full bg-[#056037] px-2.5 py-0.5 font-mono text-[10px] font-bold text-white hover:bg-[#056037]">
+                                      {uc.affiliationCode}
+                                    </Badge>
+                                  )}
+                                  <span className="font-mono text-[10.5px] text-slate-500">
+                                    {uc.date}
+                                  </span>
+                                </div>
+
+                                <h3 className="truncate font-display text-base font-bold text-[#111827]">
+                                  {uc.unitName}
+                                </h3>
+
+                                <p className="truncate text-xs text-slate-600">
+                                  {[
+                                    uc.wardNo ? `Ward ${uc.wardNo}` : null,
+                                    uc.panchayath,
+                                    uc.constituency,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" · ")}
+                                </p>
+
+                                <p className="truncate font-mono text-[10.5px] text-slate-500">
+                                  Pres: {uc.president} · Sec: {uc.secretary}
+                                  {uc.treasurer
+                                    ? ` · Treas: ${uc.treasurer}`
+                                    : ""}
+                                </p>
+                              </div>
+                            </div>
+
+                            {/* Download & Manage Unit Assets Controls */}
+                            <div className="flex flex-wrap items-center gap-1.5 lg:justify-end">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="xs"
+                                onClick={() => setSelectedUnitConf(uc)}
+                                className="rounded-full bg-white text-[11px] font-semibold"
+                              >
+                                <Eye className="h-3.5 w-3.5" />
+                                <span>Details</span>
+                              </Button>
+
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="xs"
+                                disabled={
+                                  downloadingUnitAsset === `${uc.id}-poster`
+                                }
+                                onClick={async () => {
+                                  setDownloadingUnitAsset(`${uc.id}-poster`);
+                                  try {
+                                    await downloadUnitCommitteePoster(
+                                      uc,
+                                      cms.unitTemplates,
+                                    );
+                                  } finally {
+                                    setDownloadingUnitAsset(null);
+                                  }
+                                }}
+                                className="rounded-full border-slate-300 bg-white text-[11px] font-semibold text-[#111827] hover:border-[#056037] hover:text-[#056037]"
+                              >
+                                <Download className="h-3.5 w-3.5" />
+                                <span>
+                                  {downloadingUnitAsset === `${uc.id}-poster`
+                                    ? "Exporting..."
+                                    : "Poster"}
+                                </span>
+                              </Button>
+
+                              <Button
+                                type="button"
+                                size="xs"
+                                disabled={
+                                  downloadingUnitAsset === `${uc.id}-cert`
+                                }
+                                onClick={async () => {
+                                  setDownloadingUnitAsset(`${uc.id}-cert`);
+                                  try {
+                                    await downloadAffiliationCertificate(
+                                      uc,
+                                      cms.unitTemplates,
+                                    );
+                                  } finally {
+                                    setDownloadingUnitAsset(null);
+                                  }
+                                }}
+                                className="rounded-full bg-[#056037] text-[11px] font-bold text-white hover:bg-[#0a7f4b]"
+                              >
+                                <Award className="h-3.5 w-3.5" />
+                                <span>
+                                  {downloadingUnitAsset === `${uc.id}-cert`
+                                    ? "Exporting..."
+                                    : "Certificate"}
+                                </span>
+                              </Button>
+
+                              {hasVenue && (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="xs"
+                                  disabled={
+                                    downloadingUnitAsset === `${uc.id}-venue`
+                                  }
+                                  onClick={() =>
+                                    downloadRemoteUnitPhoto(
+                                      uc.photoSrc,
+                                      `${slug}-venue-photo.jpg`,
+                                      `${uc.id}-venue`,
+                                    )
+                                  }
+                                  className="rounded-full bg-white text-[11px] font-semibold"
+                                >
+                                  <ImageIcon className="h-3 w-3" />
+                                  <span>Venue</span>
+                                </Button>
+                              )}
+
+                              {uc.audiencePhotoSrc && (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="xs"
+                                  disabled={
+                                    downloadingUnitAsset === `${uc.id}-audience`
+                                  }
+                                  onClick={() =>
+                                    downloadRemoteUnitPhoto(
+                                      uc.audiencePhotoSrc!,
+                                      `${slug}-audience-photo.jpg`,
+                                      `${uc.id}-audience`,
+                                    )
+                                  }
+                                  className="rounded-full bg-white text-[11px] font-semibold"
+                                >
+                                  <ImageIcon className="h-3 w-3" />
+                                  <span>Audience</span>
+                                </Button>
+                              )}
+
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-xs"
+                                aria-label={`Delete unit ${uc.unitName}`}
+                                onClick={() =>
+                                  deleteCms(
+                                    "unitConference",
+                                    uc.id,
+                                    uc.unitName,
+                                  )
+                                }
+                                className="rounded-full text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </Card>
+
+                {/* Master Poster & Certificate Template Studio */}
+                <UnitTemplateEditor
+                  value={unitTemplatesForm}
+                  posterPreviewDataUrl={posterTplDataUrl}
+                  certificatePreviewDataUrl={certTplDataUrl}
+                  onChange={setUnitTemplatesForm}
+                  onPosterUpload={setPosterTplDataUrl}
+                  onCertificateUpload={setCertTplDataUrl}
+                  onSubmit={handleSaveUnitTemplates}
+                />
+              </div>
+            )}
           </>
         )}
         </main>
       </div>
+      <UnitConferenceDetailDialog
+        conference={selectedUnitConf}
+        templates={cms?.unitTemplates}
+        showCertificateDownload={true}
+        onClose={() => setSelectedUnitConf(null)}
+      />
+
+      {/* Schedule an Event Dialog (DC Admin) */}
+      <Dialog open={scheduleEventOpen} onOpenChange={setScheduleEventOpen}>
+        <DialogContent className="w-[calc(100%-2rem)] max-w-md rounded-3xl border-slate-200 bg-white p-6 text-[#111827]">
+          <DialogHeader>
+            <DialogTitle className="font-display text-xl font-bold">
+              Schedule an Upcoming Event
+            </DialogTitle>
+          </DialogHeader>
+
+          <form onSubmit={handleSaveUpcomingEvent} className="space-y-3.5 pt-1">
+            <div>
+              <Label className="text-xs font-bold">Event Title *</Label>
+              <Input
+                type="text"
+                required
+                value={upEvTitle}
+                onChange={(e) => setUpEvTitle(e.target.value)}
+                placeholder="e.g. District Campus Secretariat Meet"
+                className="mt-1 h-auto rounded-xl border-slate-300 px-3.5 py-2 text-sm"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label className="text-xs font-bold">Date *</Label>
+                <Input
+                  type="date"
+                  required
+                  value={upEvDate}
+                  onChange={(e) => setUpEvDate(e.target.value)}
+                  className="mt-1 h-auto rounded-xl border-slate-300 px-3 py-2 text-xs"
+                />
+              </div>
+              <div>
+                <Label className="text-xs font-bold">Time (Optional)</Label>
+                <Input
+                  type="text"
+                  value={upEvTime}
+                  onChange={(e) => setUpEvTime(e.target.value)}
+                  placeholder="10:00 AM"
+                  className="mt-1 h-auto rounded-xl border-slate-300 px-3 py-2 text-xs"
+                />
+              </div>
+            </div>
+
+            <div>
+              <Label className="text-xs font-bold">Venue / Hall *</Label>
+              <Input
+                type="text"
+                required
+                value={upEvVenue}
+                onChange={(e) => setUpEvVenue(e.target.value)}
+                placeholder="e.g. Town Hall, Malappuram"
+                className="mt-1 h-auto rounded-xl border-slate-300 px-3.5 py-2 text-sm"
+              />
+            </div>
+
+            <div>
+              <Label className="text-xs font-bold">Organizer Label</Label>
+              <Input
+                type="text"
+                value={upEvOrganizer}
+                onChange={(e) => setUpEvOrganizer(e.target.value)}
+                placeholder="MSF Malappuram District Committee"
+                className="mt-1 h-auto rounded-xl border-slate-300 px-3.5 py-2 text-xs"
+              />
+            </div>
+
+            <div>
+              <Label className="text-xs font-bold">
+                Short Note (Optional)
+              </Label>
+              <Textarea
+                rows={2}
+                value={upEvDesc}
+                onChange={(e) => setUpEvDesc(e.target.value)}
+                placeholder="Key agenda, guest, or instructions..."
+                className="mt-1 rounded-xl border-slate-300 px-3.5 py-2 text-xs"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setScheduleEventOpen(false)}
+                className="rounded-full text-xs font-semibold"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={upEvSaving}
+                className="rounded-full bg-[#056037] px-5 text-xs font-bold text-white hover:bg-[#0a7f4b]"
+              >
+                {upEvSaving ? "Scheduling..." : "Publish Upcoming Event"}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
       <PhotoCropModal
         src={mCropModalSrc}
         onCancel={() => setMCropModalSrc(null)}

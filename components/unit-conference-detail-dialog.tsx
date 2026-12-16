@@ -35,12 +35,14 @@ import {
 interface UnitConferenceDetailDialogProps {
   conference: UnitConferenceItem | null;
   templates?: UnitTemplateSettings;
+  showCertificateDownload?: boolean;
   onClose: () => void;
 }
 
 export function UnitConferenceDetailDialog({
   conference,
   templates = {},
+  showCertificateDownload = false,
   onClose,
 }: UnitConferenceDetailDialogProps) {
   const [photoTab, setPhotoTab] = React.useState<"venue" | "audience">("venue");
@@ -361,27 +363,29 @@ export function UnitConferenceDetailDialog({
                   : "Committee Poster"}
               </span>
             </Button>
-            <Button
-              type="button"
-              size="sm"
-              disabled={downloading === "certificate"}
-              onClick={async () => {
-                setDownloading("certificate");
-                try {
-                  await downloadAffiliationCertificate(conference, templates);
-                } finally {
-                  setDownloading(null);
-                }
-              }}
-              className="rounded-full bg-[#056037] text-xs font-bold text-white hover:bg-[#044d2c]"
-            >
-              <Award className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>
-                {downloading === "certificate"
-                  ? "Generating Certificate..."
-                  : "Affiliation Certificate"}
-              </span>
-            </Button>
+            {showCertificateDownload && (
+              <Button
+                type="button"
+                size="sm"
+                disabled={downloading === "certificate"}
+                onClick={async () => {
+                  setDownloading("certificate");
+                  try {
+                    await downloadAffiliationCertificate(conference, templates);
+                  } finally {
+                    setDownloading(null);
+                  }
+                }}
+                className="rounded-full bg-[#056037] text-xs font-bold text-white hover:bg-[#044d2c]"
+              >
+                <Award className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  {downloading === "certificate"
+                    ? "Generating Certificate..."
+                    : "Affiliation Certificate"}
+                </span>
+              </Button>
+            )}
           </div>
         </div>
       </DialogContent>

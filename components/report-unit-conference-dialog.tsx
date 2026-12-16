@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import {
-  Award,
   CheckCircle2,
   Crop,
   Download,
@@ -19,10 +18,7 @@ import type {
 import type { ConstituencyRecord } from "@/lib/cms-db";
 import { filesToUploadQueue } from "@/components/bulk-image-dropzone";
 import { PhotoCropModal } from "@/components/photo-crop-modal";
-import {
-  downloadAffiliationCertificate,
-  downloadUnitCommitteePoster,
-} from "@/lib/unit-document-generator";
+import { downloadUnitCommitteePoster } from "@/lib/unit-document-generator";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -372,9 +368,7 @@ export function ReportUnitConferenceDialog({
     React.useState<UnitConferenceItem | null>(null);
   const [activeTemplates, setActiveTemplates] =
     React.useState<UnitTemplateSettings>(unitTemplates);
-  const [downloadingKind, setDownloadingKind] = React.useState<
-    "poster" | "certificate" | null
-  >(null);
+  const [downloadingPoster, setDownloadingPoster] = React.useState(false);
 
   React.useEffect(() => {
     setActiveTemplates(unitTemplates);
@@ -463,7 +457,7 @@ export function ReportUnitConferenceDialog({
         <DialogHeader className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 px-6 py-4 text-left backdrop-blur-xs">
           <DialogTitle className="font-display text-xl font-extrabold sm:text-2xl">
             {submittedConf
-              ? "Unit Conference Recorded · Download Documents"
+              ? "Unit Conference Recorded · Download Poster"
               : "Report Unit Conference"}
           </DialogTitle>
         </DialogHeader>
@@ -495,7 +489,7 @@ export function ReportUnitConferenceDialog({
               </div>
             </Card>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4">
               <Card className="justify-between gap-4 rounded-2xl border-slate-200 bg-slate-50/70 p-5 shadow-none">
                 <div className="space-y-2">
                   <Badge className="bg-[#056037] font-mono text-[10px] font-bold text-white hover:bg-[#056037]">
@@ -510,62 +504,25 @@ export function ReportUnitConferenceDialog({
                 </div>
                 <Button
                   type="button"
-                  disabled={downloadingKind === "poster"}
+                  disabled={downloadingPoster}
                   onClick={async () => {
-                    setDownloadingKind("poster");
+                    setDownloadingPoster(true);
                     try {
                       await downloadUnitCommitteePoster(
                         submittedConf,
                         activeTemplates,
                       );
                     } finally {
-                      setDownloadingKind(null);
+                      setDownloadingPoster(false);
                     }
                   }}
                   className="h-auto w-full rounded-full bg-[#056037] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#0a7f4b]"
                 >
                   <Download className="h-4 w-4" aria-hidden="true" />
                   <span>
-                    {downloadingKind === "poster"
+                    {downloadingPoster
                       ? "Generating Poster..."
                       : "Download Committee Poster"}
-                  </span>
-                </Button>
-              </Card>
-
-              <Card className="justify-between gap-4 rounded-2xl border-slate-200 bg-slate-50/70 p-5 shadow-none">
-                <div className="space-y-2">
-                  <Badge className="bg-[#f5cf00] font-mono text-[10px] font-bold text-[#0f172a] hover:bg-[#f5cf00]">
-                    Affiliation Certificate
-                  </Badge>
-                  <h3 className="font-display text-lg font-extrabold">
-                    Download Affiliation Certificate
-                  </h3>
-                  <p className="text-xs leading-relaxed text-slate-500">
-                    Official MSF Malappuram Affiliation Certificate using the admin-configured certificate template and verification ID.
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  disabled={downloadingKind === "certificate"}
-                  onClick={async () => {
-                    setDownloadingKind("certificate");
-                    try {
-                      await downloadAffiliationCertificate(
-                        submittedConf,
-                        activeTemplates,
-                      );
-                    } finally {
-                      setDownloadingKind(null);
-                    }
-                  }}
-                  className="h-auto w-full rounded-full bg-[#0f172a] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#1e293b]"
-                >
-                  <Award className="h-4 w-4" aria-hidden="true" />
-                  <span>
-                    {downloadingKind === "certificate"
-                      ? "Generating Certificate..."
-                      : "Download Affiliation Certificate"}
                   </span>
                 </Button>
               </Card>

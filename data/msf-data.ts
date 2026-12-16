@@ -2,12 +2,27 @@ export type WingCategory = "College" | "Higher Secondary" | "Haritha";
 
 export type BloodGroup = "A+" | "A-" | "B+" | "B-" | "O+" | "O-" | "AB+" | "AB-";
 
+export const HIGHER_COMMITTEE_POSITIONS = [
+  "District Working Committee Member",
+  "State Committee Member",
+  "State Working Committee Member",
+  "Sub-committee Chairman",
+  "Sub-committee Convenor",
+  "Wing Convenor",
+] as const;
+
+export type HigherCommitteePosition =
+  (typeof HIGHER_COMMITTEE_POSITIONS)[number];
+
 export interface CommitteeMemberRecord {
   id: string;
   name: string;
   role: string;
   level: "district" | "constituency";
   constituency: string;
+  panchayath?: string;
+  unitName?: string;
+  higherPosition?: string;
   zone: "North" | "Central" | "Coastal" | "East" | "District";
   phone: string;
   bloodGroup: BloodGroup | "";
@@ -73,10 +88,29 @@ export interface CircularItem {
   description?: string;
   issuedDate: string;
   category?: string;
+  targetAudience?: "both" | "constituency" | "localbody";
+  targetConstituencyId?: string;
+  targetConstituencyName?: string;
   fileUrl: string;
   fileName: string;
   fileType: string;
   fileSizeLabel?: string;
+}
+
+export interface UpcomingScheduleItem {
+  id: string;
+  kind: "event" | "unit";
+  title: string;
+  date: string;
+  time?: string;
+  venue: string;
+  constituency?: string;
+  panchayath?: string;
+  wardNo?: string;
+  organizerLabel: string;
+  description?: string;
+  createdByRole: "admin" | "constituency" | "localbody";
+  createdAt: string;
 }
 
 export interface NewsArticle {
@@ -125,6 +159,63 @@ export interface UnitCommitteeMemberInput {
   email?: string;
   bloodGroup?: BloodGroup | "";
   photoSrc?: string;
+  panchayath?: string;
+  unitName?: string;
+}
+
+export interface WorkingCommitteeNomineeInput {
+  name: string;
+  phone?: string;
+  bloodGroup?: BloodGroup | "";
+  panchayath?: string;
+  unitName: string;
+  position: string;
+}
+
+export type CampaignUnitStatus = "completed" | "scheduled" | "pending";
+
+export type CampaignLevel = "unit" | "constituency" | "panchayath";
+
+export interface CampaignItem {
+  id: string;
+  title: string;
+  description?: string;
+  bannerSrc?: string;
+  level: CampaignLevel;
+  isOpen: boolean;
+  targetDate?: string;
+  trackingMode: "unit_conference" | "custom";
+  unitStatuses?: Record<string, CampaignUnitStatus>;
+  createdAt: string;
+}
+
+export const DISTRICT_UNIT_CAMPAIGN_ID = "district-unit-campaign";
+
+export const DEFAULT_DISTRICT_UNIT_CAMPAIGN: CampaignItem = {
+  id: DISTRICT_UNIT_CAMPAIGN_ID,
+  title: "District Unit Campaign",
+  description:
+    "District-wide unit formation drive mobilizing student units across all 16 Assembly Constituencies and local bodies in Malappuram.",
+  bannerSrc: "/images/page-hero-banner.jpg",
+  level: "unit",
+  isOpen: true,
+  trackingMode: "unit_conference",
+  unitStatuses: {},
+  createdAt: "2026-01-01T00:00:00.000Z",
+};
+
+export function mergeDefaultCampaigns(raw: CampaignItem[]): CampaignItem[] {
+  const normalized = raw.map((c) => ({
+    ...c,
+    level: (c.level === "constituency" || c.level === "panchayath"
+      ? c.level
+      : "unit") as CampaignLevel,
+    isOpen: c.isOpen !== false,
+  }));
+  if (normalized.some((c) => c.id === DISTRICT_UNIT_CAMPAIGN_ID)) {
+    return normalized;
+  }
+  return [DEFAULT_DISTRICT_UNIT_CAMPAIGN, ...normalized];
 }
 
 export type TemplateFontKey =
@@ -237,6 +328,7 @@ export const CIRCULARS_DATA: CircularItem[] = [];
 export const GALLERY_FOLDERS: GalleryFolder[] = [];
 export const GALLERY_PHOTOS: GalleryPhoto[] = [];
 export const INITIAL_UNIT_CONFERENCES: UnitConferenceItem[] = [];
+export const INITIAL_UPCOMING_EVENTS: UpcomingScheduleItem[] = [];
 export const DEFAULT_COMMITTEE_MEMBERS: CommitteeMemberRecord[] = [];
 
 const RAW_NEWS_ARTICLES: NewsArticle[] = [

@@ -2,9 +2,12 @@ import {
   CONSTITUENCY_COMMITTEES,
   STAMP_PALETTE,
   type BloodGroup,
+  type CircularItem,
   type CommitteeMemberRecord,
   type UnitCommitteeMemberInput,
   type UnitConferenceItem,
+  type UpcomingScheduleItem,
+  type WorkingCommitteeNomineeInput,
 } from "@/data/msf-data";
 import {
   generateReadablePassword,
@@ -15,6 +18,7 @@ import {
   dbBatch,
   dbQuery,
   dbReadBatch,
+  invalidateCmsCache,
   saveCmsImageUpload,
   upsertPanchayath,
   type ConstituencyRecord,
@@ -29,6 +33,7 @@ export interface OrgCommitteeData {
   treasurer: UnitCommitteeMemberInput;
   vicePresidents: UnitCommitteeMemberInput[];
   jointSecretaries: UnitCommitteeMemberInput[];
+  districtWorkingMembers?: WorkingCommitteeNomineeInput[];
 }
 
 export interface OrgAccountRecord {
@@ -149,6 +154,161 @@ export async function getOrgAccountById(
     [id],
   );
   return rows[0] ? mapOrgRow(rows[0]) : null;
+}
+
+export async function listAllUnitsWards(): Promise<UnitWardRecord[]> {
+  const rows = await dbQuery(
+    "SELECT * FROM units_wards ORDER BY constituency_name ASC, panchayath_name ASC, ward_name ASC",
+  );
+  return rows.map((r) => ({
+    id: String(r.id),
+    panchayathId: String(r.panchayath_id),
+    panchayathName: String(r.panchayath_name),
+    constituencyId: String(r.constituency_id),
+    constituencyName: String(r.constituency_name),
+    wardName: String(r.ward_name),
+    wardNumber: String(r.ward_number),
+    formed: Number(r.formed) === 1,
+    createdAt: String(r.created_at),
+  }));
+}
+
+export async function ensureUnitWardUnderLocalBody({
+  constituencyName,
+  panchayathName,
+  unitName,
+}: {
+  constituencyName: string;
+  panchayathName?: string;
+  unitName?: string;
+}): Promise<void> {
+  const cleanConst = constituencyName.trim();
+  const cleanPan = panchayathName?.trim();
+  const cleanUnit = unitName?.trim();
+  if (!cleanConst || !cleanPan || !cleanUnit) return;
+
+  const constRows = await dbQuery<{ id: string; name: string }>(
+    "SELECT id, name FROM constituencies WHERE LOWER(name) = LOWER(?) LIMIT 1",
+    [cleanConst],
+  );
+  const constRow = constRows[0];
+  if (!constRow) return;
+
+  const panRows = await dbQuery<{
+    id: string;
+    name: string;
+    formed_units: number | string;
+    target_units: number | string;
+    active_campuses: number | string;
+  }>(
+    "SELECT id, name, formed_units, target_units, active_campuses FROM panchayaths WHERE constituency_id = ? AND LOWER(name) = LOWER(?) LIMIT 1",
+    [constRow.id, cleanPan],
+  );
+
+  let panchayathId = panRows[0]?.id;
+  let canonicalPanName = panRows[0]?.name || cleanPan;
+  let currentFormed = Number(panRows[0]?.formed_units ?? 0);
+  let currentTarget = Number(panRows[0]?.target_units ?? 0);
+  let currentActive = Number(panRows[0]?.active_campuses ?? 0);
+
+  if (!panchayathId) {
+    const newId = `${constRow.id}-${slugifyId(cleanPan)}`;
+    const createdPan = await upsertPanchayath({
+      id: newId,
+      constituencyId: constRow.id,
+      constituencyName: constRow.name,
+      name: cleanPan,
+      kind: "Grama Panchayath",
+      formedUnits: 0,
+      targetUnits: 1,
+      activeCampuses: 1,
+    });
+    panchayathId = createdPan.id;
+    canonicalPanName = createdPan.name;
+    currentTarget = createdPan.targetUnits;
+    currentActive = createdPan.activeCampuses;
+  }
+
+  const existingWard = await dbQuery<{ id: string }>(
+    "SELECT id FROM units_wards WHERE panchayath_id = ? AND LOWER(ward_name) = LOWER(?) LIMIT 1",
+    [panchayathId, cleanUnit],
+  );
+  if (existingWard[0]) return;
+
+  // Check if unit conference is already logged for this unit so formed state stays accurate
+  const ucRows = await dbQuery<{ payload: string }>(
+    "SELECT payload FROM unit_conferences",
+  );
+  const alreadyFormed = ucRows.some((r) => {
+    try {
+      const uc = JSON.parse(String(r.payload)) as UnitConferenceItem;
+      return (
+        uc.constituency.toLowerCase() === constRow.name.toLowerCase() &&
+        uc.unitName.trim().toLowerCase() === cleanUnit.toLowerCase() &&
+        (!uc.panchayath ||
+          uc.panchayath.trim().toLowerCase() === canonicalPanName.toLowerCase())
+      );
+    } catch {
+      return false;
+    }
+  });
+
+  const existingCountRows = await dbQuery<{ cnt: number | string }>(
+    "SELECT COUNT(*) as cnt FROM units_wards WHERE panchayath_id = ?",
+    [panchayathId],
+  );
+  const nextNumber = String(Number(existingCountRows[0]?.cnt ?? 0) + 1);
+  const wardId = `${panchayathId}-u-${slugifyId(cleanUnit).slice(0, 18)}-${Date.now().toString().slice(-4)}`;
+
+  await dbQuery(
+    "INSERT INTO units_wards (id, panchayath_id, panchayath_name, constituency_id, constituency_name, ward_name, ward_number, formed, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    [
+      wardId,
+      panchayathId,
+      canonicalPanName,
+      constRow.id,
+      constRow.name,
+      cleanUnit,
+      nextNumber,
+      alreadyFormed ? 1 : 0,
+      new Date().toISOString(),
+    ],
+  );
+
+  const agg = await dbQuery<{ total: number | string; formed_cnt: number | string }>(
+    "SELECT COUNT(*) as total, COALESCE(SUM(formed), 0) as formed_cnt FROM units_wards WHERE panchayath_id = ?",
+    [panchayathId],
+  );
+  const totalWards = Number(agg[0]?.total ?? 0);
+  const formedWards = Number(agg[0]?.formed_cnt ?? 0);
+  const nextTarget = Math.max(currentTarget, totalWards);
+  const nextFormed = Math.max(currentFormed, formedWards);
+  const nextActive = Math.max(currentActive, totalWards);
+  const nextStatus =
+    nextFormed >= nextTarget
+      ? "Completed"
+      : nextTarget > 0 && nextFormed / nextTarget >= 0.55
+        ? "On Track"
+        : "Attention";
+
+  await dbQuery(
+    "UPDATE panchayaths SET target_units = ?, formed_units = ?, active_campuses = ?, status = ? WHERE id = ?",
+    [nextTarget, nextFormed, nextActive, nextStatus, panchayathId],
+  );
+  const constAgg = await dbQuery<{ formed: number | string; target: number | string }>(
+    "SELECT COALESCE(SUM(formed_units), 0) as formed, COALESCE(SUM(target_units), 0) as target FROM panchayaths WHERE constituency_id = ?",
+    [constRow.id],
+  );
+  await dbQuery(
+    "UPDATE constituencies SET chartered_units = ?, target_units = CASE WHEN ? > target_units THEN ? ELSE target_units END WHERE id = ?",
+    [
+      Number(constAgg[0]?.formed ?? 0),
+      Number(constAgg[0]?.target ?? 0),
+      Number(constAgg[0]?.target ?? 0),
+      constRow.id,
+    ],
+  );
+  invalidateCmsCache();
 }
 
 export async function listAllOrgAccountsSummary(): Promise<PublicOrgAccount[]> {
@@ -352,6 +512,8 @@ export interface CommitteeSetupPayload {
     bloodGroup?: BloodGroup | "";
     photoDataUrl?: string;
     photoSrc?: string;
+    panchayath?: string;
+    unitName?: string;
   };
   generalSecretary: {
     name: string;
@@ -360,6 +522,8 @@ export interface CommitteeSetupPayload {
     bloodGroup?: BloodGroup | "";
     photoDataUrl?: string;
     photoSrc?: string;
+    panchayath?: string;
+    unitName?: string;
   };
   treasurer: {
     name: string;
@@ -368,16 +532,30 @@ export interface CommitteeSetupPayload {
     bloodGroup?: BloodGroup | "";
     photoDataUrl?: string;
     photoSrc?: string;
+    panchayath?: string;
+    unitName?: string;
   };
   vicePresidents: Array<{
     name: string;
     phone?: string;
     bloodGroup?: BloodGroup | "";
+    panchayath?: string;
+    unitName?: string;
   }>;
   jointSecretaries: Array<{
     name: string;
     phone?: string;
     bloodGroup?: BloodGroup | "";
+    panchayath?: string;
+    unitName?: string;
+  }>;
+  districtWorkingMembers?: Array<{
+    name: string;
+    phone?: string;
+    bloodGroup?: BloodGroup | "";
+    panchayath?: string;
+    unitName: string;
+    position: string;
   }>;
 }
 
@@ -413,6 +591,8 @@ async function resolveOfficerUploads(
       email: payload.president.email?.trim() || undefined,
       bloodGroup: (payload.president.bloodGroup || "") as BloodGroup | "",
       photoSrc: presUrl,
+      panchayath: payload.president.panchayath?.trim() || undefined,
+      unitName: payload.president.unitName?.trim() || undefined,
     },
     generalSecretary: {
       name: payload.generalSecretary.name.trim(),
@@ -420,6 +600,8 @@ async function resolveOfficerUploads(
       email: payload.generalSecretary.email?.trim() || undefined,
       bloodGroup: (payload.generalSecretary.bloodGroup || "") as BloodGroup | "",
       photoSrc: secUrl,
+      panchayath: payload.generalSecretary.panchayath?.trim() || undefined,
+      unitName: payload.generalSecretary.unitName?.trim() || undefined,
     },
     treasurer: {
       name: payload.treasurer.name.trim(),
@@ -427,12 +609,16 @@ async function resolveOfficerUploads(
       email: payload.treasurer.email?.trim() || undefined,
       bloodGroup: (payload.treasurer.bloodGroup || "") as BloodGroup | "",
       photoSrc: treasUrl,
+      panchayath: payload.treasurer.panchayath?.trim() || undefined,
+      unitName: payload.treasurer.unitName?.trim() || undefined,
     },
     vicePresidents: payload.vicePresidents
       .map((m) => ({
         name: m.name.trim(),
         phone: m.phone?.trim() || undefined,
         bloodGroup: (m.bloodGroup || "") as BloodGroup | "",
+        panchayath: m.panchayath?.trim() || undefined,
+        unitName: m.unitName?.trim() || undefined,
       }))
       .filter((m) => m.name.length > 0),
     jointSecretaries: payload.jointSecretaries
@@ -440,9 +626,51 @@ async function resolveOfficerUploads(
         name: m.name.trim(),
         phone: m.phone?.trim() || undefined,
         bloodGroup: (m.bloodGroup || "") as BloodGroup | "",
+        panchayath: m.panchayath?.trim() || undefined,
+        unitName: m.unitName?.trim() || undefined,
+      }))
+      .filter((m) => m.name.length > 0),
+    districtWorkingMembers: (payload.districtWorkingMembers ?? [])
+      .map((m) => ({
+        name: m.name.trim(),
+        phone: m.phone?.trim() || undefined,
+        bloodGroup: (m.bloodGroup || "") as BloodGroup | "",
+        panchayath: m.panchayath?.trim() || undefined,
+        unitName: m.unitName?.trim() || "",
+        position: m.position?.trim() || "District Working Committee Member",
       }))
       .filter((m) => m.name.length > 0),
   };
+}
+
+async function syncCommitteeMemberUnits(
+  constituencyName: string,
+  committee: OrgCommitteeData,
+  fixedPanchayathName?: string,
+): Promise<void> {
+  const entries: Array<{ panchayath?: string; unitName?: string }> = [
+    committee.president,
+    committee.generalSecretary,
+    committee.treasurer,
+    ...committee.vicePresidents,
+    ...committee.jointSecretaries,
+    ...(committee.districtWorkingMembers ?? []),
+  ];
+
+  const seen = new Set<string>();
+  for (const entry of entries) {
+    const pan = (fixedPanchayathName || entry.panchayath || "").trim();
+    const unit = (entry.unitName || "").trim();
+    if (!pan || !unit) continue;
+    const dedupeKey = `${constituencyName.toLowerCase()}::${pan.toLowerCase()}::${unit.toLowerCase()}`;
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+    await ensureUnitWardUnderLocalBody({
+      constituencyName,
+      panchayathName: pan,
+      unitName: unit,
+    });
+  }
 }
 
 export async function saveConstituencyCommitteeAndSync(
@@ -521,6 +749,8 @@ export async function saveConstituencyCommitteeAndSync(
       role: b.role,
       level: "constituency",
       constituency: account.constituencyName,
+      panchayath: b.member.panchayath,
+      unitName: b.member.unitName,
       zone,
       phone: b.member.phone || "",
       bloodGroup: (b.member.bloodGroup || "") as BloodGroup | "",
@@ -540,6 +770,8 @@ export async function saveConstituencyCommitteeAndSync(
   });
 
   await dbBatch(stmts);
+  await syncCommitteeMemberUnits(account.constituencyName, committee);
+  invalidateCmsCache();
   return committee;
 }
 
@@ -594,7 +826,9 @@ export async function saveConstituencyLocalBodies(
     await dbQuery("UPDATE org_accounts SET setup_completed = 1 WHERE id = ?", [
       account.id,
     ]);
+    await syncCommitteeMemberUnits(account.constituencyName, fresh.committee);
   }
+  invalidateCmsCache();
 
   return results;
 }
@@ -612,6 +846,13 @@ export async function saveLocalBodyCommittee(
     JSON.stringify(committee),
     account.id,
   ]);
+  if (account.panchayathName) {
+    await syncCommitteeMemberUnits(
+      account.constituencyName,
+      committee,
+      account.panchayathName,
+    );
+  }
   return committee;
 }
 
@@ -741,7 +982,15 @@ export async function getConstituencyPortalSnapshot(accountId: string) {
   const account = await getOrgAccountById(accountId);
   if (!account || account.role !== "constituency") return null;
 
-  const [constRows, panRows, wardRows, lbAccRows, ucRows] = await dbReadBatch([
+  const [
+    constRows,
+    panRows,
+    wardRows,
+    lbAccRows,
+    ucRows,
+    circularRows,
+    upcomingRows,
+  ] = await dbReadBatch([
     {
       sql: "SELECT * FROM constituencies WHERE id = ? LIMIT 1",
       params: [account.constituencyId],
@@ -759,6 +1008,8 @@ export async function getConstituencyPortalSnapshot(accountId: string) {
       params: [account.constituencyId],
     },
     { sql: "SELECT payload FROM unit_conferences ORDER BY sort_order ASC" },
+    { sql: "SELECT payload FROM circulars ORDER BY sort_order ASC" },
+    { sql: "SELECT payload FROM upcoming_events ORDER BY sort_order ASC" },
   ]);
 
   const cRow = constRows[0] as Record<string, unknown> | undefined;
@@ -807,6 +1058,30 @@ export async function getConstituencyPortalSnapshot(accountId: string) {
         uc.constituency.toLowerCase() === account.constituencyName.toLowerCase(),
     );
 
+  const circulars = circularRows
+    .map((r) => JSON.parse(String(r.payload)) as CircularItem)
+    .filter((c) => {
+      const audience = c.targetAudience ?? "both";
+      if (audience !== "both" && audience !== "constituency") return false;
+      if (
+        c.targetConstituencyId &&
+        c.targetConstituencyId !== "all" &&
+        c.targetConstituencyId !== account.constituencyId
+      ) {
+        return false;
+      }
+      return true;
+    });
+
+  const scheduledUnits = upcomingRows
+    .map((r) => JSON.parse(String(r.payload)) as UpcomingScheduleItem)
+    .filter(
+      (u) =>
+        u.kind === "unit" &&
+        (u.constituency || "").toLowerCase() ===
+          account.constituencyName.toLowerCase(),
+    );
+
   return {
     account: sanitizeOrgAccount(account),
     constituency,
@@ -814,6 +1089,8 @@ export async function getConstituencyPortalSnapshot(accountId: string) {
     unitsWards,
     localBodyAccounts,
     unitConferences,
+    circulars,
+    scheduledUnits,
   };
 }
 
@@ -823,17 +1100,20 @@ export async function getLocalBodyPortalSnapshot(accountId: string) {
     return null;
   }
 
-  const [panRows, wardRows, ucRows] = await dbReadBatch([
-    {
-      sql: "SELECT * FROM panchayaths WHERE id = ? LIMIT 1",
-      params: [account.panchayathId],
-    },
-    {
-      sql: "SELECT * FROM units_wards WHERE panchayath_id = ? ORDER BY ward_number ASC, ward_name ASC",
-      params: [account.panchayathId],
-    },
-    { sql: "SELECT payload FROM unit_conferences ORDER BY sort_order ASC" },
-  ]);
+  const [panRows, wardRows, ucRows, circularRows, upcomingRows] =
+    await dbReadBatch([
+      {
+        sql: "SELECT * FROM panchayaths WHERE id = ? LIMIT 1",
+        params: [account.panchayathId],
+      },
+      {
+        sql: "SELECT * FROM units_wards WHERE panchayath_id = ? ORDER BY ward_number ASC, ward_name ASC",
+        params: [account.panchayathId],
+      },
+      { sql: "SELECT payload FROM unit_conferences ORDER BY sort_order ASC" },
+      { sql: "SELECT payload FROM circulars ORDER BY sort_order ASC" },
+      { sql: "SELECT payload FROM upcoming_events ORDER BY sort_order ASC" },
+    ]);
 
   const pRow = panRows[0] as Record<string, unknown> | undefined;
   const panchayath: PanchayathRecord | null = pRow
@@ -871,10 +1151,37 @@ export async function getLocalBodyPortalSnapshot(accountId: string) {
         (uc.panchayath || "").toLowerCase() === targetName,
     );
 
+  const circulars = circularRows
+    .map((r) => JSON.parse(String(r.payload)) as CircularItem)
+    .filter((c) => {
+      const audience = c.targetAudience ?? "both";
+      if (audience !== "both" && audience !== "localbody") return false;
+      if (
+        c.targetConstituencyId &&
+        c.targetConstituencyId !== "all" &&
+        c.targetConstituencyId !== account.constituencyId
+      ) {
+        return false;
+      }
+      return true;
+    });
+
+  const scheduledUnits = upcomingRows
+    .map((r) => JSON.parse(String(r.payload)) as UpcomingScheduleItem)
+    .filter(
+      (u) =>
+        u.kind === "unit" &&
+        (u.constituency || "").toLowerCase() ===
+          account.constituencyName.toLowerCase() &&
+        (u.panchayath || "").toLowerCase() === targetName,
+    );
+
   return {
     account: sanitizeOrgAccount(account),
     panchayath,
     unitsWards,
     unitConferences,
+    circulars,
+    scheduledUnits,
   };
 }

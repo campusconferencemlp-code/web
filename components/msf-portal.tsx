@@ -7,6 +7,9 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
+  Calendar,
+  Clock,
+  MapPin,
   Users,
 } from "lucide-react";
 import {
@@ -20,11 +23,13 @@ import {
   DISTRICT_METRICS,
   EVENTS_DATA,
   formatCampaignProgress,
+  INITIAL_UPCOMING_EVENTS,
   INSTAGRAM_HANDLE,
   INSTAGRAM_POSTS,
   INSTAGRAM_URL,
   NEWS_ARTICLES,
   QUICK_STRIP_ITEMS,
+  type UpcomingScheduleItem,
 } from "@/data/msf-data";
 import type { AboutSettings, CmsSnapshot } from "@/lib/cms-db";
 import { SiteHeader } from "@/components/site-header";
@@ -47,7 +52,7 @@ export function MsfPortal({
 }: {
   initialCms?: Pick<
     CmsSnapshot,
-    "about" | "events" | "feedPosts" | "constituencies"
+    "about" | "events" | "feedPosts" | "upcomingEvents" | "constituencies"
   > & {
     unitConferencesCount?: number;
     panchayathsCount?: number;
@@ -82,6 +87,12 @@ export function MsfPortal({
   const [igPosts, setIgPosts] = React.useState(
     () => initialCms?.feedPosts ?? INSTAGRAM_POSTS,
   );
+  const [upcomingList, setUpcomingList] = React.useState<UpcomingScheduleItem[]>(
+    () => initialCms?.upcomingEvents ?? INITIAL_UPCOMING_EVENTS,
+  );
+  const [upcomingFilter, setUpcomingFilter] = React.useState<
+    "all" | "event" | "unit"
+  >("all");
   const igStageRef = React.useRef<HTMLDivElement | null>(null);
   const [igNudgePx, setIgNudgePx] = React.useState(0);
   const [formedUnits, setFormedUnits] = React.useState(() =>
@@ -217,6 +228,9 @@ export function MsfPortal({
     if (Array.isArray(initialCms.feedPosts)) {
       setIgPosts(initialCms.feedPosts);
     }
+    if (Array.isArray(initialCms.upcomingEvents)) {
+      setUpcomingList(initialCms.upcomingEvents);
+    }
   }, [initialCms]);
 
   React.useEffect(() => {
@@ -249,6 +263,9 @@ export function MsfPortal({
         }
         if (Array.isArray(cms.feedPosts)) {
           setIgPosts(cms.feedPosts);
+        }
+        if (Array.isArray(cms.upcomingEvents)) {
+          setUpcomingList(cms.upcomingEvents);
         }
       })
       .catch(() => { });
@@ -558,7 +575,7 @@ export function MsfPortal({
                 {/* Offset 3D Yellow & Cobalt Depth Layer */}
                 <div
                   aria-hidden="true"
-                  className="absolute inset-0 translate-x-3 translate-y-3 rounded-2xl border-[1.5px] border-[#141414] bg-[#fde01c]"
+                  className="absolute inset-0 translate-x-3 translate-y-3 rounded-2xl border-[1.5px] border-[#141414] bg-[#f0bd00]"
                 />
                 <div
                   aria-hidden="true"
@@ -598,7 +615,7 @@ export function MsfPortal({
           <div aria-hidden="true" className="scallop-row-cream-deep" />
           <div aria-hidden="true" className="scallop-row-gold" />
 
-          <div className="bg-[#fde01c] px-5 pt-4 pb-8 text-[#141414] sm:px-8 sm:pt-5 sm:pb-9">
+          <div className="bg-[#f0bd00] px-5 pt-4 pb-8 text-[#141414] sm:px-8 sm:pt-5 sm:pb-9">
             <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 md:flex-row md:items-center">
               <div>
                 <p className="font-display text-4xl leading-none font-extrabold tracking-tight sm:text-5xl">
@@ -840,6 +857,161 @@ export function MsfPortal({
                 )}
               </div>
             </div>
+          </div>
+        </section>
+
+        {/* 2B. Upcoming Events & Scheduled Unit Conferences */}
+        <section
+          id="upcoming-events"
+          className="border-t border-[var(--surface-border)] bg-[var(--surface-bg)] py-16 lg:py-20"
+        >
+          <div className="mx-auto max-w-7xl px-5 sm:px-8">
+            <div className="mb-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+              <div>
+                <h2 className="text-4xl font-bold tracking-[-0.03em] sm:text-5xl">
+                  Upcoming events
+                </h2>
+                <p className="mt-2 max-w-2xl text-sm text-[var(--ink-secondary)]">
+                  Upcoming district events scheduled by MSF Malappuram District Committee and scheduled unit conferences from constituencies and panchayaths.
+                </p>
+              </div>
+
+              <div
+                role="group"
+                aria-label="Filter upcoming schedule"
+                className="flex w-fit flex-wrap items-center gap-1.5 rounded-full border border-[var(--surface-border)] bg-[var(--surface-card)] p-1"
+              >
+                {[
+                  {
+                    id: "all" as const,
+                    label: `All (${upcomingList.length})`,
+                  },
+                  {
+                    id: "event" as const,
+                    label: `Upcoming Events (${upcomingList.filter((u) => u.kind === "event").length})`,
+                  },
+                  {
+                    id: "unit" as const,
+                    label: `Unit Conferences (${upcomingList.filter((u) => u.kind === "unit").length})`,
+                  },
+                ].map((opt) => (
+                  <Button
+                    key={opt.id}
+                    type="button"
+                    variant={upcomingFilter === opt.id ? "default" : "ghost"}
+                    onClick={() => setUpcomingFilter(opt.id)}
+                    className={`h-auto rounded-full px-3.5 py-1.5 text-xs font-bold ${
+                      upcomingFilter === opt.id
+                        ? "bg-[#141414] text-white hover:bg-[#141414]"
+                        : "text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)]"
+                    }`}
+                  >
+                    {opt.label}
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            {(() => {
+              const visibleUpcoming =
+                upcomingFilter === "all"
+                  ? upcomingList
+                  : upcomingList.filter((u) => u.kind === upcomingFilter);
+
+              if (visibleUpcoming.length === 0) {
+                return (
+                  <Card className="gap-0 rounded-3xl border-dashed border-[var(--surface-border)] bg-[var(--surface-card)] p-10 text-center shadow-none">
+                    <p className="font-display text-lg font-bold text-[var(--ink-primary)]">
+                      No upcoming{" "}
+                      {upcomingFilter === "event"
+                        ? "district events"
+                        : upcomingFilter === "unit"
+                          ? "unit conferences"
+                          : "events or unit conferences"}{" "}
+                      scheduled yet
+                    </p>
+                    <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+                      Scheduled programmes from the District Committee, Constituencies, and Panchayaths will appear here.
+                    </p>
+                  </Card>
+                );
+              }
+
+              return (
+                <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+                  {visibleUpcoming.map((item) => {
+                    const isUnit = item.kind === "unit";
+                    const locationParts = [
+                      item.venue,
+                      item.wardNo ? `Ward ${item.wardNo}` : null,
+                      item.panchayath,
+                      item.constituency ? `${item.constituency} Constituency` : null,
+                    ].filter(Boolean);
+
+                    return (
+                      <Card
+                        key={item.id}
+                        className="msf-card flex flex-col justify-between gap-4 rounded-[24px] border-[var(--surface-border)] bg-[var(--surface-card)] p-5 shadow-xs transition hover:-translate-y-0.5 hover:shadow-md"
+                      >
+                        <div>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <Badge
+                              className={`rounded-full px-3 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider ${
+                                isUnit
+                                  ? "bg-[#f0bd00] text-[#141414] hover:bg-[#f0bd00]"
+                                  : "bg-[#056037] text-white hover:bg-[#056037]"
+                              }`}
+                            >
+                              {isUnit ? "Unit Conference" : "Upcoming Event"}
+                            </Badge>
+
+                            <div className="flex items-center gap-2 font-mono text-[11px] font-semibold text-[var(--ink-secondary)]">
+                              <span className="inline-flex items-center gap-1">
+                                <Calendar className="h-3 w-3 text-[#056037]" aria-hidden="true" />
+                                {item.date}
+                              </span>
+                              {item.time && (
+                                <span className="inline-flex items-center gap-1">
+                                  <Clock className="h-3 w-3" aria-hidden="true" />
+                                  {item.time}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          <h3 className="mt-3 font-display text-xl font-extrabold leading-snug tracking-tight text-[var(--ink-primary)]">
+                            {item.title}
+                          </h3>
+
+                          <p className="mt-2 inline-flex items-start gap-1.5 text-xs font-medium text-[var(--ink-secondary)]">
+                            <MapPin
+                              className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#056037]"
+                              aria-hidden="true"
+                            />
+                            <span>{locationParts.join(" · ")}</span>
+                          </p>
+
+                          {item.description && (
+                            <p className="mt-2 text-xs leading-relaxed text-[var(--ink-secondary)] line-clamp-2">
+                              {item.description}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="flex items-center justify-between border-t border-[var(--surface-border)] pt-3 font-mono text-[10.5px] text-[var(--ink-secondary)]">
+                          <span className="truncate font-semibold">
+                            {item.organizerLabel}
+                          </span>
+                          <span className="shrink-0 uppercase tracking-wider text-[#056037]">
+                            {isUnit ? "Scheduled Unit" : "Scheduled"}
+                          </span>
+                        </div>
+                      </Card>
+                    );
+                  })}
+                </div>
+              );
+            })()}
           </div>
         </section>
 

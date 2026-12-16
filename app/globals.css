@@ -372,7 +372,7 @@ dialog::backdrop {
   height: 22px;
   background-image: radial-gradient(
     circle at 16px 22px,
-    #fef7c6 15px,
+    #fdf3b8 15px,
     transparent 15.6px
   );
   background-size: 32px 22px;
@@ -381,10 +381,10 @@ dialog::backdrop {
 
 .scallop-row-cream-deep {
   height: 24px;
-  background-color: #fef7c6;
+  background-color: #fdf3b8;
   background-image: radial-gradient(
     circle at 16px 24px,
-    #fef1a0 15px,
+    #fae36d 15px,
     transparent 15.6px
   );
   background-size: 32px 24px;
@@ -393,10 +393,10 @@ dialog::backdrop {
 
 .scallop-row-gold {
   height: 22px;
-  background-color: #fef1a0;
+  background-color: #fae36d;
   background-image: radial-gradient(
     circle at 16px 22px,
-    #fde01c 15px,
+    #f0bd00 15px,
     transparent 15.6px
   );
   background-size: 32px 22px;

@@ -137,14 +137,149 @@ function triggerPngDownload(canvas: HTMLCanvasElement, filename: string) {
   a.remove();
 }
 
-function slugifyUnit(name: string): string {
+function slugifySegment(name: string, fallback = "msf-unit"): string {
   return (
     name
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "")
-      .slice(0, 40) || "msf-unit"
+      .slice(0, 40) || fallback
   );
+}
+
+function slugifyUnit(name: string): string {
+  return slugifySegment(name, "msf-unit");
+}
+
+function triggerBlobDownload(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+async function canvasToPngBytes(
+  canvas: HTMLCanvasElement,
+): Promise<Uint8Array<ArrayBuffer>> {
+  return await new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        reject(new Error("Could not encode PNG image"));
+        return;
+      }
+      blob
+        .arrayBuffer()
+        .then((buf) => resolve(new Uint8Array(buf)))
+        .catch(reject);
+    }, "image/png");
+  });
+}
+
+const CRC32_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) {
+      c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    }
+    table[i] = c >>> 0;
+  }
+  return table;
+})();
+
+function computeCrc32(bytes: Uint8Array): number {
+  let crc = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) {
+    crc = CRC32_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function createStoredZipBlob(
+  entries: { path: string; data: Uint8Array<ArrayBuffer> }[],
+): Blob {
+  const encoder = new TextEncoder();
+  const now = new Date();
+  const dosTime =
+    ((now.getHours() & 0x1f) << 11) |
+    ((now.getMinutes() & 0x3f) << 5) |
+    ((now.getSeconds() >> 1) & 0x1f);
+  const dosDate =
+    (((Math.max(1980, now.getFullYear()) - 1980) & 0x7f) << 9) |
+    (((now.getMonth() + 1) & 0x0f) << 5) |
+    (now.getDate() & 0x1f);
+
+  const fileParts: BlobPart[] = [];
+  const centralParts: Uint8Array<ArrayBuffer>[] = [];
+  let offset = 0;
+  let centralSize = 0;
+
+  for (const entry of entries) {
+    const nameBytes = encoder.encode(entry.path);
+    const crc = computeCrc32(entry.data);
+    const size = entry.data.length;
+
+    const localHeader = new Uint8Array(new ArrayBuffer(30 + nameBytes.length));
+    const lv = new DataView(localHeader.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0x0800, true); // UTF-8 filename flag
+    lv.setUint16(8, 0, true); // STORE (no compression)
+    lv.setUint16(10, dosTime, true);
+    lv.setUint16(12, dosDate, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, size, true);
+    lv.setUint32(22, size, true);
+    lv.setUint16(26, nameBytes.length, true);
+    lv.setUint16(28, 0, true);
+    localHeader.set(nameBytes, 30);
+
+    fileParts.push(localHeader, entry.data);
+
+    const centralHeader = new Uint8Array(new ArrayBuffer(46 + nameBytes.length));
+    const cv = new DataView(centralHeader.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint16(12, dosTime, true);
+    cv.setUint16(14, dosDate, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, size, true);
+    cv.setUint32(24, size, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint16(30, 0, true);
+    cv.setUint16(32, 0, true);
+    cv.setUint16(34, 0, true);
+    cv.setUint16(36, 0, true);
+    cv.setUint32(38, 0, true);
+    cv.setUint32(42, offset, true);
+    centralHeader.set(nameBytes, 46);
+
+    centralParts.push(centralHeader);
+    centralSize += centralHeader.length;
+    offset += localHeader.length + size;
+  }
+
+  const eocd = new Uint8Array(new ArrayBuffer(22));
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(4, 0, true);
+  ev.setUint16(6, 0, true);
+  ev.setUint16(8, entries.length, true);
+  ev.setUint16(10, entries.length, true);
+  ev.setUint32(12, centralSize, true);
+  ev.setUint32(16, offset, true);
+  ev.setUint16(20, 0, true);
+
+  return new Blob([...fileParts, ...centralParts, eocd], {
+    type: "application/zip",
+  });
 }
 
 function initialsFrom(name: string): string {
@@ -234,17 +369,17 @@ function drawPortraitSlot(
   ctx.restore();
 }
 
-export async function downloadUnitCommitteePoster(
+async function renderUnitCommitteePosterCanvas(
   conference: UnitConferenceItem,
   templates?: UnitTemplateSettings,
-): Promise<void> {
+): Promise<HTMLCanvasElement | null> {
   const W = 1200;
   const H = 1500;
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext("2d");
-  if (!ctx) return;
+  if (!ctx) return null;
 
   const accent = templates?.posterAccentColor || "#056037";
   const layout = resolvePosterLayout(templates?.posterLayout);
@@ -303,23 +438,32 @@ export async function downloadUnitCommitteePoster(
     drawTextField(ctx, W, H, field, value);
   }
 
+  return canvas;
+}
+
+export async function downloadUnitCommitteePoster(
+  conference: UnitConferenceItem,
+  templates?: UnitTemplateSettings,
+): Promise<void> {
+  const canvas = await renderUnitCommitteePosterCanvas(conference, templates);
+  if (!canvas) return;
   triggerPngDownload(
     canvas,
     `${slugifyUnit(conference.unitName)}-committee-poster.png`,
   );
 }
 
-export async function downloadAffiliationCertificate(
+async function renderAffiliationCertificateCanvas(
   conference: UnitConferenceItem,
   templates?: UnitTemplateSettings,
-): Promise<void> {
+): Promise<HTMLCanvasElement | null> {
   const W = 1600;
   const H = 1131;
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext("2d");
-  if (!ctx) return;
+  if (!ctx) return null;
 
   const accent = templates?.certificateAccentColor || "#056037";
   const layout = resolveCertificateLayout(templates?.certificateLayout);
@@ -401,8 +545,79 @@ export async function downloadAffiliationCertificate(
     ctx.restore();
   }
 
+  return canvas;
+}
+
+export async function downloadAffiliationCertificate(
+  conference: UnitConferenceItem,
+  templates?: UnitTemplateSettings,
+): Promise<void> {
+  const canvas = await renderAffiliationCertificateCanvas(conference, templates);
+  if (!canvas) return;
   triggerPngDownload(
     canvas,
     `${slugifyUnit(conference.unitName)}-affiliation-certificate.png`,
+  );
+}
+
+export async function bulkDownloadUnitAssetsZip(
+  conferences: UnitConferenceItem[],
+  templates: UnitTemplateSettings | undefined,
+  kind: "certificates" | "posters" | "both",
+  zipFileName: string,
+  onProgress?: (done: number, total: number) => void,
+): Promise<void> {
+  if (conferences.length === 0) return;
+
+  const entries: { path: string; data: Uint8Array<ArrayBuffer> }[] = [];
+  const usedPaths = new Set<string>();
+  const total = conferences.length;
+
+  const uniquePath = (folder: string, base: string, suffix: string) => {
+    let candidate = `${folder}/${base}-${suffix}.png`;
+    let idx = 2;
+    while (usedPaths.has(candidate)) {
+      candidate = `${folder}/${base}-${idx}-${suffix}.png`;
+      idx++;
+    }
+    usedPaths.add(candidate);
+    return candidate;
+  };
+
+  for (let i = 0; i < conferences.length; i++) {
+    const conf = conferences[i];
+    const folder = slugifySegment(conf.constituency || "malappuram", "constituency");
+    const unitBase = slugifyUnit(conf.unitName || conf.affiliationCode || `unit-${i + 1}`);
+
+    if (kind === "certificates" || kind === "both") {
+      const certCanvas = await renderAffiliationCertificateCanvas(conf, templates);
+      if (certCanvas) {
+        const bytes = await canvasToPngBytes(certCanvas);
+        entries.push({
+          path: uniquePath(folder, unitBase, "affiliation-certificate"),
+          data: bytes,
+        });
+      }
+    }
+
+    if (kind === "posters" || kind === "both") {
+      const posterCanvas = await renderUnitCommitteePosterCanvas(conf, templates);
+      if (posterCanvas) {
+        const bytes = await canvasToPngBytes(posterCanvas);
+        entries.push({
+          path: uniquePath(folder, unitBase, "committee-poster"),
+          data: bytes,
+        });
+      }
+    }
+
+    onProgress?.(i + 1, total);
+  }
+
+  if (entries.length === 0) return;
+  const zipBlob = createStoredZipBlob(entries);
+  triggerBlobDownload(
+    zipBlob,
+    zipFileName.endsWith(".zip") ? zipFileName : `${zipFileName}.zip`,
   );
 }

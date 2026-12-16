@@ -4,7 +4,6 @@ import * as React from "react";
 import {
   Activity,
   ArrowUpRight,
-  Award,
   Calendar,
   Download,
   MapPin,
@@ -22,10 +21,7 @@ import { JoinModal } from "@/components/join-modal";
 import { EditorialPageHero } from "@/components/editorial-page-hero";
 import { ReportUnitConferenceDialog } from "@/components/report-unit-conference-dialog";
 import { UnitConferenceDetailDialog } from "@/components/unit-conference-detail-dialog";
-import {
-  downloadAffiliationCertificate,
-  downloadUnitCommitteePoster,
-} from "@/lib/unit-document-generator";
+import { downloadUnitCommitteePoster } from "@/lib/unit-document-generator";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -215,7 +211,7 @@ export function UnitsClient({
                 No unit conferences logged yet
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                Use Report Unit Conference above to submit committee details and download posters or certificates.
+                Use Report Unit Conference above to submit committee details and download the committee poster.
               </p>
             </Card>
           ) : (
@@ -283,16 +279,6 @@ export function UnitsClient({
                       >
                         <Download className="h-3 w-3" aria-hidden="true" />
                         <span>Committee Poster</span>
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="xs"
-                        onClick={() => downloadAffiliationCertificate(conf, templates)}
-                        className="h-auto rounded-full border-slate-300 px-3 py-1 font-mono text-[10px] font-semibold text-slate-700 hover:border-[#056037] hover:text-[#056037]"
-                      >
-                        <Award className="h-3 w-3" aria-hidden="true" />
-                        <span>Affiliation Certificate</span>
                       </Button>
                     </div>
                   </Card>

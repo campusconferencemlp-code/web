@@ -9,10 +9,12 @@ import {
   EyeOff,
   FileImage,
   Move,
+  Pencil,
   QrCode,
   RotateCcw,
   Type,
   Upload,
+  X,
 } from "lucide-react";
 import type {
   CertificateLayoutConfig,
@@ -154,6 +156,7 @@ export function UnitTemplateEditor({
   onCertificateUpload,
   onSubmit,
 }: UnitTemplateEditorProps) {
+  const [isEditing, setIsEditing] = React.useState(false);
   const [mode, setMode] = React.useState<Mode>("poster");
   const [selectedKind, setSelectedKind] = React.useState<"image" | "text">("image");
   const [selectedId, setSelectedId] = React.useState<string>("presidentPhoto");
@@ -194,7 +197,7 @@ export function UnitTemplateEditor({
     const ro = new ResizeObserver(update);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [mode]);
+  }, [mode, isEditing]);
 
   // Generate sample QR preview image for certificate canvas
   React.useEffect(() => {
@@ -379,39 +382,128 @@ export function UnitTemplateEditor({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-1">
+        {!isEditing ? (
           <Button
             type="button"
+            variant="outline"
             size="sm"
-            variant={mode === "poster" ? "default" : "ghost"}
-            onClick={() => setMode("poster")}
-            className={
-              mode === "poster"
-                ? "rounded-xl bg-[#056037] text-xs font-bold text-white"
-                : "rounded-xl text-xs font-semibold text-slate-600"
-            }
+            onClick={() => setIsEditing(true)}
+            className="rounded-full border-slate-300 bg-white px-4 text-xs font-bold text-[#111827] hover:border-[#056037] hover:text-[#056037]"
           >
-            <FileImage className="h-3.5 w-3.5" />
-            <span>Committee Poster (4:5)</span>
+            <Pencil className="h-3.5 w-3.5" />
+            <span>Edit Templates</span>
           </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={mode === "certificate" ? "default" : "ghost"}
-            onClick={() => setMode("certificate")}
-            className={
-              mode === "certificate"
-                ? "rounded-xl bg-[#056037] text-xs font-bold text-white"
-                : "rounded-xl text-xs font-semibold text-slate-600"
-            }
-          >
-            <QrCode className="h-3.5 w-3.5" />
-            <span>Affiliation Certificate (A4)</span>
-          </Button>
-        </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-1">
+              <Button
+                type="button"
+                size="sm"
+                variant={mode === "poster" ? "default" : "ghost"}
+                onClick={() => setMode("poster")}
+                className={
+                  mode === "poster"
+                    ? "rounded-xl bg-[#056037] text-xs font-bold text-white"
+                    : "rounded-xl text-xs font-semibold text-slate-600"
+                }
+              >
+                <FileImage className="h-3.5 w-3.5" />
+                <span>Committee Poster (4:5)</span>
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={mode === "certificate" ? "default" : "ghost"}
+                onClick={() => setMode("certificate")}
+                className={
+                  mode === "certificate"
+                    ? "rounded-xl bg-[#056037] text-xs font-bold text-white"
+                    : "rounded-xl text-xs font-semibold text-slate-600"
+                }
+              >
+                <QrCode className="h-3.5 w-3.5" />
+                <span>Affiliation Certificate (A4)</span>
+              </Button>
+            </div>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setIsEditing(false)}
+              className="rounded-full border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+            >
+              <X className="h-3.5 w-3.5" />
+              <span>Close</span>
+            </Button>
+          </div>
+        )}
       </div>
 
-      <form onSubmit={onSubmit} className="space-y-6">
+      {!isEditing ? (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+            <div className="flex h-20 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white">
+              {previewSettings.posterTemplateSrc ? (
+                <img
+                  src={previewSettings.posterTemplateSrc}
+                  alt="Committee Poster template"
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <FileImage className="h-6 w-6 text-[#056037]" />
+              )}
+            </div>
+            <div className="min-w-0 space-y-1">
+              <Badge className="bg-[#e8f4ee] px-2 py-0.5 font-mono text-[10px] font-bold text-[#056037] hover:bg-[#e8f4ee]">
+                Committee Poster (4:5)
+              </Badge>
+              <p className="truncate font-display text-sm font-bold text-[#111827]">
+                {previewSettings.posterTemplateSrc
+                  ? "Custom Template Active"
+                  : "Default Emerald Layout"}
+              </p>
+              <p className="font-mono text-[11px] text-slate-500">
+                {posterLayout.fields.filter((f) => f.visible).length} active text fields · 3 portrait boxes
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+            <div className="flex h-20 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white">
+              {previewSettings.certificateTemplateSrc ? (
+                <img
+                  src={previewSettings.certificateTemplateSrc}
+                  alt="Affiliation Certificate template"
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <QrCode className="h-6 w-6 text-[#056037]" />
+              )}
+            </div>
+            <div className="min-w-0 space-y-1">
+              <Badge className="bg-[#e8f4ee] px-2 py-0.5 font-mono text-[10px] font-bold text-[#056037] hover:bg-[#e8f4ee]">
+                Affiliation Certificate (A4)
+              </Badge>
+              <p className="truncate font-display text-sm font-bold text-[#111827]">
+                {previewSettings.certificateTemplateSrc
+                  ? "Custom Template Active"
+                  : "Default A4 Certificate Layout"}
+              </p>
+              <p className="font-mono text-[11px] text-slate-500">
+                {certificateLayout.fields.filter((f) => f.visible).length} active text fields · Auto unique QR
+              </p>
+            </div>
+          </div>
+        </div>
+      ) : (
+      <form
+        onSubmit={(e) => {
+          onSubmit(e);
+          setIsEditing(false);
+        }}
+        className="space-y-6"
+      >
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* LEFT: Interactive Drag-and-Drop Template Canvas */}
           <div className="space-y-3 lg:col-span-7">
@@ -1260,6 +1352,7 @@ export function UnitTemplateEditor({
           </div>
         </div>
       </form>
+      )}
     </Card>
   );
 }

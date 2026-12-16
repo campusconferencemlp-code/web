@@ -1,0 +1,331 @@
+"use client";
+
+import * as React from "react";
+import {
+  Calendar,
+  CalendarPlus,
+  Clock,
+  MapPin,
+  Trash2,
+} from "lucide-react";
+import type { UpcomingScheduleItem } from "@/data/msf-data";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+
+function formatIsoToReadable(isoDate: string): string {
+  const parsed = new Date(`${isoDate}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return isoDate;
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  }).format(parsed);
+}
+
+export function OrgScheduleUnitSection({
+  role,
+  scopeTitle,
+  fixedPanchayathName,
+  panchayathOptions = [],
+  scheduledUnits,
+  saving,
+  onScheduleUnit,
+  onDeleteScheduledUnit,
+}: {
+  role: "constituency" | "localbody";
+  scopeTitle: string;
+  fixedPanchayathName?: string;
+  panchayathOptions?: string[];
+  scheduledUnits: UpcomingScheduleItem[];
+  saving?: boolean;
+  onScheduleUnit: (payload: {
+    unitName: string;
+    wardNo?: string;
+    panchayath: string;
+    date: string;
+    time?: string;
+    venue: string;
+    description?: string;
+  }) => Promise<boolean>;
+  onDeleteScheduledUnit: (id: string, title: string) => Promise<void>;
+}) {
+  const [open, setOpen] = React.useState(false);
+  const [unitName, setUnitName] = React.useState("");
+  const [wardNo, setWardNo] = React.useState("");
+  const [panchayath, setPanchayath] = React.useState(
+    fixedPanchayathName || panchayathOptions[0] || "",
+  );
+  const [rawDate, setRawDate] = React.useState("");
+  const [time, setTime] = React.useState("04:00 PM");
+  const [venue, setVenue] = React.useState("");
+  const [description, setDescription] = React.useState("");
+
+  React.useEffect(() => {
+    if (fixedPanchayathName) {
+      setPanchayath(fixedPanchayathName);
+    } else if (panchayathOptions.length > 0 && !panchayath) {
+      setPanchayath(panchayathOptions[0]);
+    }
+  }, [fixedPanchayathName, panchayathOptions, panchayath]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanPanchayath = fixedPanchayathName || panchayath.trim();
+    if (!unitName.trim() || !cleanPanchayath || !rawDate.trim() || !venue.trim()) {
+      return;
+    }
+    const ok = await onScheduleUnit({
+      unitName: unitName.trim(),
+      wardNo: wardNo.trim() || undefined,
+      panchayath: cleanPanchayath,
+      date: formatIsoToReadable(rawDate.trim()),
+      time: time.trim() || undefined,
+      venue: venue.trim(),
+      description: description.trim() || undefined,
+    });
+    if (ok) {
+      setUnitName("");
+      setWardNo("");
+      setRawDate("");
+      setVenue("");
+      setDescription("");
+      setOpen(false);
+    }
+  };
+
+  return (
+    <Card className="gap-4 rounded-2xl border-slate-200 bg-white p-4 shadow-none sm:rounded-3xl sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="font-display text-lg font-bold text-[#111827] sm:text-xl">
+            Scheduled Unit Conferences ({scheduledUnits.length})
+          </h2>
+          <p className="text-xs text-slate-500">
+            Upcoming unit conferences scheduled under {scopeTitle} appear live on the Home page.
+          </p>
+        </div>
+
+        <Button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="h-auto rounded-full bg-[#056037] px-4 py-2 text-xs font-bold text-white hover:bg-[#0a7f4b]"
+        >
+          <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Schedule an Unit</span>
+        </Button>
+      </div>
+
+      {scheduledUnits.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-slate-200 py-8 text-center text-xs text-slate-500">
+          No upcoming unit conferences scheduled yet. Click &ldquo;Schedule an Unit&rdquo; to announce one.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          {scheduledUnits.map((item) => (
+            <div
+              key={item.id}
+              className="flex items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5"
+            >
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Badge className="rounded-full bg-amber-100 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-900 hover:bg-amber-100">
+                    Unit Conference
+                  </Badge>
+                  <span className="inline-flex items-center gap-1 font-mono text-[10.5px] font-semibold text-[#056037]">
+                    <Calendar className="h-3 w-3" aria-hidden="true" />
+                    {item.date}
+                  </span>
+                  {item.time && (
+                    <span className="inline-flex items-center gap-1 font-mono text-[10.5px] text-slate-500">
+                      <Clock className="h-3 w-3" aria-hidden="true" />
+                      {item.time}
+                    </span>
+                  )}
+                </div>
+
+                <p className="truncate font-display text-sm font-bold text-[#111827]">
+                  {item.title}
+                </p>
+
+                <p className="truncate text-xs text-slate-600">
+                  <span className="inline-flex items-center gap-1">
+                    <MapPin className="h-3 w-3 text-[#056037]" aria-hidden="true" />
+                    {item.venue}
+                  </span>
+                  {item.panchayath ? ` · ${item.panchayath}` : ""}
+                  {item.wardNo ? ` (Ward ${item.wardNo})` : ""}
+                </p>
+              </div>
+
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                disabled={saving}
+                aria-label={`Remove scheduled unit ${item.title}`}
+                onClick={() => onDeleteScheduledUnit(item.id, item.title)}
+                className="shrink-0 rounded-full text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="w-[calc(100%-2rem)] max-w-md rounded-3xl border-slate-200 bg-white p-6 text-[#111827]">
+          <DialogHeader>
+            <DialogTitle className="font-display text-xl font-bold">
+              Schedule an Unit Conference
+            </DialogTitle>
+          </DialogHeader>
+
+          <form onSubmit={handleSubmit} className="space-y-3.5 pt-1">
+            <div>
+              <Label className="text-xs font-bold">Unit / Ward Name *</Label>
+              <Input
+                type="text"
+                required
+                value={unitName}
+                onChange={(e) => setUnitName(e.target.value)}
+                placeholder="e.g. Nirapp Unit Conference"
+                className="mt-1 h-auto rounded-xl border-slate-300 px-3.5 py-2 text-sm"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {role === "constituency" ? (
+                <div>
+                  <Label className="text-xs font-bold">
+                    Panchayath / Municipality *
+                  </Label>
+                  {panchayathOptions.length > 0 ? (
+                    <select
+                      required
+                      value={panchayath}
+                      onChange={(e) => setPanchayath(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold"
+                    >
+                      {panchayathOptions.map((name) => (
+                        <option key={name} value={name}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <Input
+                      type="text"
+                      required
+                      value={panchayath}
+                      onChange={(e) => setPanchayath(e.target.value)}
+                      placeholder="Local body name"
+                      className="mt-1 h-auto rounded-xl border-slate-300 px-3 py-2 text-xs"
+                    />
+                  )}
+                </div>
+              ) : (
+                <div>
+                  <Label className="text-xs font-bold">Local Body</Label>
+                  <Input
+                    type="text"
+                    readOnly
+                    value={fixedPanchayathName || ""}
+                    className="mt-1 h-auto rounded-xl border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600"
+                  />
+                </div>
+              )}
+
+              <div>
+                <Label className="text-xs font-bold">Ward No. (Optional)</Label>
+                <Input
+                  type="text"
+                  value={wardNo}
+                  onChange={(e) => setWardNo(e.target.value)}
+                  placeholder="e.g. 12"
+                  className="mt-1 h-auto rounded-xl border-slate-300 px-3 py-2 text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label className="text-xs font-bold">Date *</Label>
+                <Input
+                  type="date"
+                  required
+                  value={rawDate}
+                  onChange={(e) => setRawDate(e.target.value)}
+                  className="mt-1 h-auto rounded-xl border-slate-300 px-3 py-2 text-xs"
+                />
+              </div>
+              <div>
+                <Label className="text-xs font-bold">Time (Optional)</Label>
+                <Input
+                  type="text"
+                  value={time}
+                  onChange={(e) => setTime(e.target.value)}
+                  placeholder="04:00 PM"
+                  className="mt-1 h-auto rounded-xl border-slate-300 px-3 py-2 text-xs"
+                />
+              </div>
+            </div>
+
+            <div>
+              <Label className="text-xs font-bold">Venue / Hall *</Label>
+              <Input
+                type="text"
+                required
+                value={venue}
+                onChange={(e) => setVenue(e.target.value)}
+                placeholder="e.g. League House Hall, Valanchery"
+                className="mt-1 h-auto rounded-xl border-slate-300 px-3.5 py-2 text-sm"
+              />
+            </div>
+
+            <div>
+              <Label className="text-xs font-bold">
+                Short Note (Optional)
+              </Label>
+              <Textarea
+                rows={2}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Chief guest or programme note..."
+                className="mt-1 rounded-xl border-slate-300 px-3.5 py-2 text-xs"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setOpen(false)}
+                className="rounded-full text-xs font-semibold"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={saving}
+                className="rounded-full bg-[#056037] px-5 text-xs font-bold text-white hover:bg-[#0a7f4b]"
+              >
+                {saving ? "Scheduling..." : "Publish Schedule"}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </Card>
+  );
+}

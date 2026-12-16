@@ -159,11 +159,11 @@ export function SiteFooter() {
               <Link href="/gallery" className="transition hover:text-white">
                 Gallery
               </Link>
+              <Link href="/campaigns" className="transition hover:text-white">
+                Campaigns
+              </Link>
               <Link href="/units" className="transition hover:text-white">
                 Units
-              </Link>
-              <Link href="/circulars" className="transition hover:text-white">
-                Circulars
               </Link>
               <a
                 href={INSTAGRAM_URL}

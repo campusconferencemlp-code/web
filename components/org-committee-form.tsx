@@ -10,13 +10,19 @@ import {
   Droplet,
   KeyRound,
   Mail,
+  MapPin,
   Pencil,
   Phone,
   Plus,
+  ShieldCheck,
   Trash2,
   UserPlus,
 } from "lucide-react";
-import type { BloodGroup } from "@/data/msf-data";
+import {
+  HIGHER_COMMITTEE_POSITIONS,
+  type BloodGroup,
+  type WorkingCommitteeNomineeInput,
+} from "@/data/msf-data";
 import type {
   GeneratedCredentialRow,
   OrgCommitteeData,
@@ -45,6 +51,8 @@ export interface OfficerDraft {
   phone: string;
   email: string;
   bloodGroup: BloodGroup | "";
+  panchayath?: string;
+  unitName: string;
   photoSrc?: string;
   photoDataUrl?: string;
 }
@@ -53,6 +61,17 @@ export interface SecondaryOfficerDraft {
   name: string;
   phone: string;
   bloodGroup: BloodGroup | "";
+  panchayath?: string;
+  unitName: string;
+}
+
+export interface DistrictWorkingNomineeDraft {
+  name: string;
+  phone: string;
+  bloodGroup: BloodGroup | "";
+  panchayath: string;
+  unitName: string;
+  position: string;
 }
 
 export interface CommitteeFormSubmitPayload {
@@ -61,6 +80,7 @@ export interface CommitteeFormSubmitPayload {
   treasurer: OfficerDraft;
   vicePresidents: SecondaryOfficerDraft[];
   jointSecretaries: SecondaryOfficerDraft[];
+  districtWorkingMembers?: DistrictWorkingNomineeDraft[];
 }
 
 interface OrgCommitteeFormProps {
@@ -69,6 +89,11 @@ interface OrgCommitteeFormProps {
   initialCommittee?: OrgCommitteeData;
   submitLabel?: string;
   saving?: boolean;
+  showUnitField?: boolean;
+  fixedPanchayathName?: string;
+  panchayathOptions?: string[];
+  unitSuggestions?: string[];
+  showDistrictWorkingMembers?: boolean;
   onCancel?: () => void;
   onSubmit: (payload: CommitteeFormSubmitPayload) => Promise<void> | void;
 }
@@ -79,6 +104,8 @@ function emptyOfficer(): OfficerDraft {
     phone: "",
     email: "",
     bloodGroup: "",
+    panchayath: "",
+    unitName: "",
     photoSrc: undefined,
     photoDataUrl: undefined,
   };
@@ -93,6 +120,8 @@ function toInitialOfficer(
     phone: src.phone || "",
     email: src.email || "",
     bloodGroup: src.bloodGroup || "",
+    panchayath: src.panchayath || "",
+    unitName: src.unitName || "",
     photoSrc: src.photoSrc,
     photoDataUrl: undefined,
   };
@@ -102,12 +131,30 @@ function toSecondaryList(
   list?: OrgCommitteeData["vicePresidents"],
 ): SecondaryOfficerDraft[] {
   if (!list || list.length === 0) {
-    return [{ name: "", phone: "", bloodGroup: "" }];
+    return [{ name: "", phone: "", bloodGroup: "", panchayath: "", unitName: "" }];
   }
   return list.map((m) => ({
     name: m.name || "",
     phone: m.phone || "",
     bloodGroup: m.bloodGroup || "",
+    panchayath: m.panchayath || "",
+    unitName: m.unitName || "",
+  }));
+}
+
+function toWorkingNomineeList(
+  list?: WorkingCommitteeNomineeInput[],
+): DistrictWorkingNomineeDraft[] {
+  if (!list || list.length === 0) {
+    return [];
+  }
+  return list.map((m) => ({
+    name: m.name || "",
+    phone: m.phone || "",
+    bloodGroup: (m.bloodGroup || "") as BloodGroup | "",
+    panchayath: m.panchayath || "",
+    unitName: m.unitName || "",
+    position: m.position || HIGHER_COMMITTEE_POSITIONS[0],
   }));
 }
 
@@ -208,9 +255,16 @@ export function OrgCommitteeForm({
   initialCommittee,
   submitLabel = "Save Committee Details",
   saving = false,
+  showUnitField = true,
+  fixedPanchayathName,
+  panchayathOptions = [],
+  unitSuggestions = [],
+  showDistrictWorkingMembers = false,
   onCancel,
   onSubmit,
 }: OrgCommitteeFormProps) {
+  const panDatalistId = React.useId();
+  const unitDatalistId = React.useId();
   const [president, setPresident] = React.useState<OfficerDraft>(() =>
     toInitialOfficer(initialCommittee?.president),
   );
@@ -227,6 +281,9 @@ export function OrgCommitteeForm({
   const [jointSecretaries, setJointSecretaries] = React.useState<
     SecondaryOfficerDraft[]
   >(() => toSecondaryList(initialCommittee?.jointSecretaries));
+  const [districtWorkingMembers, setDistrictWorkingMembers] = React.useState<
+    DistrictWorkingNomineeDraft[]
+  >(() => toWorkingNomineeList(initialCommittee?.districtWorkingMembers));
   const [localError, setLocalError] = React.useState("");
 
   React.useEffect(() => {
@@ -236,6 +293,9 @@ export function OrgCommitteeForm({
     setTreasurer(toInitialOfficer(initialCommittee.treasurer));
     setVicePresidents(toSecondaryList(initialCommittee.vicePresidents));
     setJointSecretaries(toSecondaryList(initialCommittee.jointSecretaries));
+    setDistrictWorkingMembers(
+      toWorkingNomineeList(initialCommittee.districtWorkingMembers),
+    );
   }, [initialCommittee]);
 
   async function handleFormSubmit(e: React.FormEvent) {
@@ -258,12 +318,36 @@ export function OrgCommitteeForm({
       }
     }
 
+    const activeNominees = districtWorkingMembers.filter(
+      (m) => m.name.trim().length > 0,
+    );
+    for (const nominee of activeNominees) {
+      if (!nominee.unitName.trim()) {
+        setLocalError(
+          `Please enter the Unit Name for ${nominee.name.trim()} (${nominee.position}).`,
+        );
+        return;
+      }
+    }
+
+    const applyFixedPan = <T extends { panchayath?: string }>(item: T): T =>
+      fixedPanchayathName
+        ? { ...item, panchayath: fixedPanchayathName }
+        : item;
+
     await onSubmit({
-      president,
-      generalSecretary,
-      treasurer,
-      vicePresidents: vicePresidents.filter((v) => v.name.trim().length > 0),
-      jointSecretaries: jointSecretaries.filter((j) => j.name.trim().length > 0),
+      president: applyFixedPan(president),
+      generalSecretary: applyFixedPan(generalSecretary),
+      treasurer: applyFixedPan(treasurer),
+      vicePresidents: vicePresidents
+        .filter((v) => v.name.trim().length > 0)
+        .map(applyFixedPan),
+      jointSecretaries: jointSecretaries
+        .filter((j) => j.name.trim().length > 0)
+        .map(applyFixedPan),
+      districtWorkingMembers: showDistrictWorkingMembers
+        ? activeNominees
+        : undefined,
     });
   }
 
@@ -313,6 +397,21 @@ export function OrgCommitteeForm({
           <p className="mt-1 text-xs text-slate-500">{subtitle}</p>
         )}
       </div>
+
+      {panchayathOptions.length > 0 && (
+        <datalist id={panDatalistId}>
+          {panchayathOptions.map((pan) => (
+            <option key={pan} value={pan} />
+          ))}
+        </datalist>
+      )}
+      {unitSuggestions.length > 0 && (
+        <datalist id={unitDatalistId}>
+          {unitSuggestions.map((unit) => (
+            <option key={unit} value={unit} />
+          ))}
+        </datalist>
+      )}
 
       {localError && (
         <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800">
@@ -414,6 +513,51 @@ export function OrgCommitteeForm({
                   className="h-auto rounded-xl border-slate-300 bg-white px-3 py-2 text-xs"
                 />
               </div>
+
+              {showUnitField && (
+                <div
+                  className={`grid gap-2 ${fixedPanchayathName ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-2"}`}
+                >
+                  {!fixedPanchayathName && (
+                    <div>
+                      <Label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                        Panchayath / Municipality
+                      </Label>
+                      <Input
+                        type="text"
+                        list={panchayathOptions.length > 0 ? panDatalistId : undefined}
+                        value={slot.value.panchayath || ""}
+                        onChange={(e) =>
+                          slot.setValue((prev) => ({
+                            ...prev,
+                            panchayath: e.target.value,
+                          }))
+                        }
+                        placeholder="Local body name"
+                        className="h-auto rounded-xl border-slate-300 bg-white px-3 py-2 text-xs"
+                      />
+                    </div>
+                  )}
+                  <div>
+                    <Label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                      Unit Name
+                    </Label>
+                    <Input
+                      type="text"
+                      list={unitSuggestions.length > 0 ? unitDatalistId : undefined}
+                      value={slot.value.unitName}
+                      onChange={(e) =>
+                        slot.setValue((prev) => ({
+                          ...prev,
+                          unitName: e.target.value,
+                        }))
+                      }
+                      placeholder="Home / Campus unit name"
+                      className="h-auto rounded-xl border-slate-300 bg-white px-3 py-2 text-xs"
+                    />
+                  </div>
+                </div>
+              )}
             </div>
           </Card>
         ))}
@@ -440,7 +584,13 @@ export function OrgCommitteeForm({
                 onClick={() =>
                   group.setItems((prev) => [
                     ...prev,
-                    { name: "", phone: "", bloodGroup: "" },
+                    {
+                      name: "",
+                      phone: "",
+                      bloodGroup: "",
+                      panchayath: fixedPanchayathName || "",
+                      unitName: "",
+                    },
                   ])
                 }
                 className="rounded-full"
@@ -454,81 +604,304 @@ export function OrgCommitteeForm({
               {group.items.map((item, idx) => (
                 <div
                   key={idx}
-                  className="grid grid-cols-12 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 sm:p-2"
+                  className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-2.5"
                 >
-                  <Input
-                    type="text"
-                    value={item.name}
-                    onChange={(e) =>
-                      group.setItems((prev) =>
-                        prev.map((row, rIdx) =>
-                          rIdx === idx ? { ...row, name: e.target.value } : row,
-                        ),
-                      )
-                    }
-                    placeholder={`${group.noun} ${idx + 1} name`}
-                    className="col-span-12 h-auto rounded-lg border-slate-300 bg-white px-2.5 py-2 text-xs sm:col-span-5 sm:py-1.5"
-                  />
-                  <Input
-                    type="tel"
-                    value={item.phone}
-                    onChange={(e) =>
-                      group.setItems((prev) =>
-                        prev.map((row, rIdx) =>
-                          rIdx === idx ? { ...row, phone: e.target.value } : row,
-                        ),
-                      )
-                    }
-                    placeholder="Phone (optional)"
-                    className="col-span-6 h-auto rounded-lg border-slate-300 bg-white px-2.5 py-2 text-xs sm:col-span-4 sm:py-1.5"
-                  />
-                  <select
-                    value={item.bloodGroup}
-                    onChange={(e) =>
-                      group.setItems((prev) =>
-                        prev.map((row, rIdx) =>
-                          rIdx === idx
-                            ? {
-                                ...row,
-                                bloodGroup: e.target.value as BloodGroup | "",
-                              }
-                            : row,
-                        ),
-                      )
-                    }
-                    className="col-span-4 rounded-lg border border-slate-300 bg-white px-1.5 py-2 text-[11px] sm:col-span-2 sm:py-1.5"
-                    title="Blood Group (optional)"
-                  >
-                    <option value="">Blood</option>
-                    {BLOOD_GROUPS.map((bg) => (
-                      <option key={bg} value={bg}>
-                        {bg}
-                      </option>
-                    ))}
-                  </select>
-                  <div className="col-span-2 flex justify-end sm:col-span-1">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-xs"
-                      disabled={group.items.length <= 1}
-                      onClick={() =>
+                  <div className="grid grid-cols-12 items-center gap-2">
+                    <Input
+                      type="text"
+                      value={item.name}
+                      onChange={(e) =>
                         group.setItems((prev) =>
-                          prev.filter((_, rIdx) => rIdx !== idx),
+                          prev.map((row, rIdx) =>
+                            rIdx === idx ? { ...row, name: e.target.value } : row,
+                          ),
                         )
                       }
-                      className="text-slate-400 hover:text-rose-600"
-                      aria-label="Remove row"
+                      placeholder={`${group.noun} ${idx + 1} name`}
+                      className="col-span-12 h-auto rounded-lg border-slate-300 bg-white px-2.5 py-2 text-xs sm:col-span-5 sm:py-1.5"
+                    />
+                    <Input
+                      type="tel"
+                      value={item.phone}
+                      onChange={(e) =>
+                        group.setItems((prev) =>
+                          prev.map((row, rIdx) =>
+                            rIdx === idx ? { ...row, phone: e.target.value } : row,
+                          ),
+                        )
+                      }
+                      placeholder="Phone (optional)"
+                      className="col-span-6 h-auto rounded-lg border-slate-300 bg-white px-2.5 py-2 text-xs sm:col-span-4 sm:py-1.5"
+                    />
+                    <select
+                      value={item.bloodGroup}
+                      onChange={(e) =>
+                        group.setItems((prev) =>
+                          prev.map((row, rIdx) =>
+                            rIdx === idx
+                              ? {
+                                  ...row,
+                                  bloodGroup: e.target.value as BloodGroup | "",
+                                }
+                              : row,
+                          ),
+                        )
+                      }
+                      className="col-span-4 rounded-lg border border-slate-300 bg-white px-1.5 py-2 text-[11px] sm:col-span-2 sm:py-1.5"
+                      title="Blood Group (optional)"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
+                      <option value="">Blood</option>
+                      {BLOOD_GROUPS.map((bg) => (
+                        <option key={bg} value={bg}>
+                          {bg}
+                        </option>
+                      ))}
+                    </select>
+                    <div className="col-span-2 flex justify-end sm:col-span-1">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
+                        disabled={group.items.length <= 1}
+                        onClick={() =>
+                          group.setItems((prev) =>
+                            prev.filter((_, rIdx) => rIdx !== idx),
+                          )
+                        }
+                        className="text-slate-400 hover:text-rose-600"
+                        aria-label="Remove row"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
                   </div>
+                  {showUnitField && (
+                    <div
+                      className={`grid gap-2 ${fixedPanchayathName ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-2"}`}
+                    >
+                      {!fixedPanchayathName && (
+                        <Input
+                          type="text"
+                          list={panchayathOptions.length > 0 ? panDatalistId : undefined}
+                          value={item.panchayath || ""}
+                          onChange={(e) =>
+                            group.setItems((prev) =>
+                              prev.map((row, rIdx) =>
+                                rIdx === idx
+                                  ? { ...row, panchayath: e.target.value }
+                                  : row,
+                              ),
+                            )
+                          }
+                          placeholder="Panchayath / Municipality (optional)"
+                          className="h-auto rounded-lg border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                        />
+                      )}
+                      <Input
+                        type="text"
+                        list={unitSuggestions.length > 0 ? unitDatalistId : undefined}
+                        value={item.unitName}
+                        onChange={(e) =>
+                          group.setItems((prev) =>
+                            prev.map((row, rIdx) =>
+                              rIdx === idx
+                                ? { ...row, unitName: e.target.value }
+                                : row,
+                            ),
+                          )
+                        }
+                        placeholder="Unit name (auto-listed under constituency & local body)"
+                        className="h-auto rounded-lg border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
           </Card>
         ))}
       </div>
+
+      {/* District Working Committee & Higher Position Members from this Constituency */}
+      {showDistrictWorkingMembers && (
+        <Card className="gap-3.5 rounded-2xl border-emerald-200/80 bg-emerald-50/35 p-4 shadow-none sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-0.5">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 text-[#056037]" />
+                <h3 className="font-display text-base font-bold text-[#111827]">
+                  District Working Committee &amp; Higher Committee Members
+                </h3>
+              </div>
+              <p className="text-xs text-slate-600">
+                List members from this constituency serving in District Working Committee, State Committee, Sub-committees, or Wings along with their Unit Name.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              onClick={() =>
+                setDistrictWorkingMembers((prev) => [
+                  ...prev,
+                  {
+                    name: "",
+                    phone: "",
+                    bloodGroup: "",
+                    panchayath: "",
+                    unitName: "",
+                    position: HIGHER_COMMITTEE_POSITIONS[0],
+                  },
+                ])
+              }
+              className="rounded-full border-emerald-300 bg-white font-semibold text-[#056037] hover:bg-emerald-50"
+            >
+              <Plus className="h-3 w-3" />
+              <span>Add Working / State Member</span>
+            </Button>
+          </div>
+
+          {districtWorkingMembers.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-emerald-200 bg-white/70 px-4 py-5 text-center text-xs text-slate-500">
+              No District Working Committee or higher position members added yet. Click &ldquo;Add Working / State Member&rdquo; if applicable.
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {districtWorkingMembers.map((nom, idx) => (
+                <div
+                  key={idx}
+                  className="space-y-2 rounded-xl border border-emerald-200/70 bg-white p-3"
+                >
+                  <div className="grid grid-cols-12 items-center gap-2">
+                    <Input
+                      type="text"
+                      value={nom.name}
+                      onChange={(e) =>
+                        setDistrictWorkingMembers((prev) =>
+                          prev.map((row, rIdx) =>
+                            rIdx === idx ? { ...row, name: e.target.value } : row,
+                          ),
+                        )
+                      }
+                      placeholder="Member Full Name *"
+                      className="col-span-12 h-auto rounded-lg border-slate-300 px-2.5 py-2 text-xs sm:col-span-4"
+                    />
+                    <select
+                      value={nom.position}
+                      onChange={(e) =>
+                        setDistrictWorkingMembers((prev) =>
+                          prev.map((row, rIdx) =>
+                            rIdx === idx
+                              ? { ...row, position: e.target.value }
+                              : row,
+                          ),
+                        )
+                      }
+                      aria-label="Committee position"
+                      className="col-span-10 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-medium text-[#111827] sm:col-span-4"
+                    >
+                      {HIGHER_COMMITTEE_POSITIONS.map((pos) => (
+                        <option key={pos} value={pos}>
+                          {pos}
+                        </option>
+                      ))}
+                    </select>
+                    <Input
+                      type="tel"
+                      value={nom.phone}
+                      onChange={(e) =>
+                        setDistrictWorkingMembers((prev) =>
+                          prev.map((row, rIdx) =>
+                            rIdx === idx ? { ...row, phone: e.target.value } : row,
+                          ),
+                        )
+                      }
+                      placeholder="Phone (optional)"
+                      className="col-span-6 h-auto rounded-lg border-slate-300 px-2.5 py-2 text-xs sm:col-span-3"
+                    />
+                    <div className="col-span-2 flex justify-end sm:col-span-1">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
+                        onClick={() =>
+                          setDistrictWorkingMembers((prev) =>
+                            prev.filter((_, rIdx) => rIdx !== idx),
+                          )
+                        }
+                        className="text-slate-400 hover:text-rose-600"
+                        aria-label="Remove working committee member"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-12 gap-2">
+                    <Input
+                      type="text"
+                      list={panchayathOptions.length > 0 ? panDatalistId : undefined}
+                      value={nom.panchayath}
+                      onChange={(e) =>
+                        setDistrictWorkingMembers((prev) =>
+                          prev.map((row, rIdx) =>
+                            rIdx === idx
+                              ? { ...row, panchayath: e.target.value }
+                              : row,
+                          ),
+                        )
+                      }
+                      placeholder="Panchayath / Municipality"
+                      className="col-span-12 h-auto rounded-lg border-slate-300 px-2.5 py-1.5 text-xs sm:col-span-5"
+                    />
+                    <Input
+                      type="text"
+                      required={nom.name.trim().length > 0}
+                      list={unitSuggestions.length > 0 ? unitDatalistId : undefined}
+                      value={nom.unitName}
+                      onChange={(e) =>
+                        setDistrictWorkingMembers((prev) =>
+                          prev.map((row, rIdx) =>
+                            rIdx === idx
+                              ? { ...row, unitName: e.target.value }
+                              : row,
+                          ),
+                        )
+                      }
+                      placeholder="Unit Name * (required)"
+                      className="col-span-8 h-auto rounded-lg border-slate-300 px-2.5 py-1.5 text-xs sm:col-span-5"
+                    />
+                    <select
+                      value={nom.bloodGroup}
+                      onChange={(e) =>
+                        setDistrictWorkingMembers((prev) =>
+                          prev.map((row, rIdx) =>
+                            rIdx === idx
+                              ? {
+                                  ...row,
+                                  bloodGroup: e.target.value as BloodGroup | "",
+                                }
+                              : row,
+                          ),
+                        )
+                      }
+                      className="col-span-4 rounded-lg border border-slate-300 bg-white px-1.5 py-1.5 text-[11px] sm:col-span-2"
+                      title="Blood Group (optional)"
+                    >
+                      <option value="">Blood</option>
+                      {BLOOD_GROUPS.map((bg) => (
+                        <option key={bg} value={bg}>
+                          {bg}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      )}
 
       <div className="flex flex-wrap items-center justify-end gap-2.5">
         {onCancel && (
@@ -662,6 +1035,15 @@ export function OrgCommitteeViewer({
                       <span className="truncate">{slot.member.email}</span>
                     </a>
                   )}
+                  {slot.member?.unitName && (
+                    <p className="inline-flex items-center gap-1 font-mono text-[10.5px] text-slate-500">
+                      <MapPin className="h-3 w-3 shrink-0 text-[#056037]" />
+                      <span className="truncate">
+                        {slot.member.unitName}
+                        {slot.member.panchayath ? ` · ${slot.member.panchayath}` : ""}
+                      </span>
+                    </p>
+                  )}
                 </div>
               </Card>
             ))}
@@ -697,9 +1079,11 @@ export function OrgCommitteeViewer({
                           <p className="truncate font-semibold text-[#111827]">
                             {m.name}
                           </p>
-                          {m.phone && (
-                            <p className="font-mono text-[11px] text-slate-500">
-                              {m.phone}
+                          {(m.unitName || m.phone) && (
+                            <p className="truncate font-mono text-[11px] text-slate-500">
+                              {[m.unitName, m.panchayath, m.phone]
+                                .filter(Boolean)
+                                .join(" · ")}
                             </p>
                           )}
                         </div>
@@ -715,6 +1099,49 @@ export function OrgCommitteeViewer({
               </Card>
             ))}
           </div>
+
+          {(committee.districtWorkingMembers?.length ?? 0) > 0 && (
+            <Card className="gap-3 rounded-2xl border-emerald-200/70 bg-emerald-50/30 p-4 shadow-none">
+              <div className="flex items-center justify-between">
+                <h3 className="inline-flex items-center gap-1.5 font-display text-sm font-bold text-[#111827] sm:text-base">
+                  <ShieldCheck className="h-4 w-4 text-[#056037]" />
+                  <span>
+                    District Working Committee &amp; Higher Committee Members
+                  </span>
+                </h3>
+                <Badge className="bg-[#056037] font-mono text-[10px] text-white hover:bg-[#056037]">
+                  {committee.districtWorkingMembers!.length}
+                </Badge>
+              </div>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {committee.districtWorkingMembers!.map((nom, idx) => (
+                  <div
+                    key={`${nom.name}-${idx}`}
+                    className="flex items-start justify-between gap-2 rounded-xl border border-emerald-200/80 bg-white p-3 text-xs"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <Badge className="bg-emerald-50 px-2 py-0.5 font-mono text-[9.5px] font-bold text-[#056037] hover:bg-emerald-50">
+                        {nom.position}
+                      </Badge>
+                      <p className="truncate font-semibold text-[#111827]">
+                        {nom.name}
+                      </p>
+                      <p className="truncate font-mono text-[11px] text-slate-500">
+                        Unit: {nom.unitName}
+                        {nom.panchayath ? ` · ${nom.panchayath}` : ""}
+                        {nom.phone ? ` · ${nom.phone}` : ""}
+                      </p>
+                    </div>
+                    {nom.bloodGroup ? (
+                      <Badge className="shrink-0 bg-rose-100 px-1.5 py-0 font-mono text-[10px] font-bold text-rose-700 hover:bg-rose-100">
+                        {nom.bloodGroup}
+                      </Badge>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
         </>
       )}
     </div>
