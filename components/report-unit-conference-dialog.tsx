@@ -658,7 +658,7 @@ export function ReportUnitConferenceDialog({
                     value={unitNameMl}
                     onChange={(e) => setUnitNameMl(e.target.value)}
                     placeholder="e.g., നിരപ്പ് യൂണിറ്റ്"
-                    className="mt-1 h-auto rounded-xl border-slate-200 px-3.5 py-2.5 text-sm"
+                    className="font-anek mt-1 h-auto rounded-xl border-slate-200 px-3.5 py-2.5 text-sm"
                   />
                 </div>
 

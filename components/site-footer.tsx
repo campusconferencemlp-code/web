@@ -72,14 +72,6 @@ export function SiteFooter() {
 
               <Separator className="my-7 bg-white/25" />
 
-              <p className="font-display text-2xl leading-snug font-bold tracking-tight text-white sm:text-[1.7rem]">
-                Unit Campaign 2026
-                <br />
-                Down Hill, Malappuram
-              </p>
-
-              <Separator className="my-7 bg-white/25" />
-
               <Button
                 type="button"
                 variant="outline"
@@ -105,35 +97,35 @@ export function SiteFooter() {
 
                 <p className="font-mono text-sm tracking-wide sm:text-base">
                   <a
-                    href="tel:+919847021001"
+                    href="tel:+919995811216"
                     className="transition hover:text-[#f5cf00]"
                   >
-                    +91 98470 21001
+                    +91 99958 11216
                   </a>
                   {", "}
                   <a
-                    href="tel:+919847021002"
+                    href="tel:+917736365843"
                     className="transition hover:text-[#f5cf00]"
                   >
-                    +91 98470 21002
+                    +91 77363 65843
                   </a>
                 </p>
 
                 <div className="space-y-1.5">
                   <p className="font-mono text-sm tracking-wide sm:text-base">
                     <a
-                      href="tel:+919847021003"
+                      href="tel:+918086163992"
                       className="transition hover:text-[#f5cf00]"
                     >
-                      +91 98470 21003
+                      +91 80861 63992
                     </a>
                   </p>
                   <p>
                     <a
-                      href="mailto:office@msfmalappuram.org"
+                      href="mailto:office@msfmalappuramdc.in"
                       className="transition hover:text-[#f5cf00]"
                     >
-                      office@msfmalappuram.org
+                      office@msfmalappuramdc.in
                     </a>
                   </p>
                 </div>

@@ -74,10 +74,10 @@
 }
 
 @theme inline {
-  --font-display: "Gilroy", "Product Sans", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-sans: "Gilroy", "Product Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-serif: "Gilroy", Georgia, serif;
-  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-display: "Gilroy", "Anek Malayalam", "Product Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: "Gilroy", "Anek Malayalam", "Product Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-serif: "Gilroy", "Anek Malayalam", Georgia, serif;
+  --font-mono: "JetBrains Mono Variable", "Anek Malayalam", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -123,11 +123,11 @@ h3,
 }
 
 .font-vaaka {
-  font-family: "TA-Vaaka", var(--font-display), sans-serif;
+  font-family: "TA-Vaaka", "Anek Malayalam", var(--font-display), sans-serif;
 }
 
 .font-mizhav {
-  font-family: "TA-Mizhav", var(--font-display), sans-serif;
+  font-family: "TA-Mizhav", "Anek Malayalam", var(--font-display), sans-serif;
 }
 
 .font-anek {
@@ -322,19 +322,19 @@ dialog::backdrop {
 /* District Feed scrollytelling: Row 1 glides right, Row 2 glides left */
 @keyframes feed-glide-right {
   from {
-    transform: translate3d(-18%, 0, 0);
+    transform: translate3d(-19%, 0, 0);
   }
   to {
-    transform: translate3d(-2%, 0, 0);
+    transform: translate3d(-1%, 0, 0);
   }
 }
 
 @keyframes feed-glide-left {
   from {
-    transform: translate3d(-2%, 0, 0);
+    transform: translate3d(-1%, 0, 0);
   }
   to {
-    transform: translate3d(-18%, 0, 0);
+    transform: translate3d(-19%, 0, 0);
   }
 }
 
@@ -359,11 +359,11 @@ dialog::backdrop {
 
   /* Fallback for browsers without CSS scroll-driven animations */
   .feed-scrolly-fallback .feed-row-right {
-    transform: translate3d(calc(-18% + var(--feed-progress, 0.5) * 16%), 0, 0);
+    transform: translate3d(calc(-19% + var(--feed-progress, 0.5) * 18%), 0, 0);
   }
 
   .feed-scrolly-fallback .feed-row-left {
-    transform: translate3d(calc(-2% - var(--feed-progress, 0.5) * 16%), 0, 0);
+    transform: translate3d(calc(-1% - var(--feed-progress, 0.5) * 18%), 0, 0);
   }
 }
 

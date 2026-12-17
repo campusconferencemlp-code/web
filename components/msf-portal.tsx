@@ -530,7 +530,7 @@ export function MsfPortal({
               </div>
 
               {/* District Committee Malayalam Subheading */}
-              <p className="mt-4 font-display text-xl leading-[1.28] font-extrabold tracking-[-0.02em] text-[var(--ink-primary)] sm:text-2xl lg:text-[1.75rem]">
+              <p className="font-anek mt-4 text-xl leading-[1.28] font-normal tracking-[-0.02em] text-[var(--ink-primary)] sm:text-2xl lg:text-[1.75rem]">
                 msf മലപ്പുറം ജില്ലാ കമ്മിറ്റി
               </p>
 
@@ -624,7 +624,7 @@ export function MsfPortal({
             <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 md:flex-row md:items-center">
               <div>
                 <p className="font-display text-4xl leading-none font-extrabold tracking-tight sm:text-5xl">
-                  നിറം
+                  <span className="font-anek font-normal">നിറം</span>
                 </p>
                 <p className="mt-1 text-xs font-bold">
                   District Unit Conference

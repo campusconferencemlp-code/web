@@ -239,7 +239,7 @@ export function CommitteeClient({
         <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-8 sm:gap-12 lg:grid-cols-12">
           <div className="lg:col-span-6">
             <h1 className="font-vaaka text-[2.6rem] leading-[1.12] font-normal tracking-normal text-[#141414] sm:text-6xl lg:text-[4.75rem]">
-              <span className="block font-serif font-bold normal-case lowercase">msf</span>
+              <span className="block font-sans font-semibold normal-case lowercase">msf</span>
               <span className="block">മലപ്പുറം</span>
               <span className="block text-[#056037]">ജില്ലാ കമ്മിറ്റി</span>
             </h1>
