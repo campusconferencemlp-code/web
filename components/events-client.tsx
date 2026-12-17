@@ -4,7 +4,6 @@ import * as React from "react";
 import {
   Calendar,
   CheckCircle2,
-  Download,
   FileText,
   Images,
   MapPin,
@@ -12,7 +11,6 @@ import {
   X,
 } from "lucide-react";
 import type { EventItem, EventPhoto } from "@/data/msf-data";
-import { downloadCsvFile } from "@/lib/csv-export";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { JoinModal } from "@/components/join-modal";
@@ -73,9 +71,9 @@ export function EventsClient({
 
       <EditorialPageHero
         title="Events"
-        subtitle="Explore the workshops, conventions, academic forums and solidarity programmes that bring MSF Malappuram students together."
+        subtitle="Explore the workshops, conventions, academic forums and solidarity programmes that bring msf Malappuram students together."
         heroImageSrc="/images/page-hero-banner.jpg"
-        heroImageAlt="MSF Malappuram Campus Express rally and student gathering"
+        heroImageAlt="msf Malappuram Campus Express rally and student gathering"
         anchorLabel="browse events"
         anchorHref="#events-gatherings"
         links={[
@@ -95,41 +93,6 @@ export function EventsClient({
               <p className="max-w-xs text-xs leading-relaxed text-slate-500 sm:text-right">
                 Open any event card to view full coordinator reports, resolutions, and event photographs.
               </p>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={visibleEvents.length === 0}
-                onClick={() =>
-                  downloadCsvFile(
-                    "msf-malappuram-events-report.csv",
-                    [
-                      "Title",
-                      "Category",
-                      "Wing",
-                      "Date",
-                      "Venue",
-                      "Attendance",
-                      "Coordinator",
-                      "Overview",
-                    ],
-                    visibleEvents.map((ev) => [
-                      ev.title,
-                      ev.category,
-                      ev.wing,
-                      ev.date,
-                      ev.venue,
-                      ev.attendance,
-                      ev.report?.coordinator || "",
-                      ev.report?.overview || ev.subtitle,
-                    ]),
-                  )
-                }
-                className="h-auto rounded-full border-slate-300 bg-white px-4 py-1.5 text-xs font-bold text-[#0f172a] hover:border-[#056037] hover:text-[#056037]"
-              >
-                <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Download Report CSV</span>
-              </Button>
             </div>
           </div>
 

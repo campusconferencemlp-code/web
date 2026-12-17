@@ -92,7 +92,7 @@ export function MemberProfileModal({
       "VERSION:3.0",
       `FN:${member.name}`,
       `TITLE:${member.role} (${member.constituency})`,
-      `ORG:MSF Malappuram District Committee`,
+      `ORG:msf Malappuram District Committee`,
       `TEL;TYPE=CELL:${member.phone}`,
       member.email ? `EMAIL:${member.email}` : "",
       `NOTE:${noteParts.join(" | ")}`,

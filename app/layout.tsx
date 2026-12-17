@@ -10,9 +10,9 @@ import "@fontsource-variable/jetbrains-mono";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "MSF Malappuram — Muslim Students Federation District Committee",
+  title: "msf Malappuram — Muslim Students Federation District Committee",
   description:
-    "Official digital portal of MSF Malappuram District Committee: campus units across 16 constituencies, Haritha women's wing, student rights advocacy, and Vidya academic support.",
+    "Official digital portal of msf Malappuram District Committee: campus units across 16 constituencies, Haritha women's wing, student rights advocacy, and Vidya academic support.",
 };
 
 export default function RootLayout({

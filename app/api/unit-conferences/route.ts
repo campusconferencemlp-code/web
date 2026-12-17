@@ -128,6 +128,7 @@ export async function POST(request: Request) {
       day: "2-digit",
       month: "short",
       year: "numeric",
+      timeZone: "Asia/Kolkata",
     }).format(new Date());
 
     const conference: UnitConferenceItem = {
@@ -146,6 +147,7 @@ export async function POST(request: Request) {
       treasurer: treasName,
       photoSrc: venuePhotoUrl || audiencePhotoUrl || "/images/unit-conference.jpg",
       photoAlt: `${unitName} venue conference photograph`,
+      inaugurationPhotoSrc: venuePhotoUrl,
       audiencePhotoSrc: audiencePhotoUrl,
       affiliationCode,
       reviewStatus: "pending",

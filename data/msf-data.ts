@@ -6,6 +6,9 @@ export const HIGHER_COMMITTEE_POSITIONS = [
   "District Working Committee Member",
   "State Committee Member",
   "State Working Committee Member",
+  "District Sub Committee Chairperson",
+  "District Sub Committee Convenor",
+  "District Wing Convenor",
   "Sub-committee Chairman",
   "Sub-committee Convenor",
   "Wing Convenor",
@@ -109,6 +112,7 @@ export interface UpcomingScheduleItem {
   wardNo?: string;
   organizerLabel: string;
   description?: string;
+  posterSrc?: string;
   createdByRole: "admin" | "constituency" | "localbody";
   createdAt: string;
 }
@@ -295,6 +299,7 @@ export interface UnitConferenceItem {
   treasurer?: string;
   photoSrc: string;
   photoAlt: string;
+  inaugurationPhotoSrc?: string;
   audiencePhotoSrc?: string;
   affiliationCode?: string;
   reviewStatus?: UnitReviewStatus;
@@ -352,11 +357,11 @@ const RAW_NEWS_ARTICLES: NewsArticle[] = [
     date: "08 Oct 2026",
     publishedAt: "2026-10-08T21:20:17+05:30",
     url: "https://www.thehindu.com/news/national/kerala/msf-campus-express-campaign-to-conclude-on-oct-9/article71560543.ece",
-    title: "MSF ‘Campus Express’ campaign to conclude on Oct. 9",
+    title: "msf ‘Campus Express’ campaign to conclude on Oct. 9",
     excerpt:
-      "The MSF Campus Express outreach toured colleges across Malappuram including Mankada, Perinthalmanna, Tirurkad, and Ramapuram before concluding on October 9.",
+      "The msf Campus Express outreach toured colleges across Malappuram including Mankada, Perinthalmanna, Tirurkad, and Ramapuram before concluding on October 9.",
     imageSrc: "/images/news/hindu-campus-express.jpg",
-    imageAlt: "MSF Campus Express outreach photograph from The Hindu",
+    imageAlt: "msf Campus Express outreach photograph from The Hindu",
   },
   {
     id: "onmanorama-onam-cyber-action",
@@ -366,11 +371,11 @@ const RAW_NEWS_ARTICLES: NewsArticle[] = [
     publishedAt: "2026-09-03T17:35:31+05:30",
     url: "https://www.onmanorama.com/news/kerala/2026/09/03/morphed-images-of-female-students-from-onam-event-surface-in-malappuram-msf-seeks-police-action.html",
     title:
-      "Morphed images of female students from Onam event surface in Malappuram; MSF seeks police action",
+      "Morphed images of female students from Onam event surface in Malappuram; msf seeks police action",
     excerpt:
-      "MSF Malappuram approached the District Police Chief seeking urgent cybercrime investigation and strict action against circulation of morphed photos of college women.",
+      "msf Malappuram approached the District Police Chief seeking urgent cybercrime investigation and strict action against circulation of morphed photos of college women.",
     imageSrc: "/images/news/onmanorama-msf.jpg",
-    imageAlt: "MSF banner photo used in Onmanorama report on Malappuram police action",
+    imageAlt: "msf banner photo used in Onmanorama report on Malappuram police action",
   },
   {
     id: "nie-staff-resolution",
@@ -379,11 +384,11 @@ const RAW_NEWS_ARTICLES: NewsArticle[] = [
     date: "06 Jul 2026",
     publishedAt: "2026-07-06T02:33:31Z",
     url: "https://www.newindianexpress.com/states/kerala/2026/Jul/06/msf-resolution-targets-league-ministers-over-staff-appointments",
-    title: "MSF resolution targets League ministers over staff appointments",
+    title: "msf resolution targets League ministers over staff appointments",
     excerpt:
-      "The MSF Malappuram district committee adopted a resolution urging transparency and recognition of grassroots student activists in ministerial personal staff appointments.",
+      "The msf Malappuram district committee adopted a resolution urging transparency and recognition of grassroots student activists in ministerial personal staff appointments.",
     imageSrc: "/images/news/nie-staff.jpg",
-    imageAlt: "MSF speaker addressing a meeting reported by The New Indian Express",
+    imageAlt: "msf speaker addressing a meeting reported by The New Indian Express",
   },
   {
     id: "thehindu-plus-one-batches",
@@ -392,11 +397,11 @@ const RAW_NEWS_ARTICLES: NewsArticle[] = [
     date: "20 Jun 2024",
     publishedAt: "2024-06-20T20:20:27+05:30",
     url: "https://www.thehindu.com/news/national/kerala/msf-protest-for-additional-plus-one-batches-in-malappuram-continues/article68312855.ece",
-    title: "MSF protest for additional Plus One batches in Malappuram continues",
+    title: "msf protest for additional Plus One batches in Malappuram continues",
     excerpt:
       "Student agitations in Malappuram pressed for permanent additional Plus One batches across Science, Commerce, and Humanities to resolve the district's annual seat shortage.",
     imageSrc: "/images/news/hindu-plus-one.jpg",
-    imageAlt: "MSF protest for additional Plus One batches in Malappuram reported by The Hindu",
+    imageAlt: "msf protest for additional Plus One batches in Malappuram reported by The Hindu",
   },
 ];
 

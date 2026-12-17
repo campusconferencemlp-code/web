@@ -103,7 +103,7 @@ export function GalleryClient({
             : "Browse organized event folders, campus drives, conferences, and photographic archives from across Malappuram."
         }
         heroImageSrc={activeCover || "/images/page-hero-banner.jpg"}
-        heroImageAlt={activeFolder ? activeFolder.name : "MSF Malappuram photo gallery"}
+        heroImageAlt={activeFolder ? activeFolder.name : "msf Malappuram photo gallery"}
         anchorLabel={activeFolder ? "view photographs" : "browse collections"}
         anchorHref="#gallery-content"
         links={

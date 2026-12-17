@@ -31,7 +31,11 @@ import {
   QUICK_STRIP_ITEMS,
   type UpcomingScheduleItem,
 } from "@/data/msf-data";
-import type { AboutSettings, CmsSnapshot } from "@/lib/cms-db";
+import type {
+  AboutSettings,
+  CmsSnapshot,
+  UnitConferenceArchiveImage,
+} from "@/lib/cms-db";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { FilmReel, type ReelItem } from "@/components/ui/film-reel";
@@ -56,6 +60,7 @@ export function MsfPortal({
   > & {
     unitConferencesCount?: number;
     panchayathsCount?: number;
+    unitConferenceArchiveImages?: UnitConferenceArchiveImage[];
   };
 }) {
   const router = useRouter();
@@ -67,11 +72,11 @@ export function MsfPortal({
   const progressBarRef = React.useRef<HTMLDivElement | null>(null);
 
   const [aboutData, setAboutData] = React.useState<AboutSettings>(() => ({
-    eyebrow: "About MSF Malappuram",
+    eyebrow: "About msf Malappuram",
     headline:
       "Standing with every student across Malappuram's schools, colleges & universities.",
     summary:
-      "Inspired by the educational renaissance championed by Prof. C.H. Muhammed Koya, MSF Malappuram works for Plus One seat parity, transparent Calicut University governance, Haritha women's empowerment, and grassroots student solidarity across 16 constituencies.",
+      "Inspired by the educational renaissance championed by Prof. C.H. Muhammed Koya, msf Malappuram works for Plus One seat parity, transparent Calicut University governance, Haritha women's empowerment, and grassroots student solidarity across 16 constituencies.",
     unitCampaignTarget: 2000,
     heroImageSrc: "/images/hero-showcase.jpg",
     heroCtaLabel: "Unit Registration",
@@ -93,6 +98,18 @@ export function MsfPortal({
   const [upcomingFilter, setUpcomingFilter] = React.useState<
     "all" | "event" | "unit"
   >("all");
+  const archiveReelItems = React.useMemo(() => {
+    const conferenceImages = initialCms?.unitConferenceArchiveImages ?? [];
+    if (conferenceImages.length === 0) return ARCHIVE_REEL_ITEMS;
+    return conferenceImages.map((image) => ({
+      src: image.photoSrc,
+      alt: image.photoAlt,
+      title: image.unitName,
+      caption: [image.panchayath, image.constituency, image.date]
+        .filter(Boolean)
+        .join(" · "),
+    }));
+  }, [initialCms?.unitConferenceArchiveImages]);
   const igStageRef = React.useRef<HTMLDivElement | null>(null);
   const [igNudgePx, setIgNudgePx] = React.useState(0);
   const [formedUnits, setFormedUnits] = React.useState(() =>
@@ -103,12 +120,6 @@ export function MsfPortal({
   );
   const [constituenciesCount, setConstituenciesCount] = React.useState(
     () => initialCms?.constituencies?.length ?? 16,
-  );
-  const [conferencesCount, setConferencesCount] = React.useState(
-    () => initialCms?.unitConferencesCount ?? 0,
-  );
-  const [panchayathsCount, setPanchayathsCount] = React.useState(
-    () => initialCms?.panchayathsCount ?? 0,
   );
   const [unitTarget, setUnitTarget] = React.useState(() => {
     const constSum = (initialCms?.constituencies ?? []).reduce(
@@ -121,42 +132,23 @@ export function MsfPortal({
   });
   const [tilt, setTilt] = React.useState({ rx: 0, ry: 0, active: false });
 
-  const liveHighlightMetrics = React.useMemo(() => {
-    const { label: progressLabel } = formatCampaignProgress(
-      formedUnits,
-      unitTarget,
-    );
-    return [
-      {
-        label: "Assembly Constituencies",
-        value: String(constituenciesCount),
-        detail:
-          panchayathsCount > 0
-            ? `${panchayathsCount} local bodies mapped`
-            : "Malappuram district network",
-      },
-      {
-        label: "Active Units Formed",
-        value: String(formedUnits),
-        detail: `${progressLabel}% of ${unitTarget}-unit goal`,
-      },
-      {
-        label: "Unit Conferences",
-        value: String(conferencesCount),
-        detail:
-          eventsList.length > 0
-            ? `${eventsList.length} district events published`
-            : "Logged this term",
-      },
-    ];
-  }, [
-    constituenciesCount,
-    panchayathsCount,
-    formedUnits,
-    unitTarget,
-    conferencesCount,
-    eventsList.length,
-  ]);
+  const aboutHighlightMetrics = [
+    {
+      label: "Assembly Constituencies",
+      value: String(constituenciesCount),
+      detail: "Malappuram district network",
+    },
+    {
+      label: "Panchayaths",
+      value: "94",
+      detail: "Across Malappuram district",
+    },
+    {
+      label: "Municipalities",
+      value: "12",
+      detail: "Urban local bodies",
+    },
+  ];
 
   const renderConfiguredCta = (
     label: string,
@@ -222,12 +214,6 @@ export function MsfPortal({
         ),
       );
     }
-    if (typeof initialCms.unitConferencesCount === "number") {
-      setConferencesCount(initialCms.unitConferencesCount);
-    }
-    if (typeof initialCms.panchayathsCount === "number") {
-      setPanchayathsCount(initialCms.panchayathsCount);
-    }
     if (Array.isArray(initialCms.events)) {
       setEventsList(initialCms.events);
     }
@@ -270,16 +256,6 @@ export function MsfPortal({
           if (panTarget > 0 || constTarget > 0) {
             setUnitTarget(panTarget > 0 ? panTarget : constTarget);
           }
-        }
-        if (Array.isArray(cms.unitConferences)) {
-          setConferencesCount(
-            (cms.unitConferences as Array<{ reviewStatus?: string }>).filter(
-              (u) => u.reviewStatus !== "pending" && u.reviewStatus !== "rejected",
-            ).length,
-          );
-        }
-        if (Array.isArray(cms.panchayaths)) {
-          setPanchayathsCount(cms.panchayaths.length);
         }
         if (Array.isArray(cms.events)) {
           setEventsList(cms.events);
@@ -549,7 +525,7 @@ export function MsfPortal({
 
               {/* District Committee Malayalam Subheading */}
               <p className="mt-4 font-display text-xl leading-[1.28] font-extrabold tracking-[-0.02em] text-[var(--ink-primary)] sm:text-2xl lg:text-[1.75rem]">
-                എം എസ് എഫ് മലപ്പുറം ജില്ലാ കമ്മിറ്റി
+                msf മലപ്പുറം ജില്ലാ കമ്മിറ്റി
               </p>
 
               <div className="mt-6 h-[1.5px] w-full max-w-md bg-[var(--ink-primary)]/85" />
@@ -557,7 +533,7 @@ export function MsfPortal({
               <div className="mt-6 flex flex-wrap items-center justify-center gap-3 sm:justify-start">
                 {renderConfiguredCta(
                   aboutData.heroCtaLabel?.trim() &&
-                    aboutData.heroCtaLabel.trim() !== "Join MSF Unit" &&
+                    aboutData.heroCtaLabel.trim() !== "Join msf Unit" &&
                     aboutData.heroCtaLabel.trim() !== "Register A unit"
                     ? aboutData.heroCtaLabel.trim()
                     : "Unit Registration",
@@ -617,7 +593,7 @@ export function MsfPortal({
                 >
                   <img
                     src={aboutData.heroImageSrc || "/images/hero-showcase.jpg"}
-                    alt="MSF Malappuram featured campaign poster"
+                    alt="msf Malappuram featured campaign poster"
                     fetchPriority="high"
                     className="h-full w-full object-cover"
                   />
@@ -895,7 +871,7 @@ export function MsfPortal({
                   Upcoming events
                 </h2>
                 <p className="mt-2 max-w-2xl text-sm text-[var(--ink-secondary)]">
-                  Upcoming district events scheduled by MSF Malappuram District Committee and scheduled unit conferences from constituencies and panchayaths.
+                  Upcoming district events scheduled by msf Malappuram District Committee and scheduled unit conferences from constituencies and panchayaths.
                 </p>
               </div>
 
@@ -974,9 +950,18 @@ export function MsfPortal({
                     return (
                       <Card
                         key={item.id}
-                        className="msf-card flex flex-col justify-between gap-4 rounded-[24px] border-[var(--surface-border)] bg-[var(--surface-card)] p-5 shadow-xs transition hover:-translate-y-0.5 hover:shadow-md"
+                        className="msf-card flex flex-col justify-between gap-0 overflow-hidden rounded-[24px] border-[var(--surface-border)] bg-[var(--surface-card)] p-0 shadow-xs transition hover:-translate-y-0.5 hover:shadow-md"
                       >
-                        <div>
+                        {item.posterSrc && (
+                          <img
+                            src={item.posterSrc}
+                            alt={`${item.title} poster`}
+                            className="aspect-[16/9] w-full object-cover"
+                            loading="lazy"
+                          />
+                        )}
+                        <div className="flex flex-1 flex-col justify-between gap-4 p-5">
+                          <div>
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <Badge
                               className={`rounded-full px-3 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider ${
@@ -1019,15 +1004,16 @@ export function MsfPortal({
                               {item.description}
                             </p>
                           )}
-                        </div>
+                          </div>
 
-                        <div className="flex items-center justify-between border-t border-[var(--surface-border)] pt-3 font-mono text-[10.5px] text-[var(--ink-secondary)]">
-                          <span className="truncate font-semibold">
-                            {item.organizerLabel}
-                          </span>
-                          <span className="shrink-0 uppercase tracking-wider text-[#056037]">
-                            {isUnit ? "Scheduled Unit" : "Scheduled"}
-                          </span>
+                          <div className="flex items-center justify-between border-t border-[var(--surface-border)] pt-3 font-mono text-[10.5px] text-[var(--ink-secondary)]">
+                            <span className="truncate font-semibold">
+                              {item.organizerLabel}
+                            </span>
+                            <span className="shrink-0 uppercase tracking-wider text-[#056037]">
+                              {isUnit ? "Scheduled Unit" : "Scheduled"}
+                            </span>
+                          </div>
                         </div>
                       </Card>
                     );
@@ -1082,7 +1068,7 @@ export function MsfPortal({
             </div>
 
             <div className="mt-10 grid grid-cols-1 divide-y divide-[var(--surface-border)] rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-bg)] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-              {liveHighlightMetrics.map((item) => (
+              {aboutHighlightMetrics.map((item) => (
                 <div key={item.label} className="p-6">
                   <p className="font-mono text-3xl font-bold tracking-tight text-[var(--brand-emerald)] sm:text-4xl">
                     {item.value}
@@ -1096,10 +1082,10 @@ export function MsfPortal({
             </div>
           </div>
 
-          <div className="pointer-events-none relative z-0 -mt-[5%] w-full overflow-hidden sm:-mt-[7%] lg:-mt-[8.5%]">
+          <div className="pointer-events-none relative z-0 -mt-[7%] w-full overflow-hidden sm:-mt-[9%] lg:-mt-[10.5%]">
             <img
-              src="/images/msf-flags-banner.png"
-              alt="MSF student activists raising green and white MSF flags across Malappuram"
+              src="/images/about-rally-banner.png"
+              alt="msf student rally with green and white flags"
               loading="lazy"
               className="mx-auto block h-auto w-full max-w-[1600px] select-none"
             />
@@ -1195,7 +1181,7 @@ export function MsfPortal({
                   style={{ transform: `translate3d(${row.offsetPx}px, 0, 0)` }}
                 >
                   <div
-                    className={`${row.trackClass} flex w-max gap-5 will-change-transform`}
+                    className={`${row.trackClass} flex w-max gap-4 will-change-transform`}
                   >
                     {row.items.map(({ post, isClone, key }, idx) => (
                       <a
@@ -1210,7 +1196,7 @@ export function MsfPortal({
                             ? undefined
                             : `${post.caption} (${post.timestamp})`
                         }
-                        className="group block w-[225px] shrink-0 sm:w-[255px] lg:w-[276px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--ring-focus)]"
+                        className="group block w-[190px] shrink-0 sm:w-[220px] lg:w-[240px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--ring-focus)]"
                       >
                         <div className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-[var(--surface-muted)] shadow-xs ring-1 ring-black/5">
                           <img
@@ -1336,11 +1322,11 @@ export function MsfPortal({
         className="overflow-x-clip border-t border-[var(--surface-border)] bg-[var(--surface-bg)] pt-16 pb-10 text-[var(--ink-primary)] sm:pt-20 sm:pb-12"
       >
         <p className="mb-8 text-center font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--ink-secondary)]">
-          District Visual Archive · Drag or Swipe Sideways
+          District Visual Archive · Weekly Unit Conference Inaugurations · Drag or Swipe Sideways
         </p>
         <FilmReel
-          items={ARCHIVE_REEL_ITEMS}
-          label="MSF MALAPPURAM"
+          items={archiveReelItems}
+          label="msf MALAPPURAM"
           bend={1}
           drift={20}
         />

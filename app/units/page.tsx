@@ -9,6 +9,7 @@ export default async function UnitsPage() {
     <UnitsClient
       initialConstituencies={data.constituencies}
       initialConferences={data.unitConferences}
+      initialUpcomingEvents={data.upcomingEvents}
       initialTarget={data.unitCampaignTarget}
       initialTemplates={data.unitTemplates}
     />

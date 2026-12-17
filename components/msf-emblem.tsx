@@ -2,7 +2,7 @@ import * as React from "react";
 
 /**
  * Multi-facet geometric ribbon + crescent mark inspired by the header brand motif
- * adapted for MSF Malappuram (emerald, sky-blue, golden-yellow).
+ * adapted for msf Malappuram (emerald, sky-blue, golden-yellow).
  */
 export function MsfPrismMark({ className = "h-7 w-auto" }: { className?: string }) {
   return (
@@ -17,7 +17,7 @@ export function MsfPrismMark({ className = "h-7 w-auto" }: { className?: string 
         d="M8 31L22 8c2.6-4.2 8.7-4.2 11.3 0L46 29a5.5 5.5 0 0 1-4.7 8.4H12.7A5.5 5.5 0 0 1 8 31Z"
         fill="#0ea5e9"
       />
-      {/* Center MSF emerald + crescent core */}
+      {/* Center msf emerald + crescent core */}
       <path
         d="M34 31L48 8c2.6-4.2 8.7-4.2 11.3 0L72 29a5.5 5.5 0 0 1-4.7 8.4H38.7A5.5 5.5 0 0 1 34 31Z"
         fill="#10b981"
@@ -54,7 +54,7 @@ export function MsfEmblem({
       fill="none"
       aria-hidden={decorative ? "true" : undefined}
       role={decorative ? undefined : "img"}
-      aria-label={decorative ? undefined : "MSF Malappuram Emblem"}
+      aria-label={decorative ? undefined : "msf Malappuram Emblem"}
     >
       <rect
         x="2"

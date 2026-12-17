@@ -640,8 +640,8 @@ export function UnitTemplateEditor({
                   <div className="pointer-events-none flex h-full w-full flex-col items-center justify-between border-[8px] border-[#056037]/20 bg-gradient-to-br from-white via-slate-50 to-emerald-50/60 p-6 text-center">
                     <span className="rounded-full bg-[#056037]/10 px-3 py-1 font-mono text-[10px] font-bold uppercase text-[#056037]">
                       {mode === "poster"
-                        ? "Default MSF Emerald Poster Frame (4:5)"
-                        : "Default MSF Affiliation Certificate Frame (A4)"}
+                        ? "Default msf Emerald Poster Frame (4:5)"
+                        : "Default msf Affiliation Certificate Frame (A4)"}
                     </span>
                     <p className="font-mono text-[10px] text-slate-400">
                       Upload custom background image or customize placeholder layout directly

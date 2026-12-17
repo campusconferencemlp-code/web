@@ -135,7 +135,7 @@ export async function POST(request: Request) {
           venue: String(d.venue || "Malappuram"),
           attendance: String(d.attendance || "250+ Students"),
           imageSrc,
-          imageAlt: String(d.imageAlt || d.title || "MSF Event photo"),
+          imageAlt: String(d.imageAlt || d.title || "msf Event photo"),
           wing: String(d.wing || "College Unit"),
           report: {
             overview: String(d.report?.overview || d.subtitle || ""),
@@ -215,6 +215,9 @@ export async function POST(request: Request) {
           );
         }
         const id = d.id?.trim() || `upev-${Date.now()}`;
+        const posterSrc = body.photoDataUrl
+          ? await saveCmsImageUpload("events", id, body.photoDataUrl)
+          : d.posterSrc;
         const item: UpcomingScheduleItem = {
           id,
           kind: "event",
@@ -224,8 +227,9 @@ export async function POST(request: Request) {
           venue,
           organizerLabel:
             String(d.organizerLabel || "").trim() ||
-            "MSF Malappuram District Committee",
+            "msf Malappuram District Committee",
           description: d.description ? String(d.description).trim() : undefined,
+          posterSrc,
           createdByRole: "admin",
           createdAt: d.createdAt || new Date().toISOString(),
         };
@@ -250,7 +254,7 @@ export async function POST(request: Request) {
           id,
           handle: "@msf_malappuram_dc_official",
           timestamp: String(d.timestamp || "14 December 2026"),
-          caption: String(d.caption || "MSF Malappuram Campaign Poster"),
+          caption: String(d.caption || "msf Malappuram Campaign Poster"),
           location: String(d.location || "Malappuram"),
           likes: String(d.likes || "New"),
           imageSrc,
@@ -382,12 +386,12 @@ export async function POST(request: Request) {
         const photo: GalleryPhoto = {
           id,
           folderId,
-          title: String(d.title || "MSF Archive Photo"),
+          title: String(d.title || "msf Archive Photo"),
           album: String(d.album || "District Gallery"),
           location: String(d.location || "Malappuram"),
           date: String(d.date || "Dec 2026"),
           src,
-          alt: String(d.alt || d.title || "MSF Gallery image"),
+          alt: String(d.alt || d.title || "msf Gallery image"),
         };
         await upsertGalleryPhoto(photo);
         await writeAuditLog(session.email, "UPSERT", "gallery", photo.title);

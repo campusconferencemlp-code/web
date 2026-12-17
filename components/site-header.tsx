@@ -58,9 +58,9 @@ export function SiteHeader({ onOpenJoin }: SiteHeaderProps) {
               className="inline-flex shrink-0 items-center rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#141414]"
             >
               <img
-                src="/images/msf-malappuram-logo.png"
-                alt="MSF Malappuram"
-                className="h-8 w-auto brightness-0 sm:h-9"
+                src="/images/msf-malappuram-navbar.png"
+                alt="msf Malappuram"
+                className="h-5 w-auto sm:h-6"
               />
             </Link>
 

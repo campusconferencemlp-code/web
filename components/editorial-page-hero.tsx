@@ -26,7 +26,7 @@ export function EditorialPageHero({
   title,
   subtitle,
   heroImageSrc = "/images/page-hero-banner.jpg",
-  heroImageAlt = "MSF Malappuram gathering",
+  heroImageAlt = "msf Malappuram gathering",
   anchorLabel,
   anchorHref,
   links = [],

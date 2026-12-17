@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   ArrowUpRight,
   Calendar,
-  Download,
   Flag,
   Layers,
   MapPin,
@@ -20,7 +19,6 @@ import {
   type UnitConferenceItem,
   type UpcomingScheduleItem,
 } from "@/data/msf-data";
-import { downloadCsvFile } from "@/lib/csv-export";
 import type { ConstituencyRecord, PanchayathRecord } from "@/lib/cms-db";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
@@ -176,7 +174,7 @@ export function CampaignsClient({
         title="Campaigns"
         subtitle="District-wide student campaigns organized across Unit, Panchayath / Municipal, and Constituency levels in Malappuram."
         heroImageSrc="/images/page-hero-banner.jpg"
-        heroImageAlt="MSF Malappuram District Campaigns"
+        heroImageAlt="msf Malappuram District Campaigns"
         anchorLabel="explore open campaigns"
         anchorHref="#open-campaigns"
         links={[
@@ -201,14 +199,14 @@ export function CampaignsClient({
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
               <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-[#056037]">
-                MSF Malappuram District Committee
+                msf Malappuram District Committee
               </p>
               <h2 className="mt-1 font-display text-3xl font-extrabold tracking-[-0.03em] text-[#0f172a] sm:text-5xl">
                 {statusFilter === "open" ? "Open campaigns" : "All campaigns"}
               </h2>
             </div>
 
-            {/* Level, Open Status Filters & CSV Export */}
+            {/* Level and open status filters */}
             <div className="flex flex-wrap items-center gap-2">
               <div className="inline-flex rounded-full border border-slate-200 bg-slate-50 p-1">
                 {(
@@ -231,45 +229,6 @@ export function CampaignsClient({
                   </button>
                 ))}
               </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={visibleCampaigns.length === 0}
-                onClick={() =>
-                  downloadCsvFile(
-                    "msf-malappuram-campaigns-report.csv",
-                    [
-                      "Campaign Title",
-                      "Level",
-                      "Status",
-                      "Target Date",
-                      "Completed",
-                      "Target",
-                      "Scheduled",
-                      "Description",
-                    ],
-                    visibleCampaigns.map((c) => {
-                      const counts = computeCampaignCounts(c);
-                      const isFlagship = c.id === DISTRICT_UNIT_CAMPAIGN_ID;
-                      return [
-                        c.title,
-                        (LEVEL_META[c.level] ?? LEVEL_META.unit).shortLabel,
-                        c.isOpen !== false ? "Open Campaign" : "Closed",
-                        c.targetDate || "",
-                        isFlagship ? totalUnitsFormed : counts.completed,
-                        isFlagship ? initialUnitTarget : counts.total,
-                        counts.scheduled,
-                        c.description || "",
-                      ];
-                    }),
-                  )
-                }
-                className="h-auto rounded-full border-slate-300 bg-white px-4 py-1.5 text-xs font-bold text-[#0f172a] hover:border-[#056037] hover:text-[#056037]"
-              >
-                <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Download CSV</span>
-              </Button>
             </div>
           </div>
 
@@ -306,7 +265,7 @@ export function CampaignsClient({
                 No campaigns match this filter
               </p>
               <p className="text-xs text-slate-500">
-                Switch levels or open status above to view active MSF Malappuram drives.
+                Switch levels or open status above to view active msf Malappuram drives.
               </p>
             </Card>
           ) : (
@@ -588,7 +547,7 @@ export function CampaignsClient({
                 <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
                   <span className="inline-flex items-center gap-1">
                     <MapPin className="h-3.5 w-3.5 text-[#056037]" />
-                    <span>MSF Malappuram District Committee</span>
+                    <span>msf Malappuram District Committee</span>
                   </span>
                   <Button
                     type="button"

@@ -5,6 +5,7 @@ import {
   Activity,
   ArrowUpRight,
   Calendar,
+  Clock,
   Download,
   MapPin,
   Plus,
@@ -13,6 +14,7 @@ import {
   formatCampaignProgress,
   type UnitConferenceItem,
   type UnitTemplateSettings,
+  type UpcomingScheduleItem,
 } from "@/data/msf-data";
 import type { ConstituencyRecord } from "@/lib/cms-db";
 import { SiteHeader } from "@/components/site-header";
@@ -27,14 +29,27 @@ import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 
+function formatMalappuramDate(value: string | Date): string {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Kolkata",
+  }).format(date);
+}
+
 export function UnitsClient({
   initialConstituencies,
   initialConferences,
+  initialUpcomingEvents,
   initialTarget,
   initialTemplates = {},
 }: {
   initialConstituencies: ConstituencyRecord[];
   initialConferences: UnitConferenceItem[];
+  initialUpcomingEvents: UpcomingScheduleItem[];
   initialTarget: number;
   initialTemplates?: UnitTemplateSettings;
 }) {
@@ -50,6 +65,9 @@ export function UnitsClient({
   const [conferences, setConferences] = React.useState<UnitConferenceItem[]>(
     initialConferences,
   );
+  const [upcomingEvents, setUpcomingEvents] = React.useState(
+    initialUpcomingEvents,
+  );
 
   const [logOpen, setLogOpen] = React.useState(false);
   const [selectedConference, setSelectedConference] =
@@ -58,9 +76,16 @@ export function UnitsClient({
   React.useEffect(() => {
     setConstituencyList(initialConstituencies);
     setConferences(initialConferences);
+    setUpcomingEvents(initialUpcomingEvents);
     setTargetGoal(initialTarget);
     setTemplates(initialTemplates);
-  }, [initialConstituencies, initialConferences, initialTarget, initialTemplates]);
+  }, [
+    initialConstituencies,
+    initialConferences,
+    initialUpcomingEvents,
+    initialTarget,
+    initialTemplates,
+  ]);
 
   React.useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -86,7 +111,21 @@ export function UnitsClient({
     () => formatCampaignProgress(totalUnits, targetGoal),
     [totalUnits, targetGoal],
   );
-  const remainingUnits = Math.max(0, targetGoal - totalUnits);
+  const todayLabel = formatMalappuramDate(new Date());
+  const completedTodayUnits = React.useMemo(
+    () =>
+      conferences.filter((conference) => {
+        const completionDate = conference.reviewedAt
+          ? formatMalappuramDate(conference.reviewedAt)
+          : conference.date;
+        return completionDate === todayLabel;
+      }),
+    [conferences, todayLabel],
+  );
+  const scheduledUnits = React.useMemo(
+    () => upcomingEvents.filter((item) => item.kind === "unit"),
+    [upcomingEvents],
+  );
 
   const topConstituencies = React.useMemo(
     () =>
@@ -112,7 +151,7 @@ export function UnitsClient({
         title="Units"
         subtitle="Real-time unit campaign progress across Malappuram's 16 constituencies alongside verified unit conference reports."
         heroImageSrc="/images/page-hero-banner.jpg"
-        heroImageAlt="MSF Malappuram Campus Express rally and unit committees"
+        heroImageAlt="msf Malappuram Campus Express rally and unit committees"
         anchorLabel="explore unit tally"
         anchorHref="#campaign-tracker"
         links={[
@@ -144,66 +183,217 @@ export function UnitsClient({
             </p>
           </div>
 
-          <Card className="gap-4 rounded-2xl border-slate-200 bg-slate-50/60 p-4 shadow-none sm:gap-5 sm:p-8">
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <div>
-                <p className="font-mono text-[11px] font-semibold uppercase tracking-widest text-slate-500">
-                  Malappuram District Unit Formation
-                </p>
-                <div className="mt-1 flex items-baseline gap-2.5">
-                  <span className="font-display text-4xl font-extrabold text-[#056037] sm:text-5xl">
-                    {totalUnits}
+          <Card className="relative gap-0 overflow-hidden rounded-3xl border-slate-200 bg-white p-0 shadow-sm">
+            <div className="h-1.5 bg-[#f5cf00]" aria-hidden="true" />
+            <div className="p-5 sm:p-8">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-5">
+                <div>
+                  <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[#056037]">
+                    Malappuram District
+                  </p>
+                  <h3 className="mt-1 font-display text-lg font-bold tracking-tight text-[#0f172a] sm:text-xl">
+                    Unit formation campaign
+                  </h3>
+                </div>
+                <span className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-[#056037] ring-1 ring-inset ring-emerald-100">
+                  <Activity className="h-3.5 w-3.5" aria-hidden="true" />
+                  Active
+                </span>
+              </div>
+
+              <div className="grid gap-6 py-6 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end sm:gap-8">
+                <div>
+                  <div className="flex items-baseline gap-2.5">
+                    <span className="font-display text-5xl font-extrabold leading-none tracking-tight text-[#056037] sm:text-6xl">
+                      {totalUnits}
+                    </span>
+                    <span className="font-mono text-sm text-slate-500 sm:text-base">
+                      units formed
+                    </span>
+                  </div>
+                  <div className="mt-6">
+                    <div className="mb-2 flex items-center justify-between gap-3">
+                      <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                        Campaign progress
+                      </span>
+                    </div>
+                    <Progress
+                      aria-label="Malappuram District Unit Campaign Progress"
+                      value={completionBarValue}
+                      className="h-2.5 bg-slate-100 [&>[data-slot=progress-indicator]]:rounded-full [&>[data-slot=progress-indicator]]:bg-[#056037]"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-4 rounded-2xl bg-slate-50 px-4 py-3 sm:min-w-36 sm:flex-col sm:items-start sm:justify-center sm:px-5 sm:py-4">
+                  <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                    Completion
                   </span>
-                  <span className="font-mono text-sm text-slate-500 sm:text-base">
-                    units formed
+                  <span className="font-display text-3xl font-extrabold leading-none tracking-tight text-[#0f172a] sm:text-4xl">
+                    {completionLabel}%
                   </span>
                 </div>
               </div>
 
-              <div className="text-right">
-                <span className="block font-mono text-2xl font-bold text-[#0f172a] sm:text-3xl">
-                  {completionLabel}%
-                </span>
-                <span className="font-mono text-[11px] text-slate-500">
-                  campaign progress
-                </span>
-              </div>
-            </div>
-
-            <Progress
-              aria-label="Malappuram District Unit Campaign Progress"
-              value={completionBarValue}
-              className="h-3 bg-slate-200 [&>[data-slot=progress-indicator]]:rounded-full [&>[data-slot=progress-indicator]]:bg-[#056037]"
-            />
-
-            <div className="grid grid-cols-2 gap-4 border-t border-slate-200 pt-5 text-xs sm:grid-cols-3">
-              <div>
-                <span className="font-mono text-[10px] uppercase text-slate-500">
-                  Units Formed
-                </span>
-                <p className="mt-0.5 font-mono text-lg font-bold text-[#0f172a]">
-                  {totalUnits}
-                </p>
-              </div>
-              <div>
-                <span className="font-mono text-[10px] uppercase text-slate-500">
-                  Conferences Logged
-                </span>
-                <p className="mt-0.5 font-mono text-lg font-bold text-[#0f172a]">
-                  {conferences.length}
-                </p>
-              </div>
-              <div>
-                <span className="font-mono text-[10px] uppercase text-slate-500">
-                  Status
-                </span>
-                <p className="mt-0.5 inline-flex items-center gap-1.5 font-mono text-sm font-bold text-[#056037]">
-                  <Activity className="h-3.5 w-3.5" aria-hidden="true" />
-                  Active Campaign
-                </p>
+              <div className="border-t border-slate-100 pt-5">
+                <div className="max-w-xs rounded-2xl border border-slate-100 px-4 py-3">
+                  <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                    Conferences logged
+                  </span>
+                  <p className="mt-1 font-display text-2xl font-bold text-[#0f172a]">
+                    {conferences.length}
+                  </p>
+                </div>
               </div>
             </div>
           </Card>
+        </section>
+
+        <Separator className="my-10 bg-slate-200 sm:my-14 lg:my-18" />
+
+        <section id="unit-activity" aria-label="Completed and scheduled units">
+          <div className="mb-7">
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[#056037]">
+              Unit activity
+            </p>
+            <h2 className="mt-1 font-display text-3xl font-extrabold tracking-[-0.03em] text-[#0f172a] sm:text-4xl">
+              Completed today &amp; scheduled
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+            <Card className="gap-4 rounded-3xl border-slate-200 bg-white p-5 shadow-none sm:p-6">
+              <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                <div>
+                  <h3 className="font-display text-xl font-bold text-[#0f172a]">
+                    Completed Today Units
+                  </h3>
+                  <p className="mt-0.5 font-mono text-[11px] text-slate-500">
+                    {todayLabel} · approved conferences
+                  </p>
+                </div>
+                <span className="rounded-full bg-emerald-50 px-3 py-1 font-mono text-xs font-bold text-[#056037]">
+                  {completedTodayUnits.length}
+                </span>
+              </div>
+
+              {completedTodayUnits.length === 0 ? (
+                <p className="rounded-2xl border border-dashed border-slate-200 px-4 py-8 text-center text-xs text-slate-500">
+                  No unit conferences completed today yet.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {completedTodayUnits.map((conference) => (
+                    <button
+                      key={conference.id}
+                      type="button"
+                      onClick={() => setSelectedConference(conference)}
+                      className="flex w-full items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-3 text-left transition hover:border-emerald-200 hover:bg-emerald-50/40"
+                    >
+                      <img
+                        src={
+                          conference.inaugurationPhotoSrc || conference.photoSrc
+                        }
+                        alt={conference.photoAlt}
+                        className="h-14 w-16 shrink-0 rounded-xl object-cover"
+                        loading="lazy"
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-display text-sm font-bold text-[#0f172a]">
+                          {conference.unitName}
+                        </span>
+                        <span className="mt-0.5 block truncate text-xs text-slate-500">
+                          {[conference.wardNo ? `Ward ${conference.wardNo}` : null,
+                            conference.panchayath,
+                            conference.constituency]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
+                        {conference.affiliationCode && (
+                          <span className="mt-1 block truncate font-mono text-[10px] text-[#056037]">
+                            {conference.affiliationCode}
+                          </span>
+                        )}
+                      </span>
+                      <ArrowUpRight
+                        className="h-4 w-4 shrink-0 text-[#056037]"
+                        aria-hidden="true"
+                      />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </Card>
+
+            <Card className="gap-4 rounded-3xl border-slate-200 bg-white p-5 shadow-none sm:p-6">
+              <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                <div>
+                  <h3 className="font-display text-xl font-bold text-[#0f172a]">
+                    Scheduled Unit Details
+                  </h3>
+                  <p className="mt-0.5 font-mono text-[11px] text-slate-500">
+                    Upcoming conferences across the district
+                  </p>
+                </div>
+                <span className="rounded-full bg-amber-50 px-3 py-1 font-mono text-xs font-bold text-amber-800">
+                  {scheduledUnits.length}
+                </span>
+              </div>
+
+              {scheduledUnits.length === 0 ? (
+                <p className="rounded-2xl border border-dashed border-slate-200 px-4 py-8 text-center text-xs text-slate-500">
+                  No unit conferences are scheduled yet.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {scheduledUnits.map((item) => (
+                    <article
+                      key={item.id}
+                      className="flex gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-3"
+                    >
+                      {item.posterSrc && (
+                        <img
+                          src={item.posterSrc}
+                          alt={`${item.title} poster`}
+                          className="h-16 w-14 shrink-0 rounded-xl object-cover"
+                          loading="lazy"
+                        />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <h4 className="truncate font-display text-sm font-bold text-[#0f172a]">
+                          {item.title}
+                        </h4>
+                        <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10.5px] text-[#056037]">
+                          <span className="inline-flex items-center gap-1">
+                            <Calendar className="h-3 w-3" aria-hidden="true" />
+                            {item.date}
+                          </span>
+                          {item.time && (
+                            <span className="inline-flex items-center gap-1 text-slate-500">
+                              <Clock className="h-3 w-3" aria-hidden="true" />
+                              {item.time}
+                            </span>
+                          )}
+                        </p>
+                        <p className="mt-1 truncate text-xs text-slate-500">
+                          {[item.venue, item.wardNo ? `Ward ${item.wardNo}` : null,
+                            item.panchayath,
+                            item.constituency]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
+                        {item.description && (
+                          <p className="mt-1 line-clamp-2 text-xs text-slate-500">
+                            {item.description}
+                          </p>
+                        )}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </Card>
+          </div>
         </section>
 
         <Separator className="my-10 bg-slate-200 sm:my-14 lg:my-18" />
@@ -314,7 +504,7 @@ export function UnitsClient({
             </h2>
             <div className="flex flex-col items-start gap-2.5 sm:items-end">
               <p className="max-w-xs text-xs leading-relaxed text-slate-500 sm:text-right">
-                Select your assembly constituency to charter a new campus or local MSF unit.
+                Select your assembly constituency to charter a new campus or local msf unit.
               </p>
             </div>
           </div>

@@ -251,7 +251,7 @@ export function JoinModal({
         <div className="flex items-start justify-between gap-4 border-b border-[var(--surface-border)] px-6 py-5">
           <div>
             <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--brand-emerald)]">
-              MSF Malappuram District Committee
+              msf Malappuram District Committee
             </p>
             <h1 id={titleId} className="mt-1 text-xl font-bold tracking-tight">
               {receipt

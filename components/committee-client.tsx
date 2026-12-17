@@ -3,7 +3,6 @@
 import * as React from "react";
 import {
   ArrowRight,
-  Download,
   Droplet,
   Search,
   SlidersHorizontal,
@@ -13,7 +12,6 @@ import type {
   BloodGroup,
   CommitteeMemberRecord,
 } from "@/data/msf-data";
-import { downloadCsvFile } from "@/lib/csv-export";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { JoinModal } from "@/components/join-modal";
@@ -67,6 +65,16 @@ function committeeRoleRank(role: string): number {
   return 5;
 }
 
+function isDwcMember(member: CommitteeMemberRecord): boolean {
+  const position = `${member.role} ${member.higherPosition ?? ""}`.toLowerCase();
+  return position.includes("district working committee") ||
+    position.includes("district wing convenor");
+}
+
+function publicMember(member: CommitteeMemberRecord): CommitteeMemberRecord {
+  return isDwcMember(member) ? { ...member, photoSrc: undefined } : member;
+}
+
 function StampCard({
   member,
   onSelect,
@@ -74,10 +82,11 @@ function StampCard({
   member: CommitteeMemberRecord;
   onSelect: (member: CommitteeMemberRecord) => void;
 }) {
+  const visibleMember = publicMember(member);
   return (
     <button
       type="button"
-      onClick={() => onSelect(member)}
+      onClick={() => onSelect(visibleMember)}
       style={
         {
           "--stamp-color": member.stampColor,
@@ -87,7 +96,7 @@ function StampCard({
       className="stamp-perforated group flex flex-col text-left shadow-sm transition hover:-translate-y-1 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#161616]"
     >
       <div className="aspect-[4/4.2] w-full overflow-hidden bg-slate-200">
-        <MemberPortrait member={member} />
+        <MemberPortrait member={visibleMember} />
       </div>
 
       <div
@@ -100,6 +109,11 @@ function StampCard({
         <p className="truncate font-mono text-[10px] opacity-85">
           {member.role}
         </p>
+        {member.level === "constituency" && (
+          <p className="truncate font-mono text-[9px] leading-tight opacity-90">
+            Constituency: {member.constituency}
+          </p>
+        )}
       </div>
     </button>
   );
@@ -155,6 +169,7 @@ export function CommitteeClient({
         .filter(
           (m) =>
             m.level === "district" &&
+            !isDwcMember(m) &&
             !/vice president/i.test(m.role) &&
             !/joint secretary/i.test(m.role),
         )
@@ -181,7 +196,10 @@ export function CommitteeClient({
   const constituencyMembers = React.useMemo(
     () =>
       filteredMembers
-        .filter((m) => m.level === "constituency")
+        .filter(
+          (m) =>
+            m.level === "constituency" && !/treasurer/i.test(m.role),
+        )
         .sort((a, b) => {
           const constCmp = a.constituency.localeCompare(b.constituency);
           if (constCmp !== 0) return constCmp;
@@ -190,20 +208,18 @@ export function CommitteeClient({
     [filteredMembers],
   );
 
-  // Strictly 3 images in the top banner collage (President, General Secretary, Treasurer)
+  // Keep the banner focused on district leadership, including the district treasurer.
   const bannerImages = React.useMemo(() => {
     const topDistrict = members
       .filter(
         (m) =>
           m.level === "district" &&
+          !isDwcMember(m) &&
           !/vice president/i.test(m.role) &&
           !/joint secretary/i.test(m.role),
       )
       .sort((a, b) => committeeRoleRank(a.role) - committeeRoleRank(b.role));
-    const orderedFallback = [...members].sort(
-      (a, b) => committeeRoleRank(a.role) - committeeRoleRank(b.role),
-    );
-    return (topDistrict.length >= 3 ? topDistrict : orderedFallback).slice(0, 3);
+    return topDistrict.slice(0, 3);
   }, [members]);
 
   const tickerList = React.useMemo(
@@ -218,12 +234,12 @@ export function CommitteeClient({
     <div className="min-h-dvh bg-white text-[#141414]">
       <SiteHeader onOpenJoin={() => setJoinOpen(true)} />
 
-      {/* 1. Editorial Warm-Cream Collage Hero (Strictly 3 Images) */}
+      {/* 1. Editorial Warm-Cream Collage Hero */}
       <section className="overflow-x-clip bg-[#faf7ec] px-4 pt-8 pb-12 text-[#141414] sm:px-8 sm:pt-12 sm:pb-16 lg:py-20">
         <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-8 sm:gap-12 lg:grid-cols-12">
           <div className="lg:col-span-6">
             <h1 className="font-vaaka text-[2.6rem] leading-[1.12] font-normal tracking-normal text-[#141414] sm:text-6xl lg:text-[4.75rem]">
-              <span className="block">എം എസ് എഫ്</span>
+              <span className="block">msf</span>
               <span className="block">മലപ്പുറം</span>
               <span className="block text-[#056037]">ജില്ലാ കമ്മിറ്റി</span>
             </h1>
@@ -233,7 +249,7 @@ export function CommitteeClient({
             </p>
           </div>
 
-          {/* Right Collage: Strictly 3 Postage-Stamp Images */}
+          {/* Right Collage: District President, General Secretary, and Treasurer */}
           <div className="relative mx-auto flex w-full max-w-md flex-col items-center justify-center lg:col-span-6 lg:max-w-lg">
             {bannerImages.length === 0 ? (
               <Card className="gap-0 rounded-3xl border-2 border-dashed border-[#141414]/25 bg-white/70 px-8 py-12 text-center shadow-none">
@@ -307,11 +323,12 @@ export function CommitteeClient({
             {/* Postmark Stamp Overlay Seal */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute top-[46%] left-1/2 flex h-24 w-24 -translate-x-1/2 -translate-y-1/2 -rotate-12 flex-col items-center justify-center rounded-full border-2 border-dashed border-[#141414]/45 bg-[#faf7ec]/80 text-center font-mono text-[9px] font-bold uppercase tracking-widest text-[#141414]/75 backdrop-blur-[1px]"
+              className="pointer-events-none absolute top-[46%] left-1/2 flex h-24 w-24 -translate-x-1/2 -translate-y-1/2 -rotate-12 items-center justify-center rounded-full border-[3px] border-dotted border-[#475569]/55 bg-[#faf7ec]/95 text-center text-[#334155] shadow-[0_4px_12px_rgba(15,23,42,0.22)] sm:h-28 sm:w-28"
             >
-              <span>MSF MLP</span>
-              <span className="my-0.5 h-px w-12 bg-[#141414]/35" />
-              <span>16 BLOCKS</span>
+              <span className="absolute inset-[7px] rounded-full border border-dashed border-[#475569]/45" />
+              <span className="relative max-w-[72px] font-mono text-[8px] leading-[1.35] font-bold uppercase tracking-[0.12em] sm:max-w-[82px] sm:text-[9px]">
+                msf<br />Malappuram<br />DC
+              </span>
             </div>
               </>
             )}
@@ -507,47 +524,6 @@ export function CommitteeClient({
                 );
               })()}
 
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={filteredMembers.length === 0}
-                onClick={() =>
-                  downloadCsvFile(
-                    "msf-malappuram-committee-directory.csv",
-                    [
-                      "Name",
-                      "Role",
-                      "Level",
-                      "Constituency",
-                      "Panchayath",
-                      "Unit Name",
-                      "Higher Position",
-                      "Blood Group",
-                      "Phone",
-                      "Email",
-                      "QR ID",
-                    ],
-                    filteredMembers.map((m) => [
-                      m.name,
-                      m.role,
-                      m.level,
-                      m.constituency,
-                      m.panchayath || "",
-                      m.unitName || "",
-                      m.higherPosition || "",
-                      m.bloodGroup || "",
-                      m.phone || "",
-                      m.email || "",
-                      m.qrCodeId,
-                    ]),
-                  )
-                }
-                className="h-auto rounded-full border-2 border-[#161616] bg-white px-4 py-2 text-xs font-bold text-[#141414] hover:bg-slate-50"
-              >
-                <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Download CSV</span>
-              </Button>
             </div>
           </div>
         </div>
@@ -611,7 +587,7 @@ export function CommitteeClient({
                   <Card className="col-span-2 justify-between gap-0 rounded-2xl border-transparent bg-[#d92d20] p-6 text-white shadow-sm lg:col-span-3">
                     <div>
                       <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-white/80">
-                        MSF Malappuram Secretariat
+                        msf Malappuram Secretariat
                       </p>
                       <h3 className="mt-2 font-display text-2xl leading-tight font-extrabold sm:text-3xl">
                         Meet &amp; connect in person.

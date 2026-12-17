@@ -60,9 +60,9 @@ export function SiteFooter() {
               >
                 <div className="flex items-center">
                   <img
-                    src="/images/msf-malappuram-logo.png"
-                    alt="MSF Malappuram"
-                    className="h-14 w-auto sm:h-16"
+                    src="/images/msf-malappuram-wordmark.png"
+                    alt="msf Malappuram"
+                    className="h-10 w-auto sm:h-12"
                   />
                 </div>
                 <span className="font-display text-[11px] font-medium uppercase tracking-[0.22em] text-white/85">
@@ -98,7 +98,7 @@ export function SiteFooter() {
 
               <div className="mt-8 space-y-6 text-sm leading-relaxed font-medium text-white/90 sm:text-base">
                 <address className="not-italic">
-                  MSF Malappuram District Committee Office,
+                  msf Malappuram District Committee Office,
                   <br />
                   Down Hill, Malappuram - 676519, Kerala, India
                 </address>
@@ -176,7 +176,7 @@ export function SiteFooter() {
             </nav>
 
             <p className="text-white/70">
-              MSF Malappuram · Learn · Struggle · Serve
+              msf Malappuram · Learn · Struggle · Serve
             </p>
           </div>
         </div>

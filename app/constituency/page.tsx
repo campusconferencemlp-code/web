@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { ConstituencyPortalClient } from "@/components/constituency-portal-client";
 
 export const metadata: Metadata = {
-  title: "Constituency Portal — MSF Malappuram",
+  title: "Constituency Portal — msf Malappuram",
   description:
-    "MSF Malappuram Assembly Constituency committee onboarding, local body setup, reports, and credential portal.",
+    "msf Malappuram Assembly Constituency committee onboarding, local body setup, reports, and credential portal.",
 };
 
 export default function ConstituencyPortalPage() {

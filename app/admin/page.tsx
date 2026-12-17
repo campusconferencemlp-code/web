@@ -310,9 +310,12 @@ export default function AdminDashboardPage() {
   const [upEvTime, setUpEvTime] = React.useState("10:00 AM");
   const [upEvVenue, setUpEvVenue] = React.useState("");
   const [upEvOrganizer, setUpEvOrganizer] = React.useState(
-    "MSF Malappuram District Committee",
+    "msf Malappuram District Committee",
   );
   const [upEvDesc, setUpEvDesc] = React.useState("");
+  const [upEvPosterData, setUpEvPosterData] = React.useState<
+    string | undefined
+  >();
   const [upEvSaving, setUpEvSaving] = React.useState(false);
 
   // Committee form state
@@ -341,6 +344,16 @@ export default function AdminDashboardPage() {
   const [mRawPhoto, setMRawPhoto] = React.useState<string | undefined>();
   const [mCropModalSrc, setMCropModalSrc] = React.useState<string | null>(null);
   const [memberSearch, setMemberSearch] = React.useState("");
+  const [dwcAddOpen, setDwcAddOpen] = React.useState(false);
+  const [dwcSaving, setDwcSaving] = React.useState(false);
+  const [dwcName, setDwcName] = React.useState("");
+  const [dwcPosition, setDwcPosition] = React.useState("District Working Committee Member");
+  const [dwcConstituency, setDwcConstituency] = React.useState("Malappuram");
+  const [dwcPanchayath, setDwcPanchayath] = React.useState("");
+  const [dwcUnitName, setDwcUnitName] = React.useState("");
+  const [dwcPhone, setDwcPhone] = React.useState("");
+  const [dwcEmail, setDwcEmail] = React.useState("");
+  const [dwcBlood, setDwcBlood] = React.useState<BloodGroup | "">("");
 
   // Gallery folder & photo state
   const [folderName, setFolderName] = React.useState("");
@@ -812,7 +825,7 @@ export default function AdminDashboardPage() {
             : item.label;
         return {
           timestamp: feedTimestamp,
-          caption: caption || "MSF Malappuram Campaign Poster",
+          caption: caption || "msf Malappuram Campaign Poster",
           location: feedLocation,
           url: feedUrl,
         };
@@ -950,10 +963,10 @@ export default function AdminDashboardPage() {
           time: upEvTime.trim() || undefined,
           venue: upEvVenue.trim(),
           organizerLabel:
-            upEvOrganizer.trim() || "MSF Malappuram District Committee",
+            upEvOrganizer.trim() || "msf Malappuram District Committee",
           description: upEvDesc.trim() || undefined,
         },
-        undefined,
+        upEvPosterData,
         `Scheduled "${upEvTitle.trim()}" on Home Upcoming Events.`,
       );
       if (ok) {
@@ -961,6 +974,7 @@ export default function AdminDashboardPage() {
         setUpEvDate("");
         setUpEvVenue("");
         setUpEvDesc("");
+        setUpEvPosterData(undefined);
         setScheduleEventOpen(false);
       }
     } finally {
@@ -1016,6 +1030,48 @@ export default function AdminDashboardPage() {
     setMPhotoPreview(undefined);
     setMRawPhoto(undefined);
     void loadSnapshot();
+  };
+
+  const handleSaveDwcMember = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setDwcSaving(true);
+    try {
+      const res = await fetch("/api/committee", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: dwcName,
+          role: dwcPosition,
+          level: "district",
+          constituency: dwcConstituency,
+          panchayath: dwcPanchayath,
+          unitName: dwcUnitName,
+          higherPosition: dwcPosition,
+          phone: dwcPhone,
+          email: dwcEmail,
+          bloodGroup: dwcBlood,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify("err", data.error || "Could not add DWC member.");
+        return;
+      }
+      setCms((prev) => prev ? { ...prev, committeeMembers: data.members } : prev);
+      notify("ok", `Added ${dwcName} to the DWC member list.`);
+      setDwcName("");
+      setDwcPanchayath("");
+      setDwcUnitName("");
+      setDwcPhone("");
+      setDwcEmail("");
+      setDwcBlood("");
+      setDwcAddOpen(false);
+      void loadSnapshot();
+    } catch {
+      notify("err", "Could not add DWC member.");
+    } finally {
+      setDwcSaving(false);
+    }
   };
 
   const handleDeleteMember = async (id: string, name: string) => {
@@ -1170,7 +1226,7 @@ export default function AdminDashboardPage() {
               </span>
               <div>
                 <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#056037]">
-                  MSF Malappuram CMS
+                  msf Malappuram CMS
                 </p>
                 <h1 className="font-display text-2xl font-extrabold">
                   Administrator Sign In
@@ -1971,7 +2027,7 @@ export default function AdminDashboardPage() {
                 {activeTabMeta.label}
               </p>
               <p className="truncate font-mono text-[10px] text-slate-400">
-                MSF Malappuram Admin
+                msf Malappuram Admin
               </p>
             </div>
           </div>
@@ -2147,7 +2203,7 @@ export default function AdminDashboardPage() {
                       {/* Deep Emerald Gradient Feature Card */}
                       <div className="rounded-2xl bg-gradient-to-br from-[#0f8b56] via-[#0b7447] to-[#065131] p-4 text-white shadow-sm">
                         <div className="flex items-center justify-between text-[11px] font-bold tracking-wider uppercase text-emerald-100">
-                          <span>MSF MLP</span>
+                          <span>msf MLP</span>
                           <Megaphone className="h-3.5 w-3.5 text-emerald-200" />
                         </div>
                         <p className="mt-2.5 text-[11px] text-emerald-100/80">
@@ -3679,6 +3735,27 @@ export default function AdminDashboardPage() {
 
                       <div className="flex flex-wrap items-center gap-2">
                         <select
+                          value={activeCampaignId}
+                          onChange={(e) => setActiveCampaignId(e.target.value)}
+                          aria-label="Select campaign for DWC jurisdiction status"
+                          className="rounded-full border border-slate-300 bg-white px-4 py-2 text-xs font-semibold"
+                        >
+                          {chartedCampaigns.map((campaign) => (
+                            <option key={campaign.id} value={campaign.id}>
+                              {campaign.title}{campaign.isOpen ? " · Open" : " · Closed"}
+                            </option>
+                          ))}
+                        </select>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => setDwcAddOpen(true)}
+                          className="rounded-full bg-[#056037] text-xs font-bold text-white hover:bg-[#044c2c]"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          Add DWC Member
+                        </Button>
+                        <select
                           value={campConstFilter}
                           onChange={(e) => setCampConstFilter(e.target.value)}
                           aria-label="Filter tracker by constituency"
@@ -4054,6 +4131,15 @@ export default function AdminDashboardPage() {
                               </p>
                             </div>
 
+                            {item.posterSrc && (
+                              <img
+                                src={item.posterSrc}
+                                alt={`${item.title} poster`}
+                                className="h-20 w-16 shrink-0 rounded-xl object-cover"
+                                loading="lazy"
+                              />
+                            )}
+
                             <Button
                               type="button"
                               variant="ghost"
@@ -4369,7 +4455,7 @@ export default function AdminDashboardPage() {
                         <div className="h-full w-full overflow-hidden bg-slate-200">
                           <MemberPortrait
                             member={{
-                              name: mName || "MSF",
+                              name: mName || "msf",
                               photoSrc: mPhotoPreview,
                               stampColor: mStamp,
                             }}
@@ -4557,9 +4643,7 @@ export default function AdminDashboardPage() {
                         aria-label="Working or Higher Committee Position"
                         className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                       >
-                        <option value="">
-                          Working / Higher Position (Optional)
-                        </option>
+                        <option value="">Select committee role (Optional)</option>
                         {HIGHER_COMMITTEE_POSITIONS.map((pos) => (
                           <option key={pos} value={pos}>
                             {pos}
@@ -6243,6 +6327,39 @@ export default function AdminDashboardPage() {
         onClose={() => setSelectedUnitConf(null)}
       />
 
+      <Dialog open={dwcAddOpen} onOpenChange={setDwcAddOpen}>
+        <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-3xl border-slate-200 bg-white p-6 text-[#111827]">
+          <DialogHeader>
+            <DialogTitle className="font-display text-xl font-bold">
+              Add District Working Committee Member
+            </DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleSaveDwcMember} className="space-y-3.5">
+            <Input required value={dwcName} onChange={(e) => setDwcName(e.target.value)} placeholder="Full name" className="h-auto rounded-xl border-slate-300 px-3.5 py-2.5 text-sm" />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <select value={dwcPosition} onChange={(e) => setDwcPosition(e.target.value)} className="rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                {["State Committee Member", "State Working Committee Member", "District Working Committee Member", "District Wing Convenor"].map((role) => <option key={role} value={role}>{role}</option>)}
+              </select>
+              <select value={dwcConstituency} onChange={(e) => setDwcConstituency(e.target.value)} className="rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                {(cms?.constituencies ?? []).map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
+              </select>
+              <Input value={dwcPanchayath} onChange={(e) => setDwcPanchayath(e.target.value)} placeholder="Panchayath / Municipality" className="h-auto rounded-xl border-slate-300 px-3 py-2 text-sm" />
+              <Input value={dwcUnitName} onChange={(e) => setDwcUnitName(e.target.value)} placeholder="Unit name" className="h-auto rounded-xl border-slate-300 px-3 py-2 text-sm" />
+              <Input required type="tel" value={dwcPhone} onChange={(e) => setDwcPhone(e.target.value)} placeholder="Phone number" className="h-auto rounded-xl border-slate-300 px-3 py-2 text-sm" />
+              <Input type="email" value={dwcEmail} onChange={(e) => setDwcEmail(e.target.value)} placeholder="Email (optional)" className="h-auto rounded-xl border-slate-300 px-3 py-2 text-sm" />
+              <select value={dwcBlood} onChange={(e) => setDwcBlood(e.target.value as BloodGroup | "")} className="rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                <option value="">Blood group (optional)</option>
+                {BLOOD_GROUPS.map((group) => <option key={group} value={group}>{group}</option>)}
+              </select>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button type="button" variant="outline" onClick={() => setDwcAddOpen(false)} className="rounded-full">Cancel</Button>
+              <Button type="submit" disabled={dwcSaving} className="rounded-full bg-[#056037] font-bold text-white hover:bg-[#044c2c]">{dwcSaving ? "Saving…" : "Save DWC Member"}</Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
       {/* Schedule an Event Dialog (DC Admin) */}
       <Dialog open={scheduleEventOpen} onOpenChange={setScheduleEventOpen}>
         <DialogContent className="w-[calc(100%-2rem)] max-w-md rounded-3xl border-slate-200 bg-white p-6 text-[#111827]">
@@ -6306,9 +6423,65 @@ export default function AdminDashboardPage() {
                 type="text"
                 value={upEvOrganizer}
                 onChange={(e) => setUpEvOrganizer(e.target.value)}
-                placeholder="MSF Malappuram District Committee"
+                placeholder="msf Malappuram District Committee"
                 className="mt-1 h-auto rounded-xl border-slate-300 px-3.5 py-2 text-xs"
               />
+            </div>
+
+            <div>
+              <Label className="text-xs font-bold">
+                Event Poster or Banner (Optional)
+              </Label>
+              <div className="mt-1.5 flex flex-wrap items-center gap-3">
+                <label
+                  htmlFor="upcoming-event-poster"
+                  className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:border-[#056037] hover:text-[#056037]"
+                >
+                  <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                  {upEvPosterData ? "Change image" : "Upload image"}
+                </label>
+                <input
+                  id="upcoming-event-poster"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  className="sr-only"
+                  onChange={async (event) => {
+                    const file = event.currentTarget.files?.[0];
+                    if (!file) return;
+                    if (file.size > 3.5 * 1024 * 1024) {
+                      notify("err", "Choose an image smaller than 3.5 MB.");
+                      event.currentTarget.value = "";
+                      return;
+                    }
+                    try {
+                      setUpEvPosterData(await fileToDataUrl(file));
+                    } catch {
+                      notify("err", "Could not read the selected image.");
+                    }
+                  }}
+                />
+                {upEvPosterData && (
+                  <img
+                    src={upEvPosterData}
+                    alt="Event poster preview"
+                    className="h-16 w-24 rounded-lg border border-slate-200 object-cover"
+                  />
+                )}
+                {upEvPosterData && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    onClick={() => setUpEvPosterData(undefined)}
+                    className="rounded-full text-xs text-slate-500"
+                  >
+                    Remove
+                  </Button>
+                )}
+              </div>
+              <p className="mt-1 text-[11px] text-slate-500">
+                PNG, JPG, WebP, or GIF. Maximum size 3.5 MB.
+              </p>
             </div>
 
             <div>

@@ -23,7 +23,7 @@ const SUPPORTED_IMAGE_PREFIX = /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i;
 export function filenameToLabel(filename: string): string {
   const stem = filename.replace(/\.[^.]+$/, "").trim();
   const clean = stem.replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim();
-  if (!clean) return "MSF Upload";
+  if (!clean) return "msf Upload";
   return clean.replace(/\b\w/g, (c) => c.toUpperCase());
 }
 

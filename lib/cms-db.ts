@@ -77,6 +77,16 @@ export interface AuditLogEntry {
   createdAt: string;
 }
 
+export interface UnitConferenceArchiveImage {
+  id: string;
+  unitName: string;
+  constituency: string;
+  panchayath?: string;
+  date: string;
+  photoSrc: string;
+  photoAlt: string;
+}
+
 export interface CmsSnapshot {
   about: AboutSettings;
   unitTemplates: UnitTemplateSettings;
@@ -102,11 +112,11 @@ export const DEFAULT_UNIT_TEMPLATES: UnitTemplateSettings = {
 };
 
 const DEFAULT_ABOUT: AboutSettings = {
-  eyebrow: "About MSF Malappuram",
+  eyebrow: "About msf Malappuram",
   headline:
     "Standing with every student across Malappuram's schools, colleges & universities.",
   summary:
-    "Inspired by the educational renaissance championed by Prof. C.H. Muhammed Koya, MSF Malappuram works for Plus One seat parity, transparent Calicut University governance, Haritha women's empowerment, and grassroots student solidarity across 16 constituencies.",
+    "Inspired by the educational renaissance championed by Prof. C.H. Muhammed Koya, msf Malappuram works for Plus One seat parity, transparent Calicut University governance, Haritha women's empowerment, and grassroots student solidarity across 16 constituencies.",
   unitCampaignTarget: UNIT_CAMPAIGN_TOTAL_TARGET,
   heroImageSrc: "/images/hero-showcase.jpg",
   heroCtaLabel: "Unit Registration",
@@ -664,19 +674,61 @@ export async function getHomePageData(): Promise<
   > & {
     unitConferencesCount: number;
     panchayathsCount: number;
+    unitConferenceArchiveImages: UnitConferenceArchiveImage[];
   }
 > {
+  const weeklyArchiveImages = (
+    conferences: UnitConferenceItem[],
+  ): UnitConferenceArchiveImage[] => {
+    const images = conferences
+      .filter(
+        (conference) =>
+          isUnitConferenceApproved(conference) &&
+          Boolean(
+            conference.inaugurationPhotoSrc ||
+              (conference.photoSrc &&
+                conference.photoSrc !== "/images/unit-conference.jpg" &&
+                conference.photoSrc !== conference.audiencePhotoSrc),
+          ),
+      )
+      .map((conference) => {
+        const photoSrc =
+          conference.inaugurationPhotoSrc || conference.photoSrc;
+        return {
+          id: conference.id,
+          unitName: conference.unitName,
+          constituency: conference.constituency,
+          panchayath: conference.panchayath,
+          date: conference.date,
+          photoSrc,
+          photoAlt:
+            conference.photoAlt ||
+            `${conference.unitName} inauguration, ${conference.constituency}`,
+        };
+      })
+      .sort((a, b) => a.id.localeCompare(b.id));
+
+    if (images.length < 2) return images;
+    const week = Math.floor(
+      (Date.now() + 4 * 24 * 60 * 60 * 1000) / (7 * 24 * 60 * 60 * 1000),
+    );
+    const offset = week % images.length;
+    return [...images.slice(offset), ...images.slice(0, offset)];
+  };
+
   if (cachedSnapshot && Date.now() < cacheExpiresAt) {
+    const approvedConferences = cachedSnapshot.unitConferences.filter(
+      isUnitConferenceApproved,
+    );
     return {
       about: cachedSnapshot.about,
       events: cachedSnapshot.events,
       feedPosts: cachedSnapshot.feedPosts,
       upcomingEvents: cachedSnapshot.upcomingEvents,
       constituencies: cachedSnapshot.constituencies,
-      unitConferencesCount: cachedSnapshot.unitConferences.filter(
-        isUnitConferenceApproved,
-      ).length,
+      unitConferencesCount: approvedConferences.length,
       panchayathsCount: cachedSnapshot.panchayaths.length,
+      unitConferenceArchiveImages: weeklyArchiveImages(approvedConferences),
     };
   }
   const [
@@ -699,15 +751,14 @@ export async function getHomePageData(): Promise<
     { sql: "SELECT COUNT(*) as c FROM panchayaths" },
   ]);
   const aboutRow = aboutRows[0] as { value?: string } | undefined;
-  const approvedUcCount = ucRows.filter((r) => {
+  const approvedConferences = ucRows.flatMap((r) => {
     try {
-      return isUnitConferenceApproved(
-        JSON.parse(String(r.payload)) as UnitConferenceItem,
-      );
+      const conference = JSON.parse(String(r.payload)) as UnitConferenceItem;
+      return isUnitConferenceApproved(conference) ? [conference] : [];
     } catch {
-      return false;
+      return [];
     }
-  }).length;
+  });
   return {
     about: aboutRow?.value
       ? (JSON.parse(aboutRow.value) as AboutSettings)
@@ -726,10 +777,11 @@ export async function getHomePageData(): Promise<
       charteredUnits: Number(r.chartered_units),
       targetUnits: Number(r.target_units),
     })),
-    unitConferencesCount: approvedUcCount,
+    unitConferencesCount: approvedConferences.length,
     panchayathsCount: Number(
       (panCountRows[0] as { c?: number | string } | undefined)?.c ?? 0,
     ),
+    unitConferenceArchiveImages: weeklyArchiveImages(approvedConferences),
   };
 }
 
@@ -778,17 +830,44 @@ export async function getGalleryPageData(): Promise<{
 }
 
 export function computeTotalUnitTarget(
-  panchayaths: Array<{ targetUnits: number }>,
-  constituencies: Array<{ targetUnits: number }>,
+  panchayaths: Array<{ targetUnits: number; constituencyId?: string }>,
+  constituencies: Array<{ targetUnits: number; id?: string }>,
 ): number {
-  const panSum = panchayaths.reduce(
-    (sum, p) => sum + Math.max(0, Number(p.targetUnits ?? 0)),
-    0,
-  );
-  if (panSum > 0) return panSum;
-  return constituencies.reduce(
-    (sum, c) => sum + Math.max(0, Number(c.targetUnits ?? 0)),
-    0,
+  const targetsByConstituency = new Map<string, number>();
+  let unassignedPanchayathTargets = 0;
+
+  for (const panchayath of panchayaths) {
+    const target = Math.max(0, Number(panchayath.targetUnits ?? 0));
+    if (panchayath.constituencyId) {
+      targetsByConstituency.set(
+        panchayath.constituencyId,
+        (targetsByConstituency.get(panchayath.constituencyId) ?? 0) + target,
+      );
+    } else {
+      unassignedPanchayathTargets += target;
+    }
+  }
+
+  if (!panchayaths.some((p) => p.constituencyId)) {
+    const panchayathTotal = panchayaths.reduce(
+      (sum, p) => sum + Math.max(0, Number(p.targetUnits ?? 0)),
+      0,
+    );
+    if (panchayathTotal > 0) return panchayathTotal;
+  }
+
+  return (
+    unassignedPanchayathTargets +
+    constituencies.reduce((sum, constituency) => {
+      const panchayathTarget = constituency.id
+        ? targetsByConstituency.get(constituency.id)
+        : undefined;
+      return (
+        sum +
+        (panchayathTarget ??
+          Math.max(0, Number(constituency.targetUnits ?? 0)))
+      );
+    }, 0)
   );
 }
 
@@ -886,6 +965,7 @@ export async function getCampaignsPageData(): Promise<{
 export async function getUnitsPageData(): Promise<{
   constituencies: ConstituencyRecord[];
   unitConferences: UnitConferenceItem[];
+  upcomingEvents: UpcomingScheduleItem[];
   unitCampaignTarget: number;
   unitTemplates: UnitTemplateSettings;
 }> {
@@ -895,6 +975,7 @@ export async function getUnitsPageData(): Promise<{
       unitConferences: cachedSnapshot.unitConferences.filter(
         isUnitConferenceApproved,
       ),
+      upcomingEvents: cachedSnapshot.upcomingEvents,
       unitCampaignTarget: computeTotalUnitTarget(
         cachedSnapshot.panchayaths,
         cachedSnapshot.constituencies,
@@ -902,7 +983,7 @@ export async function getUnitsPageData(): Promise<{
       unitTemplates: cachedSnapshot.unitTemplates,
     };
   }
-  const [settingsRows, constRows, panRows, ucRows] = await dbReadBatch([
+  const [settingsRows, constRows, panRows, ucRows, upcomingRows] = await dbReadBatch([
     {
       sql: "SELECT key, value FROM site_settings WHERE key IN (?, ?)",
       params: ["about", "unit_templates"],
@@ -911,9 +992,10 @@ export async function getUnitsPageData(): Promise<{
       sql: "SELECT id, name, zone, chartered_units, target_units FROM constituencies ORDER BY name ASC",
     },
     {
-      sql: "SELECT target_units FROM panchayaths",
+      sql: "SELECT constituency_id, target_units FROM panchayaths",
     },
     { sql: "SELECT payload FROM unit_conferences ORDER BY sort_order ASC" },
+    { sql: "SELECT payload FROM upcoming_events ORDER BY sort_order ASC" },
   ]);
   const settingsMap = new Map<string, string>();
   for (const r of settingsRows as Array<{ key?: string; value?: string }>) {
@@ -935,6 +1017,7 @@ export async function getUnitsPageData(): Promise<{
     targetUnits: Number(r.target_units),
   }));
   const mappedPanTargets = panRows.map((r) => ({
+    constituencyId: String(r.constituency_id),
     targetUnits: Number(r.target_units),
   }));
   return {
@@ -942,6 +1025,9 @@ export async function getUnitsPageData(): Promise<{
     unitConferences: ucRows
       .map((r) => JSON.parse(String(r.payload)) as UnitConferenceItem)
       .filter(isUnitConferenceApproved),
+    upcomingEvents: upcomingRows.map(
+      (r) => JSON.parse(String(r.payload)) as UpcomingScheduleItem,
+    ),
     unitCampaignTarget: computeTotalUnitTarget(
       mappedPanTargets,
       mappedConstituencies,

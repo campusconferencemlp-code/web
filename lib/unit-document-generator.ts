@@ -289,7 +289,7 @@ function initialsFrom(name: string): string {
       .filter(Boolean)
       .slice(0, 2)
       .map((p) => p[0]?.toUpperCase() ?? "")
-      .join("") || "MSF"
+      .join("") || "msf"
   );
 }
 
@@ -420,7 +420,7 @@ async function renderUnitCommitteePosterCanvas(
     ctx.fillStyle = "#ffffff";
     ctx.font = '700 18px "Anek Malayalam", sans-serif';
     ctx.textAlign = "center";
-    ctx.fillText("MSF MALAPPURAM · UNIT COMMITTEE", W / 2, 146);
+    ctx.fillText("msf MALAPPURAM · UNIT COMMITTEE", W / 2, 146);
   }
 
   const presName = conference.committee?.president.name || conference.president;
@@ -509,7 +509,7 @@ async function renderAffiliationCertificateCanvas(
     ctx.font = '500 24px "Anek Malayalam", sans-serif';
     ctx.fillText("This is to certify that the student unit", W / 2, 370);
     ctx.fillText(
-      "has convened its official Unit Conference and is hereby affiliated to MSF Malappuram District Committee.",
+      "has convened its official Unit Conference and is hereby affiliated to msf Malappuram District Committee.",
       W / 2,
       630,
     );

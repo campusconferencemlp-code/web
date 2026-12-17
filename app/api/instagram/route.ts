@@ -53,7 +53,7 @@ export async function GET() {
         id: item.id,
         handle: "@msf_malappuram_dc_official",
         timestamp: formatIgDate(item.timestamp),
-        caption: item.caption || "MSF Malappuram District Committee update",
+        caption: item.caption || "msf Malappuram District Committee update",
         location: "Malappuram",
         likes: "",
         imageSrc:
@@ -62,7 +62,7 @@ export async function GET() {
             : item.media_url || "/images/hero-auditorium.jpg",
         imageAlt: item.caption
           ? item.caption.slice(0, 110)
-          : "MSF Malappuram Instagram post",
+          : "msf Malappuram Instagram post",
         url:
           item.permalink ||
           "https://www.instagram.com/msf_malappuram_dc_official/",
