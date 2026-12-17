@@ -7,6 +7,7 @@ import {
   CalendarCheck,
   Check,
   Compass,
+  Download,
   Eye,
   EyeOff,
   FileText,
@@ -22,9 +23,10 @@ import {
 import type {
   CircularItem,
   UnitConferenceItem,
+  UnitTemplateSettings,
   UpcomingScheduleItem,
 } from "@/data/msf-data";
-import type { PanchayathRecord } from "@/lib/cms-db";
+import type { ConstituencyRecord, PanchayathRecord } from "@/lib/cms-db";
 import type { PublicOrgAccount, UnitWardRecord } from "@/lib/org-portal-db";
 import {
   OrgCommitteeForm,
@@ -35,6 +37,8 @@ import {
   OrgKpiCard,
   OrgPortalBanner,
 } from "@/components/org-portal-chrome";
+import { downloadCsvFile, slugifyFilename } from "@/lib/csv-export";
+import { ReportUnitConferenceDialog } from "@/components/report-unit-conference-dialog";
 import { UnitConferenceDetailDialog } from "@/components/unit-conference-detail-dialog";
 import { OrgCircularsSection } from "@/components/org-circulars-section";
 import { OrgScheduleUnitSection } from "@/components/org-schedule-unit-section";
@@ -51,11 +55,14 @@ interface LocalBodySnapshot {
   panchayath: PanchayathRecord | null;
   unitsWards: UnitWardRecord[];
   unitConferences: UnitConferenceItem[];
+  pendingConferences?: UnitConferenceItem[];
+  unitTemplates?: UnitTemplateSettings;
   circulars: CircularItem[];
   scheduledUnits: UpcomingScheduleItem[];
 }
 
 interface WardDraftRow {
+  id?: string;
   wardName: string;
   wardNumber: string;
   formed?: boolean;
@@ -92,6 +99,13 @@ export function LocalBodyPortalClient() {
   const [editingCommittee, setEditingCommittee] = React.useState(false);
   const [selectedConference, setSelectedConference] =
     React.useState<UnitConferenceItem | null>(null);
+  const [regOpen, setRegOpen] = React.useState(false);
+  const [regPrefill, setRegPrefill] = React.useState<{
+    unitName?: string;
+    wardNo?: string;
+    constituency?: string;
+    panchayath?: string;
+  } | null>(null);
 
   const notify = (kind: "ok" | "err", text: string) => {
     setBanner({ kind, text });
@@ -122,6 +136,7 @@ export function LocalBodyPortalClient() {
     if (data.unitsWards.length > 0) {
       setWardsDraft(
         data.unitsWards.map((w) => ({
+          id: w.id,
           wardName: w.wardName,
           wardNumber: w.wardNumber,
           formed: w.formed,
@@ -191,6 +206,7 @@ export function LocalBodyPortalClient() {
         if (snap.unitsWards.length > 0) {
           setWardsDraft(
             snap.unitsWards.map((w) => ({
+              id: w.id,
               wardName: w.wardName,
               wardNumber: w.wardNumber,
               formed: w.formed,
@@ -229,7 +245,7 @@ export function LocalBodyPortalClient() {
     }
     const res = await postPortal(
       "saveUnitsWards",
-      { units: cleaned },
+      { units: cleaned, replaceMissing: editingWards },
       `Saved ${cleaned.length} units / wards under ${snapshot?.account.panchayathName || "local body"}.`,
     );
     if (res) {
@@ -353,6 +369,26 @@ export function LocalBodyPortalClient() {
   }
 
   const { account, panchayath, unitsWards, unitConferences } = snapshot;
+  const pendingConfs = snapshot.pendingConferences ?? [];
+  const isWardPendingReview = (w: UnitWardRecord) =>
+    pendingConfs.some(
+      (pc) =>
+        pc.unitName.trim().toLowerCase() === w.wardName.trim().toLowerCase() ||
+        (Boolean(pc.wardNo?.trim()) &&
+          pc.wardNo!.trim().toLowerCase() ===
+            w.wardNumber.trim().toLowerCase()),
+    );
+
+  const openUnitRegistrationForWard = (w: UnitWardRecord) => {
+    setRegPrefill({
+      unitName: w.wardName,
+      wardNo: w.wardNumber,
+      constituency: account.constituencyName,
+      panchayath: account.panchayathName || panchayath?.name || "",
+    });
+    setRegOpen(true);
+  };
+
   const formedCount = unitsWards.filter((w) => w.formed).length;
   const targetUnits = panchayath?.targetUnits || Math.max(1, unitsWards.length);
   const progressPct =
@@ -685,67 +721,125 @@ export function LocalBodyPortalClient() {
               {/* TAB 1: Scoped Unit Performance & Conferences */}
               <TabsContent value="performance" className="space-y-6">
                 <Card className="gap-4 rounded-2xl border-slate-200 bg-white p-4 shadow-none sm:rounded-3xl sm:p-6">
-                  <div>
-                    <h2 className="font-display text-lg font-bold sm:text-xl">
-                      Ward / Unit Status in {account.panchayathName}
-                    </h2>
-                    <p className="text-xs text-slate-500">
-                      Mark units formed as unit conferences and committee formations complete.
-                    </p>
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h2 className="font-display text-lg font-bold sm:text-xl">
+                        Ward / Unit Status in {account.panchayathName}
+                      </h2>
+                      <p className="text-xs text-slate-500">
+                        Submit Unit Registration for each ward; units are marked formed once verified and accepted by District Admin.
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      disabled={unitsWards.length === 0}
+                      onClick={() =>
+                        downloadCsvFile(
+                          `${slugifyFilename(account.panchayathName || "localbody")}-wards-report.csv`,
+                          [
+                            "Ward No",
+                            "Unit / Ward Name",
+                            "Local Body",
+                            "Constituency",
+                            "Status",
+                            "Affiliation Code",
+                            "President",
+                            "General Secretary",
+                          ],
+                          unitsWards.map((w) => {
+                            const pendingReview =
+                              !w.formed && isWardPendingReview(w);
+                            const conf = unitConferences.find(
+                              (uc) =>
+                                uc.unitName.trim().toLowerCase() ===
+                                w.wardName.trim().toLowerCase(),
+                            );
+                            return [
+                              w.wardNumber,
+                              w.wardName,
+                              w.panchayathName,
+                              w.constituencyName,
+                              w.formed
+                                ? "Unit Formed"
+                                : pendingReview
+                                  ? "Pending Admin Review"
+                                  : "Pending",
+                              conf?.affiliationCode || "",
+                              conf?.president || "",
+                              conf?.secretary || "",
+                            ];
+                          }),
+                        )
+                      }
+                      className="rounded-full bg-white text-xs font-bold"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      <span>Download Report CSV</span>
+                    </Button>
                   </div>
 
                   {/* Minimal Mobile Wards List with Left Circular Icon */}
                   <div className="space-y-2.5 sm:hidden">
-                    {unitsWards.map((w) => (
-                      <div
-                        key={w.id}
-                        className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/50 p-3 text-xs"
-                      >
-                        <div className="flex min-w-0 items-center gap-3">
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-[#056037]">
-                            <Compass className="h-4 w-4" aria-hidden="true" />
-                          </div>
-                          <div className="min-w-0">
-                            <p className="truncate font-bold text-[#111827]">
-                              {w.wardName}
-                            </p>
-                            <p className="font-mono text-[10.5px] text-slate-500">
-                              Ward {w.wardNumber} ·{" "}
-                              <span
-                                className={
-                                  w.formed
-                                    ? "font-semibold text-[#056037]"
-                                    : "text-slate-500"
-                                }
-                              >
-                                {w.formed ? "Unit Formed" : "Pending"}
-                              </span>
-                            </p>
-                          </div>
-                        </div>
-                        <Button
-                          type="button"
-                          size="xs"
-                          variant={w.formed ? "outline" : "default"}
-                          disabled={saving}
-                          onClick={() =>
-                            postPortal(
-                              "toggleWardFormed",
-                              { wardId: w.id, formed: !w.formed },
-                              `${w.wardName} marked ${!w.formed ? "formed" : "pending"}.`,
-                            )
-                          }
-                          className={
-                            w.formed
-                              ? "shrink-0 rounded-full bg-white"
-                              : "shrink-0 rounded-full bg-[#056037] text-white hover:bg-[#044d2c]"
-                          }
+                    {unitsWards.map((w) => {
+                      const pendingReview = !w.formed && isWardPendingReview(w);
+                      return (
+                        <div
+                          key={w.id}
+                          className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/50 p-3 text-xs"
                         >
-                          <Check className="h-3 w-3" />
-                          <span>{w.formed ? "Formed" : "Mark"}</span>
-                        </Button>
-                      </div>
-                    ))}
+                          <div className="flex min-w-0 items-center gap-3">
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-[#056037]">
+                              <Compass className="h-4 w-4" aria-hidden="true" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="truncate font-bold text-[#111827]">
+                                {w.wardName}
+                              </p>
+                              <p className="font-mono text-[10.5px] text-slate-500">
+                                Ward {w.wardNumber} ·{" "}
+                                <span
+                                  className={
+                                    w.formed
+                                      ? "font-semibold text-[#056037]"
+                                      : pendingReview
+                                        ? "font-semibold text-amber-700"
+                                        : "text-slate-500"
+                                  }
+                                >
+                                  {w.formed
+                                    ? "Unit Formed"
+                                    : pendingReview
+                                      ? "Pending Admin Review"
+                                      : "Pending"}
+                                </span>
+                              </p>
+                            </div>
+                          </div>
+                          {w.formed ? (
+                            <Badge className="shrink-0 bg-emerald-100 text-[10px] font-bold text-emerald-800 hover:bg-emerald-100">
+                              <Check className="mr-1 h-3 w-3" />
+                              Formed
+                            </Badge>
+                          ) : pendingReview ? (
+                            <Badge className="shrink-0 bg-amber-100 text-[10px] font-bold text-amber-900 hover:bg-amber-100">
+                              Pending Review
+                            </Badge>
+                          ) : (
+                            <Button
+                              type="button"
+                              size="xs"
+                              onClick={() => openUnitRegistrationForWard(w)}
+                              className="shrink-0 rounded-full bg-[#056037] text-white hover:bg-[#044d2c]"
+                            >
+                              <Flag className="h-3 w-3" />
+                              <span>Unit Registration</span>
+                            </Button>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
 
                   {/* Desktop Wards Table */}
@@ -756,59 +850,64 @@ export function LocalBodyPortalClient() {
                           <th className="py-2.5 pr-4">Ward No.</th>
                           <th className="py-2.5 pr-4">Unit / Ward Name</th>
                           <th className="py-2.5 pr-4">Status</th>
-                          <th className="py-2.5 text-right">Update</th>
+                          <th className="py-2.5 text-right">Action</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
-                        {unitsWards.map((w) => (
-                          <tr key={w.id}>
-                            <td className="py-3 pr-4 font-mono font-bold text-[#056037]">
-                              Ward {w.wardNumber}
-                            </td>
-                            <td className="py-3 pr-4 font-semibold text-[#111827]">
-                              {w.wardName}
-                            </td>
-                            <td className="py-3 pr-4">
-                              {w.formed ? (
-                                <Badge className="bg-emerald-50 text-[10px] font-bold text-emerald-700 hover:bg-emerald-50">
-                                  Unit Formed
-                                </Badge>
-                              ) : (
-                                <Badge
-                                  variant="secondary"
-                                  className="text-[10px] text-slate-600"
-                                >
-                                  Pending
-                                </Badge>
-                              )}
-                            </td>
-                            <td className="py-3 text-right">
-                              <Button
-                                type="button"
-                                size="xs"
-                                variant={w.formed ? "outline" : "default"}
-                                disabled={saving}
-                                onClick={() =>
-                                  postPortal(
-                                    "toggleWardFormed",
-                                    { wardId: w.id, formed: !w.formed },
-                                    `${w.wardName} marked ${!w.formed ? "formed" : "pending"}.`,
-                                  )
-                                }
-                                className={
-                                  w.formed
-                                    ? "rounded-full"
-                                    : "rounded-full bg-[#056037] text-white hover:bg-[#044d2c]"
-                                }
-                              >
-                                <Check className="h-3 w-3" />
-                                <span>
-                                  {w.formed ? "Mark Pending" : "Mark Formed"}
-                                </span>
-                              </Button>
-                            </td>
-                          </tr>
-                        ))}
+                        {unitsWards.map((w) => {
+                          const pendingReview =
+                            !w.formed && isWardPendingReview(w);
+                          return (
+                            <tr key={w.id}>
+                              <td className="py-3 pr-4 font-mono font-bold text-[#056037]">
+                                Ward {w.wardNumber}
+                              </td>
+                              <td className="py-3 pr-4 font-semibold text-[#111827]">
+                                {w.wardName}
+                              </td>
+                              <td className="py-3 pr-4">
+                                {w.formed ? (
+                                  <Badge className="bg-emerald-50 text-[10px] font-bold text-emerald-700 hover:bg-emerald-50">
+                                    Unit Formed
+                                  </Badge>
+                                ) : pendingReview ? (
+                                  <Badge className="bg-amber-100 text-[10px] font-bold text-amber-900 hover:bg-amber-100">
+                                    Pending Admin Review
+                                  </Badge>
+                                ) : (
+                                  <Badge
+                                    variant="secondary"
+                                    className="text-[10px] text-slate-600"
+                                  >
+                                    Pending
+                                  </Badge>
+                                )}
+                              </td>
+                              <td className="py-3 text-right">
+                                {w.formed ? (
+                                  <Badge className="bg-emerald-50 px-3 py-1 text-[10.5px] font-bold text-[#056037] hover:bg-emerald-50">
+                                    <Check className="mr-1 h-3 w-3" />
+                                    Verified by Admin
+                                  </Badge>
+                                ) : pendingReview ? (
+                                  <Badge className="bg-amber-100 px-3 py-1 text-[10.5px] font-bold text-amber-900 hover:bg-amber-100">
+                                    Submitted for Review
+                                  </Badge>
+                                ) : (
+                                  <Button
+                                    type="button"
+                                    size="xs"
+                                    onClick={() => openUnitRegistrationForWard(w)}
+                                    className="rounded-full bg-[#056037] px-3.5 text-white hover:bg-[#044d2c]"
+                                  >
+                                    <Flag className="h-3 w-3" />
+                                    <span>Unit Registration</span>
+                                  </Button>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
@@ -840,11 +939,56 @@ export function LocalBodyPortalClient() {
 
                 {/* Local Body Unit Conferences */}
                 <Card className="gap-4 rounded-3xl border-slate-200 bg-white p-6 shadow-none">
-                  <div className="flex items-center gap-2">
-                    <CalendarCheck className="h-5 w-5 text-[#056037]" />
-                    <h2 className="font-display text-xl font-bold">
-                      Unit Conferences in {account.panchayathName}
-                    </h2>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <CalendarCheck className="h-5 w-5 text-[#056037]" />
+                      <h2 className="font-display text-xl font-bold">
+                        Unit Conferences in {account.panchayathName}
+                      </h2>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      disabled={unitConferences.length === 0}
+                      onClick={() =>
+                        downloadCsvFile(
+                          `${slugifyFilename(account.panchayathName || "localbody")}-conferences-report.csv`,
+                          [
+                            "Affiliation Code",
+                            "Unit Name",
+                            "Ward No",
+                            "Local Body",
+                            "Constituency",
+                            "Date",
+                            "Delegates",
+                            "President",
+                            "President Phone",
+                            "General Secretary",
+                            "Secretary Phone",
+                            "Treasurer",
+                          ],
+                          unitConferences.map((uc) => [
+                            uc.affiliationCode || uc.id,
+                            uc.unitName,
+                            uc.wardNo || "",
+                            uc.panchayath || "",
+                            uc.constituency,
+                            uc.date,
+                            uc.delegates,
+                            uc.president,
+                            uc.committee?.president.phone || "",
+                            uc.secretary,
+                            uc.committee?.generalSecretary.phone || "",
+                            uc.treasurer || "",
+                          ]),
+                        )
+                      }
+                      className="rounded-full bg-white text-xs font-bold"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      <span>Download CSV</span>
+                    </Button>
                   </div>
 
                   {unitConferences.length === 0 ? (
@@ -914,6 +1058,7 @@ export function LocalBodyPortalClient() {
                             setWardsDraft(
                               unitsWards.length > 0
                                 ? unitsWards.map((w) => ({
+                                    id: w.id,
                                     wardName: w.wardName,
                                     wardNumber: w.wardNumber,
                                     formed: w.formed,
@@ -1128,7 +1273,33 @@ export function LocalBodyPortalClient() {
       </main>
       <UnitConferenceDetailDialog
         conference={selectedConference}
+        templates={snapshot.unitTemplates}
         onClose={() => setSelectedConference(null)}
+      />
+      <ReportUnitConferenceDialog
+        open={regOpen}
+        onOpenChange={(next) => {
+          setRegOpen(next);
+          if (!next) setRegPrefill(null);
+        }}
+        constituencies={[
+          {
+            id: account.constituencyId,
+            name: account.constituencyName,
+            zone: "Central",
+            charteredUnits: 0,
+            targetUnits: 1,
+          } satisfies ConstituencyRecord,
+        ]}
+        unitTemplates={snapshot.unitTemplates ?? {}}
+        initialPrefill={regPrefill}
+        onSubmitted={({ conference }) => {
+          notify(
+            "ok",
+            `Submitted "${conference.unitName}" for Admin review.`,
+          );
+          void loadSnapshot();
+        }}
       />
     </div>
   );

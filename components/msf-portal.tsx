@@ -253,7 +253,11 @@ export function MsfPortal({
           setFormedUnits(total);
         }
         if (Array.isArray(cms.unitConferences)) {
-          setConferencesCount(cms.unitConferences.length);
+          setConferencesCount(
+            (cms.unitConferences as Array<{ reviewStatus?: string }>).filter(
+              (u) => u.reviewStatus !== "pending" && u.reviewStatus !== "rejected",
+            ).length,
+          );
         }
         if (Array.isArray(cms.panchayaths)) {
           setPanchayathsCount(cms.panchayaths.length);

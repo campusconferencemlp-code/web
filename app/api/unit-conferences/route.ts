@@ -1,4 +1,3 @@
-import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import {
   CONSTITUENCY_COMMITTEES,
@@ -9,7 +8,7 @@ import {
 } from "@/data/msf-data";
 import {
   getUnitsPageData,
-  incrementConstituencyUnitCount,
+  invalidateCmsCache,
   saveCmsImageUpload,
   upsertUnitConference,
   writeAuditLog,
@@ -24,6 +23,7 @@ interface OfficerPayload {
 
 interface ReportUnitConferencePayload {
   unitName: string;
+  unitNameMl?: string;
   wardNo?: string;
   constituency: string;
   panchayath: string;
@@ -64,6 +64,7 @@ export async function POST(request: Request) {
     const body = (await request.json()) as ReportUnitConferencePayload;
 
     const unitName = String(body.unitName || "").trim();
+    const unitNameMl = String(body.unitNameMl || "").trim() || undefined;
     const wardNo = String(body.wardNo || "").trim() || undefined;
     const constituency = String(body.constituency || "").trim();
     const panchayath = String(body.panchayath || "").trim();
@@ -132,6 +133,7 @@ export async function POST(request: Request) {
     const conference: UnitConferenceItem = {
       id,
       unitName,
+      unitNameMl,
       wardNo,
       constituency,
       panchayath,
@@ -146,6 +148,7 @@ export async function POST(request: Request) {
       photoAlt: `${unitName} venue conference photograph`,
       audiencePhotoSrc: audiencePhotoUrl,
       affiliationCode,
+      reviewStatus: "pending",
       committee: {
         president: {
           name: presName,
@@ -177,27 +180,19 @@ export async function POST(request: Request) {
     };
 
     await upsertUnitConference(conference);
-    await incrementConstituencyUnitCount(
-      constituency,
-      panchayath,
-      wardNo,
-      unitName,
-    );
+    invalidateCmsCache();
     await writeAuditLog(
       "unit-report",
-      "CREATE",
+      "SUBMIT_REVIEW",
       "unit_conferences",
-      `${unitName} (${panchayath}, ${constituency}) · ${affiliationCode}`,
+      `${unitName} (${panchayath}, ${constituency}) · ${affiliationCode} [Pending Admin Review]`,
     );
 
     const updated = await getUnitsPageData();
-    revalidatePath("/units");
-    revalidatePath("/constituency");
-    revalidatePath("/localbodies");
-    revalidatePath("/");
 
     return NextResponse.json({
       conference,
+      pendingReview: true,
       unitTemplates: updated.unitTemplates,
       constituencies: updated.constituencies,
     });

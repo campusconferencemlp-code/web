@@ -10,6 +10,7 @@ import {
   GALLERY_PHOTOS,
   INITIAL_UNIT_CONFERENCES,
   INSTAGRAM_POSTS,
+  isUnitConferenceApproved,
   mergeDefaultCampaigns,
   UNIT_CAMPAIGN_TOTAL_TARGET,
   type BloodGroup,
@@ -649,7 +650,11 @@ export async function getCmsSnapshot(): Promise<CmsSnapshot> {
 
 export async function getPublicCmsSnapshot(): Promise<CmsSnapshot> {
   const snap = await getCmsSnapshot();
-  return { ...snap, auditLogs: [] };
+  return {
+    ...snap,
+    unitConferences: snap.unitConferences.filter(isUnitConferenceApproved),
+    auditLogs: [],
+  };
 }
 
 export async function getHomePageData(): Promise<
@@ -668,7 +673,9 @@ export async function getHomePageData(): Promise<
       feedPosts: cachedSnapshot.feedPosts,
       upcomingEvents: cachedSnapshot.upcomingEvents,
       constituencies: cachedSnapshot.constituencies,
-      unitConferencesCount: cachedSnapshot.unitConferences.length,
+      unitConferencesCount: cachedSnapshot.unitConferences.filter(
+        isUnitConferenceApproved,
+      ).length,
       panchayathsCount: cachedSnapshot.panchayaths.length,
     };
   }
@@ -678,7 +685,7 @@ export async function getHomePageData(): Promise<
     feedRows,
     upcomingRows,
     constRows,
-    ucCountRows,
+    ucRows,
     panCountRows,
   ] = await dbReadBatch([
     { sql: "SELECT value FROM site_settings WHERE key = ?", params: ["about"] },
@@ -688,10 +695,19 @@ export async function getHomePageData(): Promise<
     {
       sql: "SELECT id, name, zone, chartered_units, target_units FROM constituencies ORDER BY name ASC",
     },
-    { sql: "SELECT COUNT(*) as c FROM unit_conferences" },
+    { sql: "SELECT payload FROM unit_conferences" },
     { sql: "SELECT COUNT(*) as c FROM panchayaths" },
   ]);
   const aboutRow = aboutRows[0] as { value?: string } | undefined;
+  const approvedUcCount = ucRows.filter((r) => {
+    try {
+      return isUnitConferenceApproved(
+        JSON.parse(String(r.payload)) as UnitConferenceItem,
+      );
+    } catch {
+      return false;
+    }
+  }).length;
   return {
     about: aboutRow?.value
       ? (JSON.parse(aboutRow.value) as AboutSettings)
@@ -710,9 +726,7 @@ export async function getHomePageData(): Promise<
       charteredUnits: Number(r.chartered_units),
       targetUnits: Number(r.target_units),
     })),
-    unitConferencesCount: Number(
-      (ucCountRows[0] as { c?: number | string } | undefined)?.c ?? 0,
-    ),
+    unitConferencesCount: approvedUcCount,
     panchayathsCount: Number(
       (panCountRows[0] as { c?: number | string } | undefined)?.c ?? 0,
     ),
@@ -776,7 +790,9 @@ export async function getCampaignsPageData(): Promise<{
       campaigns: cachedSnapshot.campaigns,
       constituencies: cachedSnapshot.constituencies,
       panchayaths: cachedSnapshot.panchayaths,
-      unitConferences: cachedSnapshot.unitConferences,
+      unitConferences: cachedSnapshot.unitConferences.filter(
+        isUnitConferenceApproved,
+      ),
       upcomingEvents: cachedSnapshot.upcomingEvents,
       unitCampaignTarget: cachedSnapshot.about.unitCampaignTarget,
     };
@@ -833,9 +849,9 @@ export async function getCampaignsPageData(): Promise<{
       activeCampuses: Number(r.active_campuses),
       status: r.status as PanchayathRecord["status"],
     })),
-    unitConferences: ucRows.map(
-      (r) => JSON.parse(String(r.payload)) as UnitConferenceItem,
-    ),
+    unitConferences: ucRows
+      .map((r) => JSON.parse(String(r.payload)) as UnitConferenceItem)
+      .filter(isUnitConferenceApproved),
     upcomingEvents: upcomingRows.map(
       (r) => JSON.parse(String(r.payload)) as UpcomingScheduleItem,
     ),
@@ -852,7 +868,9 @@ export async function getUnitsPageData(): Promise<{
   if (cachedSnapshot && Date.now() < cacheExpiresAt) {
     return {
       constituencies: cachedSnapshot.constituencies,
-      unitConferences: cachedSnapshot.unitConferences,
+      unitConferences: cachedSnapshot.unitConferences.filter(
+        isUnitConferenceApproved,
+      ),
       unitCampaignTarget: cachedSnapshot.about.unitCampaignTarget,
       unitTemplates: cachedSnapshot.unitTemplates,
     };
@@ -890,9 +908,9 @@ export async function getUnitsPageData(): Promise<{
       charteredUnits: Number(r.chartered_units),
       targetUnits: Number(r.target_units),
     })),
-    unitConferences: ucRows.map(
-      (r) => JSON.parse(String(r.payload)) as UnitConferenceItem,
-    ),
+    unitConferences: ucRows
+      .map((r) => JSON.parse(String(r.payload)) as UnitConferenceItem)
+      .filter(isUnitConferenceApproved),
     unitCampaignTarget: Number(about.unitCampaignTarget ?? 2000),
     unitTemplates,
   };
@@ -1242,6 +1260,7 @@ export async function incrementConstituencyUnitCount(
       }
 
       await dbBatch(stmts);
+      invalidateCmsCache();
       return;
     }
   }
@@ -1250,6 +1269,66 @@ export async function incrementConstituencyUnitCount(
     "UPDATE constituencies SET chartered_units = chartered_units + 1 WHERE LOWER(name) = LOWER(?)",
     [cleanConst],
   );
+  invalidateCmsCache();
+}
+
+export async function decrementConstituencyUnitCount(
+  constituencyName: string,
+  panchayathName?: string,
+  wardNo?: string,
+  unitName?: string,
+): Promise<void> {
+  const cleanConst = constituencyName.trim();
+  const cleanPan = panchayathName?.trim();
+
+  if (cleanPan) {
+    const panRows = await dbQuery<{
+      id: string;
+      constituency_id: string;
+      formed_units: number | string;
+      target_units: number | string;
+    }>(
+      "SELECT id, constituency_id, formed_units, target_units FROM panchayaths WHERE LOWER(constituency_name) = LOWER(?) AND LOWER(name) = LOWER(?) LIMIT 1",
+      [cleanConst, cleanPan],
+    );
+
+    if (panRows[0]) {
+      const p = panRows[0];
+      const nextFormed = Math.max(0, Number(p.formed_units ?? 0) - 1);
+      const targetUnits = Number(p.target_units ?? 10);
+      const nextStatus = computeStatus(nextFormed, targetUnits);
+
+      const stmts: D1Statement[] = [
+        {
+          sql: "UPDATE panchayaths SET formed_units = ?, status = ? WHERE id = ?",
+          params: [nextFormed, nextStatus, p.id],
+        },
+        {
+          sql: "UPDATE constituencies SET chartered_units = COALESCE((SELECT SUM(formed_units) FROM panchayaths WHERE constituency_id = constituencies.id), MAX(0, chartered_units - 1)) WHERE id = ?",
+          params: [p.constituency_id],
+        },
+      ];
+
+      if (unitName?.trim()) {
+        const cleanUnit = unitName.trim();
+        const cleanWard = wardNo?.trim() || "";
+        stmts.push({
+          sql: "UPDATE units_wards SET formed = 0 WHERE panchayath_id = ? AND (LOWER(ward_name) = LOWER(?) OR (? != '' AND LOWER(ward_number) = LOWER(?)))",
+          params: [p.id, cleanUnit, cleanWard, cleanWard],
+        });
+      }
+
+      await dbBatch(stmts);
+      invalidateCmsCache();
+      return;
+    }
+  }
+
+  await dbQuery(
+    "UPDATE constituencies SET chartered_units = MAX(0, chartered_units - 1) WHERE LOWER(name) = LOWER(?)",
+    [cleanConst],
+  );
+  invalidateCmsCache();
 }
 
 export async function upsertCommitteeMember(

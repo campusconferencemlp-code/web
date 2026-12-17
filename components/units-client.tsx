@@ -21,6 +21,7 @@ import { JoinModal } from "@/components/join-modal";
 import { EditorialPageHero } from "@/components/editorial-page-hero";
 import { ReportUnitConferenceDialog } from "@/components/report-unit-conference-dialog";
 import { UnitConferenceDetailDialog } from "@/components/unit-conference-detail-dialog";
+import { downloadCsvFile } from "@/lib/csv-export";
 import { downloadUnitCommitteePoster } from "@/lib/unit-document-generator";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -200,9 +201,50 @@ export function UnitsClient({
             <h2 className="font-display text-3xl font-extrabold tracking-[-0.03em] text-[#0f172a] sm:text-5xl">
               Unit conferences
             </h2>
-            <p className="max-w-xs text-xs leading-relaxed text-slate-500">
-              Verified unit conferences from across all 16 constituencies in Malappuram.
-            </p>
+            <div className="flex flex-col items-start gap-2.5 sm:items-end">
+              <p className="max-w-xs text-xs leading-relaxed text-slate-500 sm:text-right">
+                Verified unit conferences from across all 16 constituencies in Malappuram.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={visibleConferences.length === 0}
+                onClick={() =>
+                  downloadCsvFile(
+                    "msf-malappuram-unit-conferences.csv",
+                    [
+                      "Affiliation Code",
+                      "Unit Name",
+                      "Ward No",
+                      "Panchayath / Municipality",
+                      "Constituency",
+                      "Date",
+                      "Delegates",
+                      "President",
+                      "General Secretary",
+                      "Treasurer",
+                    ],
+                    visibleConferences.map((uc) => [
+                      uc.affiliationCode || uc.id,
+                      uc.unitName,
+                      uc.wardNo || "",
+                      uc.panchayath || "",
+                      uc.constituency,
+                      uc.date,
+                      uc.delegates,
+                      uc.president,
+                      uc.secretary,
+                      uc.treasurer || "",
+                    ]),
+                  )
+                }
+                className="h-auto rounded-full border-slate-300 bg-white px-4 py-1.5 text-xs font-bold text-[#0f172a] hover:border-[#056037] hover:text-[#056037]"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Download CSV</span>
+              </Button>
+            </div>
           </div>
 
           {visibleConferences.length === 0 ? (
@@ -296,9 +338,42 @@ export function UnitsClient({
             <h2 className="font-display text-3xl font-extrabold tracking-[-0.03em] text-[#0f172a] sm:text-5xl">
               16 Constituency tally
             </h2>
-            <p className="max-w-xs text-xs leading-relaxed text-slate-500">
-              Select your assembly constituency to charter a new campus or local MSF unit.
-            </p>
+            <div className="flex flex-col items-start gap-2.5 sm:items-end">
+              <p className="max-w-xs text-xs leading-relaxed text-slate-500 sm:text-right">
+                Select your assembly constituency to charter a new campus or local MSF unit.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={constituencyList.length === 0}
+                onClick={() =>
+                  downloadCsvFile(
+                    "msf-malappuram-constituency-unit-tally.csv",
+                    [
+                      "Constituency",
+                      "Zone",
+                      "Units Chartered",
+                      "Target Units",
+                      "Completion %",
+                    ],
+                    constituencyList.map((c) => [
+                      c.name,
+                      c.zone,
+                      c.charteredUnits,
+                      c.targetUnits,
+                      c.targetUnits > 0
+                        ? Math.round((c.charteredUnits / c.targetUnits) * 100)
+                        : 0,
+                    ]),
+                  )
+                }
+                className="h-auto rounded-full border-slate-300 bg-white px-4 py-1.5 text-xs font-bold text-[#0f172a] hover:border-[#056037] hover:text-[#056037]"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Download Report CSV</span>
+              </Button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-x-6 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
@@ -369,7 +444,12 @@ export function UnitsClient({
         constituencies={constituencyList}
         unitTemplates={templates}
         onSubmitted={({ conference, constituencies: nextConst, unitTemplates: nextTpls }) => {
-          setConferences((prev) => [conference, ...prev]);
+          if (
+            conference.reviewStatus !== "pending" &&
+            conference.reviewStatus !== "rejected"
+          ) {
+            setConferences((prev) => [conference, ...prev]);
+          }
           if (nextConst.length > 0) setConstituencyList(nextConst);
           setTemplates(nextTpls);
         }}

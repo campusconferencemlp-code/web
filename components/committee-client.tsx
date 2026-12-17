@@ -1,11 +1,19 @@
 "use client";
 
 import * as React from "react";
-import { ArrowRight, Droplet, Search, SlidersHorizontal, X } from "lucide-react";
+import {
+  ArrowRight,
+  Download,
+  Droplet,
+  Search,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
 import type {
   BloodGroup,
   CommitteeMemberRecord,
 } from "@/data/msf-data";
+import { downloadCsvFile } from "@/lib/csv-export";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { JoinModal } from "@/components/join-modal";
@@ -498,6 +506,48 @@ export function CommitteeClient({
                   </Popover>
                 );
               })()}
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={filteredMembers.length === 0}
+                onClick={() =>
+                  downloadCsvFile(
+                    "msf-malappuram-committee-directory.csv",
+                    [
+                      "Name",
+                      "Role",
+                      "Level",
+                      "Constituency",
+                      "Panchayath",
+                      "Unit Name",
+                      "Higher Position",
+                      "Blood Group",
+                      "Phone",
+                      "Email",
+                      "QR ID",
+                    ],
+                    filteredMembers.map((m) => [
+                      m.name,
+                      m.role,
+                      m.level,
+                      m.constituency,
+                      m.panchayath || "",
+                      m.unitName || "",
+                      m.higherPosition || "",
+                      m.bloodGroup || "",
+                      m.phone || "",
+                      m.email || "",
+                      m.qrCodeId,
+                    ]),
+                  )
+                }
+                className="h-auto rounded-full border-2 border-[#161616] bg-white px-4 py-2 text-xs font-bold text-[#141414] hover:bg-slate-50"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Download CSV</span>
+              </Button>
             </div>
           </div>
         </div>

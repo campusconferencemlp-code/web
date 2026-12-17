@@ -2,6 +2,7 @@ import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth";
 import {
+  decrementConstituencyUnitCount,
   deleteCircular,
   deleteCampaign,
   deleteConstituency,
@@ -15,6 +16,7 @@ import {
   deleteUpcomingEvent,
   getCmsSnapshot,
   incrementConstituencyUnitCount,
+  invalidateCmsCache,
   saveCmsDocumentUpload,
   saveCmsImageUpload,
   updateAboutSettings,
@@ -34,10 +36,11 @@ import {
   type ConstituencyRecord,
   type PanchayathRecord,
 } from "@/lib/cms-db";
-import type {
-  CampaignItem,
-  CampaignLevel,
-  CircularItem,
+import {
+  isUnitConferenceApproved,
+  type CampaignItem,
+  type CampaignLevel,
+  type CircularItem,
   EventItem,
   GalleryFolder,
   GalleryPhoto,
@@ -59,6 +62,9 @@ export async function GET() {
   const snapshot = await getCmsSnapshot();
   return NextResponse.json({
     ...snapshot,
+    unitConferences: session
+      ? snapshot.unitConferences
+      : snapshot.unitConferences.filter(isUnitConferenceApproved),
     circulars: session ? snapshot.circulars : [],
     auditLogs: session ? snapshot.auditLogs : [],
     orgAccounts: session ? await listAllOrgAccountsSummary() : [],
@@ -88,6 +94,7 @@ export async function POST(request: Request) {
         | "constituency"
         | "panchayath"
         | "unitConference"
+        | "reviewUnitConference"
         | "unitTemplates"
         | "generateBulkConstituencyAccounts"
         | "resetConstituencyPassword";
@@ -463,6 +470,9 @@ export async function POST(request: Request) {
           secretary: String(d.secretary || "Unit Secretary"),
           photoSrc,
           photoAlt: String(d.photoAlt || `${d.unitName} unit conference`),
+          reviewStatus: "approved",
+          reviewedAt: new Date().toISOString(),
+          reviewedBy: session.email,
         };
         await upsertUnitConference(uc);
         await incrementConstituencyUnitCount(
@@ -472,6 +482,70 @@ export async function POST(request: Request) {
           uc.unitName,
         );
         await writeAuditLog(session.email, "UPSERT", "unit_conferences", uc.unitName);
+        break;
+      }
+
+      case "reviewUnitConference": {
+        const d = body.data as {
+          id?: string;
+          decision?: "approved" | "rejected";
+          rejectionReason?: string;
+        };
+        const id = String(d.id || "").trim();
+        const decision = d.decision;
+        if (!id || (decision !== "approved" && decision !== "rejected")) {
+          return NextResponse.json(
+            { error: "Valid unit conference id and decision are required." },
+            { status: 400 },
+          );
+        }
+        const current = await getCmsSnapshot();
+        const existing = current.unitConferences.find((u) => u.id === id);
+        if (!existing) {
+          return NextResponse.json(
+            { error: "Unit conference record not found." },
+            { status: 404 },
+          );
+        }
+        const wasApproved = isUnitConferenceApproved(existing);
+        const updatedUc: UnitConferenceItem = {
+          ...existing,
+          reviewStatus: decision,
+          reviewedAt: new Date().toISOString(),
+          reviewedBy: session.email,
+          rejectionReason:
+            decision === "rejected"
+              ? String(d.rejectionReason || "").trim() || undefined
+              : undefined,
+        };
+        await upsertUnitConference(updatedUc);
+
+        if (!wasApproved && decision === "approved") {
+          await incrementConstituencyUnitCount(
+            updatedUc.constituency,
+            updatedUc.panchayath,
+            updatedUc.wardNo,
+            updatedUc.unitName,
+          );
+        } else if (wasApproved && decision === "rejected") {
+          await decrementConstituencyUnitCount(
+            updatedUc.constituency,
+            updatedUc.panchayath,
+            updatedUc.wardNo,
+            updatedUc.unitName,
+          );
+        } else {
+          invalidateCmsCache();
+        }
+
+        await writeAuditLog(
+          session.email,
+          decision === "approved" ? "APPROVE_UNIT" : "REJECT_UNIT",
+          "unit_conferences",
+          `${updatedUc.unitName} (${updatedUc.constituency})`,
+        );
+        revalidatePath("/constituency");
+        revalidatePath("/localbodies");
         break;
       }
 

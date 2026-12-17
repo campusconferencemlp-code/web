@@ -18,7 +18,6 @@ import {
   saveConstituencyLocalBodies,
   saveLocalBodyCommittee,
   saveLocalBodyUnits,
-  toggleUnitWardFormed,
   type CommitteeSetupPayload,
 } from "@/lib/org-portal-db";
 
@@ -197,12 +196,17 @@ export async function POST(request: Request) {
         }
         const rawUnits = Array.isArray(body.data?.units)
           ? (body.data.units as Array<{
+              id?: string;
               wardName: string;
               wardNumber: string;
-              formed?: boolean;
             }>)
           : [];
-        const saved = await saveLocalBodyUnits(account, rawUnits);
+        const replaceMissing = Boolean(body.data?.replaceMissing);
+        const saved = await saveLocalBodyUnits(
+          account,
+          rawUnits,
+          replaceMissing,
+        );
         await writeAuditLog(
           account.username,
           "SAVE_WARDS",
@@ -215,27 +219,13 @@ export async function POST(request: Request) {
       }
 
       case "toggleWardFormed": {
-        if (account.role !== "localbody") {
-          return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-        }
-        const wardId = String(body.data?.wardId || "");
-        const formed = Boolean(body.data?.formed);
-        if (!wardId) {
-          return NextResponse.json(
-            { error: "Ward ID is required." },
-            { status: 400 },
-          );
-        }
-        await toggleUnitWardFormed(account, wardId, formed);
-        await writeAuditLog(
-          account.username,
-          "UPDATE_WARD_STATUS",
-          "units_wards",
-          `${wardId} -> ${formed ? "formed" : "pending"}`,
+        return NextResponse.json(
+          {
+            error:
+              "Units can only be marked formed after District Admin reviews and accepts the Unit Registration.",
+          },
+          { status: 403 },
         );
-        revalidatePath("/");
-        revalidatePath("/units");
-        break;
       }
 
       case "scheduleUnit": {

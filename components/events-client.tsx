@@ -4,6 +4,7 @@ import * as React from "react";
 import {
   Calendar,
   CheckCircle2,
+  Download,
   FileText,
   Images,
   MapPin,
@@ -11,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import type { EventItem, EventPhoto } from "@/data/msf-data";
+import { downloadCsvFile } from "@/lib/csv-export";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { JoinModal } from "@/components/join-modal";
@@ -89,9 +91,46 @@ export function EventsClient({
             <h2 className="font-display text-3xl font-extrabold tracking-[-0.03em] text-[#0f172a] sm:text-5xl">
               Events and gatherings
             </h2>
-            <p className="max-w-xs text-xs leading-relaxed text-slate-500">
-              Open any event card to view full coordinator reports, resolutions, and event photographs.
-            </p>
+            <div className="flex flex-col items-start gap-2.5 sm:items-end">
+              <p className="max-w-xs text-xs leading-relaxed text-slate-500 sm:text-right">
+                Open any event card to view full coordinator reports, resolutions, and event photographs.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={visibleEvents.length === 0}
+                onClick={() =>
+                  downloadCsvFile(
+                    "msf-malappuram-events-report.csv",
+                    [
+                      "Title",
+                      "Category",
+                      "Wing",
+                      "Date",
+                      "Venue",
+                      "Attendance",
+                      "Coordinator",
+                      "Overview",
+                    ],
+                    visibleEvents.map((ev) => [
+                      ev.title,
+                      ev.category,
+                      ev.wing,
+                      ev.date,
+                      ev.venue,
+                      ev.attendance,
+                      ev.report?.coordinator || "",
+                      ev.report?.overview || ev.subtitle,
+                    ]),
+                  )
+                }
+                className="h-auto rounded-full border-slate-300 bg-white px-4 py-1.5 text-xs font-bold text-[#0f172a] hover:border-[#056037] hover:text-[#056037]"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Download Report CSV</span>
+              </Button>
+            </div>
           </div>
 
           {visibleEvents.length === 0 ? (

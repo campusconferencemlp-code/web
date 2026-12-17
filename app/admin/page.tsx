@@ -55,6 +55,7 @@ import {
 import {
   DISTRICT_UNIT_CAMPAIGN_ID,
   HIGHER_COMMITTEE_POSITIONS,
+  isUnitConferenceApproved,
   STAMP_PALETTE,
   type BloodGroup,
   type CampaignItem,
@@ -88,6 +89,7 @@ import { CredentialsTableCard } from "@/components/org-committee-form";
 import { OrgKpiCard } from "@/components/org-portal-chrome";
 import { UnitTemplateEditor } from "@/components/unit-template-editor";
 import { UnitConferenceDetailDialog } from "@/components/unit-conference-detail-dialog";
+import { downloadCsvFile, slugifyFilename } from "@/lib/csv-export";
 import {
   bulkDownloadUnitAssetsZip,
   downloadAffiliationCertificate,
@@ -380,6 +382,9 @@ export default function AdminDashboardPage() {
   const [downloadingUnitAsset, setDownloadingUnitAsset] = React.useState<
     string | null
   >(null);
+  const [reviewingUnitId, setReviewingUnitId] = React.useState<string | null>(
+    null,
+  );
 
   // Unit Templates (Committee Poster + Affiliation Certificate)
   const [unitTemplatesForm, setUnitTemplatesForm] =
@@ -549,6 +554,7 @@ export default function AdminDashboardPage() {
       | "constituency"
       | "panchayath"
       | "unitConference"
+      | "reviewUnitConference"
       | "unitTemplates",
     data: Record<string, unknown>,
     photoDataUrl?: string,
@@ -1286,9 +1292,19 @@ export default function AdminDashboardPage() {
     (p) => selectedConstId === "all" || p.constituencyId === selectedConstId,
   );
 
+  const pendingUnitConferences = (cms?.unitConferences ?? []).filter(
+    (uc) => uc.reviewStatus === "pending",
+  );
+  const rejectedUnitConferences = (cms?.unitConferences ?? []).filter(
+    (uc) => uc.reviewStatus === "rejected",
+  );
+  const approvedUnitConferences = (cms?.unitConferences ?? []).filter(
+    isUnitConferenceApproved,
+  );
+
   const unitPanchayathOptions = Array.from(
     new Set(
-      (cms?.unitConferences ?? [])
+      approvedUnitConferences
         .filter(
           (uc) =>
             unitConstFilter === "all" ||
@@ -1299,7 +1315,7 @@ export default function AdminDashboardPage() {
     ),
   ).sort((a, b) => a.localeCompare(b));
 
-  const filteredUnitConferences = (cms?.unitConferences ?? []).filter((uc) => {
+  const filteredUnitConferences = approvedUnitConferences.filter((uc) => {
     if (
       unitConstFilter !== "all" &&
       uc.constituency.toLowerCase() !== unitConstFilter.toLowerCase()
@@ -1517,7 +1533,7 @@ export default function AdminDashboardPage() {
       return { status: manualStatus, jurisdictionKey, jurisdictionLabel };
     }
 
-    const isConferenceCompleted = (cms?.unitConferences ?? []).some(
+    const isConferenceCompleted = approvedUnitConferences.some(
       (uc) =>
         uc.constituency.trim().toLowerCase() === cleanConstLower &&
         uc.unitName.trim().toLowerCase() === cleanUnitLower &&
@@ -1719,6 +1735,25 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const handleReviewUnitConference = async (
+    uc: UnitConferenceItem,
+    decision: "approved" | "rejected",
+  ) => {
+    setReviewingUnitId(uc.id);
+    try {
+      await postCms(
+        "reviewUnitConference",
+        { id: uc.id, decision },
+        undefined,
+        decision === "approved"
+          ? `Approved & registered "${uc.unitName}" (${uc.constituency}).`
+          : `Rejected "${uc.unitName}" registration.`,
+      );
+    } finally {
+      setReviewingUnitId(null);
+    }
+  };
+
   const navTabs: Array<{
     id: AdminTab;
     label: string;
@@ -1732,7 +1767,14 @@ export default function AdminDashboardPage() {
     { id: "committee", label: "Committee", icon: Users },
     { id: "gallery", label: "Gallery", icon: Images },
     { id: "units", label: "Constituencies & Logins", icon: Building2 },
-    { id: "unitAssets", label: "Units", icon: Flag },
+    {
+      id: "unitAssets",
+      label:
+        pendingUnitConferences.length > 0
+          ? `Units (${pendingUnitConferences.length} Pending)`
+          : "Units",
+      icon: Flag,
+    },
   ];
 
   const activeTabMeta =
@@ -2145,19 +2187,31 @@ export default function AdminDashboardPage() {
 
                     <Card className="gap-2 rounded-[28px] border-0 bg-white p-5 shadow-[0_2px_14px_rgba(15,23,42,0.035)]">
                       <span className="text-xs font-medium text-slate-500">
-                        Events &amp; Unit Conferences
+                        Events &amp; Approved Units
                       </span>
                       <div className="flex items-center justify-between gap-2">
                         <p className="font-display text-2xl font-extrabold text-[#111827]">
-                          {cms.events.length + cms.unitConferences.length}{" "}
+                          {cms.events.length + approvedUnitConferences.length}{" "}
                           <span className="text-sm font-semibold text-slate-400">
                             total
                           </span>
                         </p>
                         <span className="rounded-full bg-[#0d8251] px-2.5 py-0.5 font-mono text-[10.5px] font-bold text-white">
-                          +{cms.unitConferences.length} units
+                          +{approvedUnitConferences.length} units
                         </span>
                       </div>
+                      {pendingUnitConferences.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setTab("unitAssets")}
+                          className="mt-1 flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-left text-[11px] font-bold text-amber-900 transition hover:bg-amber-100"
+                        >
+                          <span>
+                            {pendingUnitConferences.length} pending unit review
+                          </span>
+                          <span className="underline">Review</span>
+                        </button>
+                      )}
                     </Card>
                   </div>
 
@@ -2234,14 +2288,39 @@ export default function AdminDashboardPage() {
                           Authenticated CMS actions and portal events
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setTab("units")}
-                        aria-label="Inspect activity"
-                        className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-600 transition hover:border-[#0d8251] hover:text-[#0d8251]"
-                      >
-                        <ArrowUpRight className="h-3.5 w-3.5" />
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="xs"
+                          disabled={cms.auditLogs.length === 0}
+                          onClick={() =>
+                            downloadCsvFile(
+                              "msf-audit-logs.csv",
+                              ["Date", "Entity", "Action", "Actor", "Detail"],
+                              cms.auditLogs.map((log: AuditLogEntry) => [
+                                log.createdAt,
+                                log.entity,
+                                log.action,
+                                log.actor,
+                                log.detail,
+                              ]),
+                            )
+                          }
+                          className="rounded-full bg-white text-[11px] font-bold"
+                        >
+                          <Download className="h-3 w-3" />
+                          <span>Export CSV</span>
+                        </Button>
+                        <button
+                          type="button"
+                          onClick={() => setTab("units")}
+                          aria-label="Inspect activity"
+                          className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-600 transition hover:border-[#0d8251] hover:text-[#0d8251]"
+                        >
+                          <ArrowUpRight className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </div>
 
                     {cms.auditLogs.length === 0 ? (
@@ -3613,19 +3692,62 @@ export default function AdminDashboardPage() {
                         </p>
                       </div>
 
-                      <select
-                        value={campConstFilter}
-                        onChange={(e) => setCampConstFilter(e.target.value)}
-                        aria-label="Filter tracker by constituency"
-                        className="rounded-full border border-slate-300 bg-white px-4 py-2 text-xs font-semibold"
-                      >
-                        <option value="all">All 16 Constituencies</option>
-                        {cms.constituencies.map((c) => (
-                          <option key={c.id} value={c.name}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </select>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <select
+                          value={campConstFilter}
+                          onChange={(e) => setCampConstFilter(e.target.value)}
+                          aria-label="Filter tracker by constituency"
+                          className="rounded-full border border-slate-300 bg-white px-4 py-2 text-xs font-semibold"
+                        >
+                          <option value="all">All 16 Constituencies</option>
+                          {cms.constituencies.map((c) => (
+                            <option key={c.id} value={c.name}>
+                              {c.name}
+                            </option>
+                          ))}
+                        </select>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={visibleRows.length === 0}
+                          onClick={() =>
+                            downloadCsvFile(
+                              `${slugifyFilename(activeCampaign.title, "campaign")}-dwc-status.csv`,
+                              [
+                                "Member Name",
+                                "Position",
+                                "Source",
+                                "Constituency",
+                                "Panchayath / Municipality",
+                                "Unit Name",
+                                "Jurisdiction Checked",
+                                "Status",
+                                "Phone",
+                              ],
+                              visibleRows.map((r) => [
+                                r.name,
+                                r.position,
+                                r.source,
+                                r.constituency,
+                                r.panchayath,
+                                r.unitName,
+                                r.jurisdictionLabel,
+                                r.status === "completed"
+                                  ? "Completed"
+                                  : r.status === "scheduled"
+                                    ? "Scheduled"
+                                    : "Not Completed",
+                                r.phone || "",
+                              ]),
+                            )
+                          }
+                          className="h-auto rounded-full border-slate-300 bg-white px-4 py-2 text-xs font-bold"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          <span>Download CSV</span>
+                        </Button>
+                      </div>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 border-y border-slate-100 py-3">
@@ -3846,14 +3968,55 @@ export default function AdminDashboardPage() {
                       </p>
                     </div>
 
-                    <Button
-                      type="button"
-                      onClick={() => setScheduleEventOpen(true)}
-                      className="h-auto rounded-full bg-[#056037] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#0a7f4b]"
-                    >
-                      <CalendarPlus className="h-4 w-4" />
-                      <span>Schedule an event</span>
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={(cms.upcomingEvents?.length ?? 0) === 0}
+                        onClick={() =>
+                          downloadCsvFile(
+                            "msf-upcoming-events-schedule.csv",
+                            [
+                              "Type",
+                              "Title",
+                              "Date",
+                              "Time",
+                              "Venue",
+                              "Ward No",
+                              "Panchayath",
+                              "Constituency",
+                              "Organizer",
+                            ],
+                            (cms.upcomingEvents ?? []).map((u) => [
+                              u.kind === "unit"
+                                ? "Unit Conference"
+                                : "District Event",
+                              u.title,
+                              u.date,
+                              u.time || "",
+                              u.venue,
+                              u.wardNo || "",
+                              u.panchayath || "",
+                              u.constituency || "",
+                              u.organizerLabel,
+                            ]),
+                          )
+                        }
+                        className="h-auto rounded-full border-slate-300 bg-white px-4 py-2 text-xs font-bold"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        <span>Download CSV</span>
+                      </Button>
+                      <Button
+                        type="button"
+                        onClick={() => setScheduleEventOpen(true)}
+                        className="h-auto rounded-full bg-[#056037] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#0a7f4b]"
+                      >
+                        <CalendarPlus className="h-4 w-4" />
+                        <span>Schedule an event</span>
+                      </Button>
+                    </div>
                   </div>
 
                   {(cms.upcomingEvents?.length ?? 0) === 0 ? (
@@ -4081,9 +4244,46 @@ export default function AdminDashboardPage() {
                 </Card>
 
                 <section className="space-y-3 lg:col-span-7">
-                  <h2 className="font-display text-2xl font-bold">
-                    Published Events ({cms.events.length})
-                  </h2>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h2 className="font-display text-2xl font-bold">
+                      Published Events ({cms.events.length})
+                    </h2>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      disabled={cms.events.length === 0}
+                      onClick={() =>
+                        downloadCsvFile(
+                          "msf-published-events-report.csv",
+                          [
+                            "Title",
+                            "Category",
+                            "Wing",
+                            "Date",
+                            "Venue",
+                            "Attendance",
+                            "Coordinator",
+                            "Overview",
+                          ],
+                          cms.events.map((ev) => [
+                            ev.title,
+                            ev.category,
+                            ev.wing,
+                            ev.date,
+                            ev.venue,
+                            ev.attendance,
+                            ev.report?.coordinator || "",
+                            ev.report?.overview || ev.subtitle,
+                          ]),
+                        )
+                      }
+                      className="rounded-full bg-white text-xs font-bold"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      <span>Download Report CSV</span>
+                    </Button>
+                  </div>
                   {cms.events.map((ev) => (
                     <Card
                       key={ev.id}
@@ -4453,13 +4653,56 @@ export default function AdminDashboardPage() {
                     <h2 className="font-display text-2xl font-bold">
                       Committee Directory ({filteredMembers.length})
                     </h2>
-                    <Input
-                      type="search"
-                      value={memberSearch}
-                      onChange={(e) => setMemberSearch(e.target.value)}
-                      placeholder="Filter members..."
-                      className="h-auto w-auto rounded-full border-slate-300 px-4 py-1.5 text-xs"
-                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Input
+                        type="search"
+                        value={memberSearch}
+                        onChange={(e) => setMemberSearch(e.target.value)}
+                        placeholder="Filter members..."
+                        className="h-auto w-auto rounded-full border-slate-300 px-4 py-1.5 text-xs"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        disabled={filteredMembers.length === 0}
+                        onClick={() =>
+                          downloadCsvFile(
+                            "msf-committee-directory.csv",
+                            [
+                              "Name",
+                              "Role",
+                              "Level",
+                              "Constituency",
+                              "Panchayath",
+                              "Unit Name",
+                              "Higher Position",
+                              "Phone",
+                              "Email",
+                              "Blood Group",
+                              "QR Code ID",
+                            ],
+                            filteredMembers.map((m) => [
+                              m.name,
+                              m.role,
+                              m.level,
+                              m.constituency,
+                              m.panchayath || "",
+                              m.unitName || "",
+                              m.higherPosition || "",
+                              m.phone || "",
+                              m.email || "",
+                              m.bloodGroup || "",
+                              m.qrCodeId,
+                            ]),
+                          )
+                        }
+                        className="rounded-full bg-white text-xs font-bold"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        <span>Download CSV</span>
+                      </Button>
+                    </div>
                   </div>
                   <div className="max-h-[700px] space-y-2.5 overflow-y-auto pr-1">
                     {filteredMembers.map((m) => (
@@ -5107,19 +5350,58 @@ export default function AdminDashboardPage() {
                       </p>
                     </div>
 
-                    <select
-                      value={selectedConstId}
-                      onChange={(e) => setSelectedConstId(e.target.value)}
-                      aria-label="Filter by constituency"
-                      className="rounded-full border border-slate-300 px-4 py-2 text-xs font-semibold"
-                    >
-                      <option value="all">All 16 Constituencies</option>
-                      {cms.constituencies.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name} ({c.charteredUnits}/{c.targetUnits})
-                        </option>
-                      ))}
-                    </select>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        value={selectedConstId}
+                        onChange={(e) => setSelectedConstId(e.target.value)}
+                        aria-label="Filter by constituency"
+                        className="rounded-full border border-slate-300 px-4 py-2 text-xs font-semibold"
+                      >
+                        <option value="all">All 16 Constituencies</option>
+                        {cms.constituencies.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name} ({c.charteredUnits}/{c.targetUnits})
+                          </option>
+                        ))}
+                      </select>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={filteredPanchayaths.length === 0}
+                        onClick={() =>
+                          downloadCsvFile(
+                            "msf-panchayath-performance-report.csv",
+                            [
+                              "Constituency",
+                              "Local Body",
+                              "Type",
+                              "Formed Units",
+                              "Target Units",
+                              "Completion %",
+                              "Status",
+                            ],
+                            filteredPanchayaths.map((p) => [
+                              p.constituencyName,
+                              p.name,
+                              p.kind,
+                              p.formedUnits,
+                              p.targetUnits,
+                              p.targetUnits > 0
+                                ? Math.round(
+                                    (p.formedUnits / p.targetUnits) * 100,
+                                  )
+                                : 0,
+                              p.status,
+                            ]),
+                          )
+                        }
+                        className="h-auto rounded-full border-slate-300 bg-white px-4 py-2 text-xs font-bold"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        <span>Download CSV</span>
+                      </Button>
+                    </div>
                   </div>
 
                   {/* Minimal Mobile Monitor List */}
@@ -5283,31 +5565,37 @@ export default function AdminDashboardPage() {
                 <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
                   <Card className="gap-1 rounded-3xl border-slate-200 bg-white p-5 shadow-none">
                     <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      Registered Units
+                      Approved Units
                     </span>
-                    <p className="font-display text-3xl font-extrabold text-[#111827]">
-                      {cms.unitConferences.length}
+                    <p className="font-display text-3xl font-extrabold text-[#056037]">
+                      {approvedUnitConferences.length}
                     </p>
                     <p className="text-[11px] text-slate-500">
-                      With committees &amp; assets
+                      Verified &amp; published
                     </p>
                   </Card>
 
-                  <Card className="gap-1 rounded-3xl border-slate-200 bg-white p-5 shadow-none">
-                    <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      Constituencies Active
+                  <Card
+                    className={`gap-1 rounded-3xl p-5 shadow-none ${
+                      pendingUnitConferences.length > 0
+                        ? "border-amber-300 bg-amber-50/70"
+                        : "border-slate-200 bg-white"
+                    }`}
+                  >
+                    <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      Pending Admin Review
                     </span>
-                    <p className="font-display text-3xl font-extrabold text-[#056037]">
-                      {
-                        new Set(
-                          cms.unitConferences.map((u) =>
-                            u.constituency.toLowerCase(),
-                          ),
-                        ).size
-                      }
+                    <p
+                      className={`font-display text-3xl font-extrabold ${
+                        pendingUnitConferences.length > 0
+                          ? "text-amber-700"
+                          : "text-[#111827]"
+                      }`}
+                    >
+                      {pendingUnitConferences.length}
                     </p>
-                    <p className="text-[11px] text-slate-500">
-                      Of {cms.constituencies.length} constituencies
+                    <p className="text-[11px] text-slate-600">
+                      Awaiting approval
                     </p>
                   </Card>
 
@@ -5339,6 +5627,174 @@ export default function AdminDashboardPage() {
                     </p>
                   </Card>
                 </div>
+
+                {/* Admin Pending Unit Review Queue */}
+                <Card
+                  className={`gap-4 rounded-3xl p-6 shadow-none ${
+                    pendingUnitConferences.length > 0
+                      ? "border-amber-300 bg-amber-50/40"
+                      : "border-slate-200 bg-white"
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="inline-flex items-center gap-2 font-display text-xl font-bold sm:text-2xl">
+                        <Clock className="h-5 w-5 text-amber-600" />
+                        <span>
+                          Pending Unit Registrations (
+                          {pendingUnitConferences.length})
+                        </span>
+                      </h2>
+                      <p className="mt-1 text-xs text-slate-600">
+                        New unit registrations are held here until you review and accept them. Approved units are immediately counted in district &amp; constituency tallies and listed publicly.
+                      </p>
+                    </div>
+                    {pendingUnitConferences.length > 0 && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        onClick={() =>
+                          downloadCsvFile(
+                            "msf-pending-unit-registrations.csv",
+                            [
+                              "Reference ID",
+                              "Unit Name",
+                              "Ward No",
+                              "Panchayath / Municipality",
+                              "Constituency",
+                              "Submitted Date",
+                              "President",
+                              "President Phone",
+                              "General Secretary",
+                              "Secretary Phone",
+                              "Treasurer",
+                              "Treasurer Phone",
+                            ],
+                            pendingUnitConferences.map((uc) => [
+                              uc.affiliationCode || uc.id,
+                              uc.unitName,
+                              uc.wardNo || "",
+                              uc.panchayath || "",
+                              uc.constituency,
+                              uc.date,
+                              uc.president,
+                              uc.committee?.president.phone || "",
+                              uc.secretary,
+                              uc.committee?.generalSecretary.phone || "",
+                              uc.treasurer || "",
+                              uc.committee?.treasurer.phone || "",
+                            ]),
+                          )
+                        }
+                        className="rounded-full bg-white text-xs font-bold"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        <span>Download CSV</span>
+                      </Button>
+                    )}
+                  </div>
+
+                  {pendingUnitConferences.length === 0 ? (
+                    <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 py-8 text-center text-xs text-slate-500">
+                      No pending unit registrations waiting for approval.
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {pendingUnitConferences.map((uc) => (
+                        <div
+                          key={uc.id}
+                          className="flex flex-col justify-between gap-4 rounded-2xl border border-amber-200 bg-white p-4 lg:flex-row lg:items-center"
+                        >
+                          <div className="flex min-w-0 items-start gap-3.5">
+                            <div className="h-16 w-22 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+                              <img
+                                src={
+                                  uc.photoSrc || "/images/unit-conference.jpg"
+                                }
+                                alt={uc.photoAlt || uc.unitName}
+                                className="h-full w-full object-cover"
+                              />
+                            </div>
+                            <div className="min-w-0 space-y-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <Badge className="rounded-full bg-amber-100 px-2.5 py-0.5 font-mono text-[10px] font-bold text-amber-900 hover:bg-amber-100">
+                                  Pending Review
+                                </Badge>
+                                {uc.affiliationCode && (
+                                  <span className="font-mono text-[10px] font-semibold text-slate-500">
+                                    {uc.affiliationCode}
+                                  </span>
+                                )}
+                                <span className="font-mono text-[10px] text-slate-400">
+                                  · {uc.date}
+                                </span>
+                              </div>
+                              <h3 className="truncate font-display text-base font-bold text-[#111827]">
+                                {uc.unitName}
+                              </h3>
+                              <p className="truncate text-xs text-slate-600">
+                                {[
+                                  uc.wardNo ? `Ward ${uc.wardNo}` : null,
+                                  uc.panchayath,
+                                  uc.constituency,
+                                ]
+                                  .filter(Boolean)
+                                  .join(" · ")}
+                              </p>
+                              <p className="truncate font-mono text-[10.5px] text-slate-500">
+                                Pres: {uc.president} · Sec: {uc.secretary}
+                                {uc.treasurer ? ` · Treas: ${uc.treasurer}` : ""}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="xs"
+                              onClick={() => setSelectedUnitConf(uc)}
+                              className="rounded-full bg-white text-xs font-semibold"
+                            >
+                              <Eye className="h-3.5 w-3.5" />
+                              <span>Inspect</span>
+                            </Button>
+                            <Button
+                              type="button"
+                              size="xs"
+                              disabled={reviewingUnitId === uc.id}
+                              onClick={() =>
+                                handleReviewUnitConference(uc, "approved")
+                              }
+                              className="rounded-full bg-[#056037] px-3.5 text-xs font-bold text-white hover:bg-[#044d2c]"
+                            >
+                              <Check className="h-3.5 w-3.5" />
+                              <span>
+                                {reviewingUnitId === uc.id
+                                  ? "Approving..."
+                                  : "Accept Unit"}
+                              </span>
+                            </Button>
+                            <Button
+                              type="button"
+                              size="xs"
+                              variant="outline"
+                              disabled={reviewingUnitId === uc.id}
+                              onClick={() =>
+                                handleReviewUnitConference(uc, "rejected")
+                              }
+                              className="rounded-full border-rose-200 bg-rose-50/70 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                              <span>Reject</span>
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </Card>
 
                 {/* Registered Units & Asset Downloads */}
                 <Card className="gap-5 rounded-3xl border-slate-200 bg-white p-6 shadow-none">
@@ -5434,6 +5890,62 @@ export default function AdminDashboardPage() {
                       </select>
                       <Button
                         type="button"
+                        variant="outline"
+                        disabled={filteredUnitConferences.length === 0}
+                        onClick={() =>
+                          downloadCsvFile(
+                            `msf-units-report-${slugifyFilename(unitConstFilter, "all")}.csv`,
+                            [
+                              "Affiliation Code",
+                              "Unit Name",
+                              "Ward No",
+                              "Panchayath / Municipality",
+                              "Constituency",
+                              "Date",
+                              "Delegates",
+                              "President",
+                              "President Phone",
+                              "President Blood Group",
+                              "General Secretary",
+                              "Secretary Phone",
+                              "Secretary Blood Group",
+                              "Treasurer",
+                              "Treasurer Phone",
+                              "Vice Presidents",
+                              "Joint Secretaries",
+                            ],
+                            filteredUnitConferences.map((uc) => [
+                              uc.affiliationCode || uc.id,
+                              uc.unitName,
+                              uc.wardNo || "",
+                              uc.panchayath || "",
+                              uc.constituency,
+                              uc.date,
+                              uc.delegates,
+                              uc.president,
+                              uc.committee?.president.phone || "",
+                              uc.committee?.president.bloodGroup || "",
+                              uc.secretary,
+                              uc.committee?.generalSecretary.phone || "",
+                              uc.committee?.generalSecretary.bloodGroup || "",
+                              uc.treasurer || "",
+                              uc.committee?.treasurer.phone || "",
+                              (uc.committee?.vicePresidents ?? [])
+                                .map((v) => v.name)
+                                .join("; "),
+                              (uc.committee?.jointSecretaries ?? [])
+                                .map((j) => j.name)
+                                .join("; "),
+                            ]),
+                          )
+                        }
+                        className="h-auto rounded-full border-slate-300 bg-white px-4 py-2 text-xs font-bold text-[#111827] hover:border-[#056037] hover:text-[#056037]"
+                      >
+                        <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Download CSV Report</span>
+                      </Button>
+                      <Button
+                        type="button"
                         disabled={
                           filteredUnitConferences.length === 0 ||
                           bulkUnitProgress !== null
@@ -5453,9 +5965,9 @@ export default function AdminDashboardPage() {
 
                   {filteredUnitConferences.length === 0 ? (
                     <div className="rounded-2xl border border-dashed border-slate-200 py-12 text-center text-xs text-slate-500">
-                      {cms.unitConferences.length === 0
-                        ? "No units registered yet. Units logged from /units or Unit Registration will appear here with downloadable posters and certificates."
-                        : "No units match your search or constituency filter."}
+                      {approvedUnitConferences.length === 0
+                        ? "No approved units yet. Accept pending unit registrations above to list them here with downloadable posters and certificates."
+                        : "No approved units match your search or constituency filter."}
                     </div>
                   ) : (
                     <div className="space-y-3">
@@ -5654,6 +6166,74 @@ export default function AdminDashboardPage() {
                     </div>
                   )}
                 </Card>
+
+                {rejectedUnitConferences.length > 0 && (
+                  <Card className="gap-4 rounded-3xl border-rose-200 bg-rose-50/30 p-6 shadow-none">
+                    <div>
+                      <h2 className="font-display text-lg font-bold text-[#111827]">
+                        Rejected Registrations ({rejectedUnitConferences.length})
+                      </h2>
+                      <p className="text-xs text-slate-500">
+                        Excluded from public listings and official counts. You can re-accept or permanently delete any submission.
+                      </p>
+                    </div>
+                    <div className="space-y-2.5">
+                      {rejectedUnitConferences.map((uc) => (
+                        <div
+                          key={uc.id}
+                          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200/80 bg-white p-3.5 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate font-bold text-[#111827]">
+                              {uc.unitName}
+                            </p>
+                            <p className="truncate font-mono text-[10.5px] text-slate-500">
+                              {[uc.panchayath, uc.constituency, uc.affiliationCode]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <Button
+                              type="button"
+                              size="xs"
+                              variant="outline"
+                              onClick={() => setSelectedUnitConf(uc)}
+                              className="rounded-full"
+                            >
+                              <Eye className="h-3 w-3" />
+                              <span>Inspect</span>
+                            </Button>
+                            <Button
+                              type="button"
+                              size="xs"
+                              disabled={reviewingUnitId === uc.id}
+                              onClick={() =>
+                                handleReviewUnitConference(uc, "approved")
+                              }
+                              className="rounded-full bg-[#056037] text-white hover:bg-[#044d2c]"
+                            >
+                              <Check className="h-3 w-3" />
+                              <span>Accept</span>
+                            </Button>
+                            <Button
+                              type="button"
+                              size="icon-xs"
+                              variant="ghost"
+                              aria-label={`Delete rejected unit ${uc.unitName}`}
+                              onClick={() =>
+                                deleteCms("unitConference", uc.id, uc.unitName)
+                              }
+                              className="rounded-full text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </Card>
+                )}
 
                 {/* Master Poster & Certificate Template Studio */}
                 <UnitTemplateEditor

@@ -271,9 +271,18 @@ export interface UnitTemplateSettings {
   certificateLayout?: CertificateLayoutConfig;
 }
 
+export type UnitReviewStatus = "pending" | "approved" | "rejected";
+
+export function isUnitConferenceApproved(
+  uc: Pick<UnitConferenceItem, "reviewStatus">,
+): boolean {
+  return uc.reviewStatus !== "pending" && uc.reviewStatus !== "rejected";
+}
+
 export interface UnitConferenceItem {
   id: string;
   unitName: string;
+  unitNameMl?: string;
   wardNo?: string;
   constituency: string;
   panchayath?: string;
@@ -288,6 +297,10 @@ export interface UnitConferenceItem {
   photoAlt: string;
   audiencePhotoSrc?: string;
   affiliationCode?: string;
+  reviewStatus?: UnitReviewStatus;
+  reviewedAt?: string;
+  reviewedBy?: string;
+  rejectionReason?: string;
   committee?: {
     president: UnitCommitteeMemberInput;
     generalSecretary: UnitCommitteeMemberInput;

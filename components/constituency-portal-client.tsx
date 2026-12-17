@@ -6,7 +6,9 @@ import {
   Building2,
   Calendar,
   CalendarCheck,
+  Check,
   Compass,
+  Download,
   Eye,
   EyeOff,
   FileText,
@@ -20,12 +22,15 @@ import {
   Pencil,
   Plus,
   RotateCcw,
+  SlidersHorizontal,
   Trash2,
   Users,
+  X,
 } from "lucide-react";
 import type {
   CircularItem,
   UnitConferenceItem,
+  UnitTemplateSettings,
   UpcomingScheduleItem,
 } from "@/data/msf-data";
 import type { ConstituencyRecord, PanchayathRecord } from "@/lib/cms-db";
@@ -44,6 +49,8 @@ import {
   OrgKpiCard,
   OrgPortalBanner,
 } from "@/components/org-portal-chrome";
+import { downloadCsvFile, slugifyFilename } from "@/lib/csv-export";
+import { ReportUnitConferenceDialog } from "@/components/report-unit-conference-dialog";
 import { UnitConferenceDetailDialog } from "@/components/unit-conference-detail-dialog";
 import { OrgCircularsSection } from "@/components/org-circulars-section";
 import { OrgScheduleUnitSection } from "@/components/org-schedule-unit-section";
@@ -52,6 +59,11 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -62,6 +74,8 @@ interface ConstituencySnapshot {
   unitsWards: UnitWardRecord[];
   localBodyAccounts: PublicOrgAccount[];
   unitConferences: UnitConferenceItem[];
+  pendingConferences?: UnitConferenceItem[];
+  unitTemplates?: UnitTemplateSettings;
   circulars: CircularItem[];
   scheduledUnits: UpcomingScheduleItem[];
 }
@@ -100,8 +114,20 @@ export function ConstituencyPortalClient() {
     GeneratedCredentialRow[]
   >([]);
   const [activeTab, setActiveTab] = React.useState<
-    "reports" | "logins" | "localbodies" | "committee" | "circulars"
+    "reports" | "units" | "logins" | "localbodies" | "committee" | "circulars"
   >("reports");
+  const [unitPanFilter, setUnitPanFilter] = React.useState("all");
+  const [unitStatusFilter, setUnitStatusFilter] = React.useState<
+    "all" | "formed" | "pending"
+  >("all");
+  const [unitSearch, setUnitSearch] = React.useState("");
+  const [regOpen, setRegOpen] = React.useState(false);
+  const [regPrefill, setRegPrefill] = React.useState<{
+    unitName?: string;
+    wardNo?: string;
+    constituency?: string;
+    panchayath?: string;
+  } | null>(null);
   const [editingLocalBodies, setEditingLocalBodies] = React.useState(false);
   const [editingCommittee, setEditingCommittee] = React.useState(false);
   const [selectedConference, setSelectedConference] =
@@ -664,6 +690,7 @@ export function ConstituencyPortalClient() {
                 setActiveTab(
                   v as
                     | "reports"
+                    | "units"
                     | "logins"
                     | "localbodies"
                     | "committee"
@@ -672,13 +699,13 @@ export function ConstituencyPortalClient() {
               }
               className="space-y-4 sm:space-y-6"
             >
-              {/* Mobile 2-Tier Segmented + Underlined Tabs matching portal reference */}
+              {/* Mobile 2-Tier Segmented + Underlined Tabs with Reports, Units & Logins in top row */}
               <div className="space-y-2.5 sm:hidden">
-                <div className="grid grid-cols-2 gap-1 rounded-2xl border border-slate-200 bg-white p-1 shadow-2xs">
+                <div className="grid grid-cols-3 gap-1 rounded-2xl border border-slate-200 bg-white p-1 shadow-2xs">
                   <button
                     type="button"
                     onClick={() => setActiveTab("reports")}
-                    className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold transition ${
+                    className={`flex items-center justify-center gap-1 rounded-xl py-2.5 text-xs font-bold transition ${
                       activeTab === "reports"
                         ? "bg-[#056037] text-white shadow-xs"
                         : "text-slate-700 hover:bg-slate-50"
@@ -689,8 +716,20 @@ export function ConstituencyPortalClient() {
                   </button>
                   <button
                     type="button"
+                    onClick={() => setActiveTab("units")}
+                    className={`flex items-center justify-center gap-1 rounded-xl py-2.5 text-xs font-bold transition ${
+                      activeTab === "units"
+                        ? "bg-[#056037] text-white shadow-xs"
+                        : "text-slate-700 hover:bg-slate-50"
+                    }`}
+                  >
+                    <Flag className="h-3.5 w-3.5" />
+                    <span>Units ({unitsWards.length})</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setActiveTab("logins")}
-                    className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold transition ${
+                    className={`flex items-center justify-center gap-1 rounded-xl py-2.5 text-xs font-bold transition ${
                       activeTab === "logins"
                         ? "bg-[#056037] text-white shadow-xs"
                         : "text-slate-700 hover:bg-slate-50"
@@ -741,14 +780,21 @@ export function ConstituencyPortalClient() {
                 </div>
               </div>
 
-              {/* Desktop Tab Bar */}
+              {/* Desktop Tab Bar: Reports, Units, Logins in the same row */}
               <TabsList className="hidden h-auto flex-wrap justify-start gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 sm:inline-flex">
                 <TabsTrigger
                   value="reports"
                   className="rounded-xl px-4 py-2 text-xs font-bold data-[state=active]:bg-[#056037] data-[state=active]:text-white"
                 >
                   <Activity className="mr-1.5 h-3.5 w-3.5" />
-                  Reports &amp; Units
+                  Reports
+                </TabsTrigger>
+                <TabsTrigger
+                  value="units"
+                  className="rounded-xl px-4 py-2 text-xs font-bold data-[state=active]:bg-[#056037] data-[state=active]:text-white"
+                >
+                  <Flag className="mr-1.5 h-3.5 w-3.5" />
+                  Units ({unitsWards.length})
                 </TabsTrigger>
                 <TabsTrigger
                   value="logins"
@@ -783,13 +829,73 @@ export function ConstituencyPortalClient() {
               {/* TAB 1: Scoped Constituency & Local Body Reports */}
               <TabsContent value="reports" className="space-y-6">
                 <Card className="gap-4 rounded-2xl border-slate-200 bg-white p-4 shadow-none sm:rounded-3xl sm:p-6">
-                  <div>
-                    <h2 className="font-display text-lg font-bold sm:text-xl">
-                      Local Body Performance in {account.constituencyName}
-                    </h2>
-                    <p className="text-xs text-slate-500">
-                      Scoped exclusively to Panchayaths &amp; Municipalities in your constituency.
-                    </p>
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h2 className="font-display text-lg font-bold sm:text-xl">
+                        Local Body Performance in {account.constituencyName}
+                      </h2>
+                      <p className="text-xs text-slate-500">
+                        Scoped exclusively to Panchayaths &amp; Municipalities in your constituency.
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      disabled={panchayaths.length === 0}
+                      onClick={() =>
+                        downloadCsvFile(
+                          `${slugifyFilename(account.constituencyName)}-local-bodies-report.csv`,
+                          [
+                            "Constituency",
+                            "Local Body",
+                            "Type",
+                            "Wards Listed",
+                            "Units Formed",
+                            "Target Units",
+                            "Completion %",
+                            "Approved Conferences",
+                            "Portal Setup",
+                          ],
+                          panchayaths.map((p) => {
+                            const wards = unitsWards.filter(
+                              (w) => w.panchayathId === p.id,
+                            );
+                            const confs = unitConferences.filter(
+                              (uc) =>
+                                (uc.panchayath || "").toLowerCase() ===
+                                p.name.toLowerCase(),
+                            );
+                            const lbAcc = localBodyAccounts.find(
+                              (a) => a.panchayathId === p.id,
+                            );
+                            const rowPct =
+                              p.targetUnits > 0
+                                ? Math.round((p.formedUnits / p.targetUnits) * 100)
+                                : 0;
+                            return [
+                              account.constituencyName,
+                              p.name,
+                              p.kind,
+                              wards.length,
+                              p.formedUnits,
+                              p.targetUnits,
+                              rowPct,
+                              confs.length,
+                              lbAcc?.setupCompleted
+                                ? "Active"
+                                : lbAcc
+                                  ? "Onboarding"
+                                  : "No Login",
+                            ];
+                          }),
+                        )
+                      }
+                      className="rounded-full bg-white text-xs font-bold"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      <span>Download Report CSV</span>
+                    </Button>
                   </div>
 
                   {/* Minimal Mobile List with Left Circular Icons */}
@@ -1033,6 +1139,566 @@ export function ConstituencyPortalClient() {
                     </div>
                   )}
                 </Card>
+              </TabsContent>
+
+              {/* SEPARATE TAB: ALL UNITS & UNIT CONFERENCES IN CONSTITUENCY */}
+              <TabsContent value="units" className="space-y-6">
+                {(() => {
+                  const pendingConfs = snapshot.pendingConferences ?? [];
+                  const filteredWards = unitsWards.filter((w) => {
+                    if (
+                      unitPanFilter !== "all" &&
+                      w.panchayathName.toLowerCase() !==
+                        unitPanFilter.toLowerCase()
+                    ) {
+                      return false;
+                    }
+                    if (unitStatusFilter === "formed" && !w.formed) {
+                      return false;
+                    }
+                    if (unitStatusFilter === "pending" && w.formed) {
+                      return false;
+                    }
+                    const q = unitSearch.trim().toLowerCase();
+                    if (!q) return true;
+                    return (
+                      w.wardName.toLowerCase().includes(q) ||
+                      w.wardNumber.toLowerCase().includes(q) ||
+                      w.panchayathName.toLowerCase().includes(q)
+                    );
+                  });
+
+                  const isWardPending = (w: UnitWardRecord) =>
+                    pendingConfs.some(
+                      (pc) =>
+                        (pc.panchayath || "").toLowerCase() ===
+                          w.panchayathName.toLowerCase() &&
+                        (pc.unitName.trim().toLowerCase() ===
+                          w.wardName.trim().toLowerCase() ||
+                          (Boolean(pc.wardNo?.trim()) &&
+                            pc.wardNo!.trim().toLowerCase() ===
+                              w.wardNumber.trim().toLowerCase())),
+                    );
+
+                  const findApprovedConf = (w: UnitWardRecord) =>
+                    unitConferences.find(
+                      (uc) =>
+                        (uc.panchayath || "").toLowerCase() ===
+                          w.panchayathName.toLowerCase() &&
+                        (uc.unitName.trim().toLowerCase() ===
+                          w.wardName.trim().toLowerCase() ||
+                          (Boolean(uc.wardNo?.trim()) &&
+                            uc.wardNo!.trim().toLowerCase() ===
+                              w.wardNumber.trim().toLowerCase())),
+                    );
+
+                  const activeFilterCount =
+                    (unitSearch.trim() ? 1 : 0) +
+                    (unitPanFilter !== "all" ? 1 : 0) +
+                    (unitStatusFilter !== "all" ? 1 : 0);
+
+                  return (
+                    <>
+                      <Card className="gap-5 rounded-2xl border-slate-200 bg-white p-4 shadow-none sm:rounded-3xl sm:p-6">
+                        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+                          <div>
+                            <h2 className="inline-flex items-center gap-2 font-display text-lg font-bold sm:text-xl">
+                              <Flag className="h-5 w-5 text-[#056037]" />
+                              <span>
+                                Units &amp; Wards in {account.constituencyName} (
+                                {filteredWards.length})
+                              </span>
+                            </h2>
+                            <p className="mt-1 text-xs text-slate-500">
+                              View every unit across Panchayaths &amp; Municipalities, submit Unit Registrations for Admin review, and inspect approved committees.
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <Button
+                              type="button"
+                              size="sm"
+                              onClick={() => {
+                                setRegPrefill({
+                                  constituency: account.constituencyName,
+                                  panchayath:
+                                    unitPanFilter !== "all"
+                                      ? unitPanFilter
+                                      : panchayaths[0]?.name || "",
+                                });
+                                setRegOpen(true);
+                              }}
+                              className="h-auto flex-1 rounded-full bg-[#056037] px-4 py-2 text-xs font-bold text-white hover:bg-[#044d2c] sm:flex-none"
+                            >
+                              <Plus className="h-3.5 w-3.5" />
+                              <span>Unit Registration</span>
+                            </Button>
+
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={filteredWards.length === 0}
+                              onClick={() =>
+                                downloadCsvFile(
+                                  `${slugifyFilename(account.constituencyName)}-units-wards-report.csv`,
+                                  [
+                                    "Ward No",
+                                    "Unit / Ward Name",
+                                    "Local Body",
+                                    "Constituency",
+                                    "Status",
+                                    "Affiliation Code",
+                                    "President",
+                                    "General Secretary",
+                                  ],
+                                  filteredWards.map((w) => {
+                                    const pendingReview =
+                                      !w.formed && isWardPending(w);
+                                    const conf = findApprovedConf(w);
+                                    return [
+                                      w.wardNumber,
+                                      w.wardName,
+                                      w.panchayathName,
+                                      w.constituencyName,
+                                      w.formed
+                                        ? "Unit Formed"
+                                        : pendingReview
+                                          ? "Pending Admin Review"
+                                          : "Pending",
+                                      conf?.affiliationCode || "",
+                                      conf?.president || "",
+                                      conf?.secretary || "",
+                                    ];
+                                  }),
+                                )
+                              }
+                              className="h-auto shrink-0 rounded-full border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-[#111827] hover:border-[#056037] hover:text-[#056037]"
+                            >
+                              <Download className="h-3.5 w-3.5" />
+                              <span className="hidden sm:inline">CSV</span>
+                            </Button>
+
+                            <Popover>
+                              <PopoverTrigger asChild>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant={
+                                    activeFilterCount > 0 ? "default" : "outline"
+                                  }
+                                  className={`h-auto shrink-0 rounded-full px-4 py-2 text-xs font-bold ${
+                                    activeFilterCount > 0
+                                      ? "bg-[#111827] text-white hover:bg-slate-800"
+                                      : "border-slate-300 bg-white text-[#111827] hover:bg-slate-50"
+                                  }`}
+                                >
+                                  <SlidersHorizontal
+                                    className="h-3.5 w-3.5"
+                                    aria-hidden="true"
+                                  />
+                                  <span>Filter</span>
+                                  {activeFilterCount > 0 && (
+                                    <Badge className="ml-0.5 bg-[#f5cf00] px-1.5 py-0 font-mono text-[10px] font-extrabold text-[#111827] hover:bg-[#f5cf00]">
+                                      {activeFilterCount}
+                                    </Badge>
+                                  )}
+                                </Button>
+                              </PopoverTrigger>
+
+                              <PopoverContent
+                                align="end"
+                                className="w-[min(90vw,21rem)] space-y-3.5 rounded-2xl border-slate-200 bg-white p-4 text-[#111827] shadow-xl"
+                              >
+                                <div className="flex items-center justify-between">
+                                  <span className="font-display text-sm font-extrabold">
+                                    Filter Units
+                                  </span>
+                                  {activeFilterCount > 0 && (
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="xs"
+                                      onClick={() => {
+                                        setUnitSearch("");
+                                        setUnitPanFilter("all");
+                                        setUnitStatusFilter("all");
+                                      }}
+                                      className="h-auto gap-1 px-2 py-1 text-[11px] font-semibold text-slate-500 hover:text-[#111827]"
+                                    >
+                                      <X className="h-3 w-3" aria-hidden="true" />
+                                      <span>Reset</span>
+                                    </Button>
+                                  )}
+                                </div>
+
+                                <div className="space-y-1.5">
+                                  <Label className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                    Search Unit / Ward
+                                  </Label>
+                                  <Input
+                                    type="search"
+                                    value={unitSearch}
+                                    onChange={(e) =>
+                                      setUnitSearch(e.target.value)
+                                    }
+                                    placeholder="Unit name, ward no., local body..."
+                                    className="h-auto rounded-xl border-slate-300 px-3 py-2 text-xs"
+                                  />
+                                </div>
+
+                                <div className="space-y-1.5">
+                                  <Label className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                    Local Body
+                                  </Label>
+                                  <select
+                                    value={unitPanFilter}
+                                    onChange={(e) =>
+                                      setUnitPanFilter(e.target.value)
+                                    }
+                                    aria-label="Filter units by local body"
+                                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold"
+                                  >
+                                    <option value="all">
+                                      All Local Bodies ({panchayaths.length})
+                                    </option>
+                                    {panchayaths.map((p) => (
+                                      <option key={p.id} value={p.name}>
+                                        {p.name} ({p.formedUnits}/{p.targetUnits})
+                                      </option>
+                                    ))}
+                                  </select>
+                                </div>
+
+                                <div className="space-y-1.5">
+                                  <Label className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                    Formation Status
+                                  </Label>
+                                  <div className="grid grid-cols-3 gap-1.5">
+                                    {(
+                                      [
+                                        { id: "all", label: "All" },
+                                        { id: "formed", label: "Formed" },
+                                        { id: "pending", label: "Pending" },
+                                      ] as const
+                                    ).map((opt) => (
+                                      <Button
+                                        key={opt.id}
+                                        type="button"
+                                        size="xs"
+                                        variant={
+                                          unitStatusFilter === opt.id
+                                            ? "default"
+                                            : "outline"
+                                        }
+                                        onClick={() =>
+                                          setUnitStatusFilter(opt.id)
+                                        }
+                                        className={`rounded-xl py-1.5 text-[11px] font-bold ${
+                                          unitStatusFilter === opt.id
+                                            ? "bg-[#056037] text-white hover:bg-[#044d2c]"
+                                            : "border-slate-200 bg-white text-slate-700"
+                                        }`}
+                                      >
+                                        {opt.label}
+                                      </Button>
+                                    ))}
+                                  </div>
+                                </div>
+                              </PopoverContent>
+                            </Popover>
+                          </div>
+                        </div>
+
+                        {filteredWards.length === 0 ? (
+                          <div className="rounded-2xl border border-dashed border-slate-200 py-10 text-center text-xs text-slate-500">
+                            {unitsWards.length === 0
+                              ? "No units or wards listed in this constituency yet."
+                              : "No units match your search or filters."}
+                          </div>
+                        ) : (
+                          <>
+                            {/* Minimal Mobile Unit Cards */}
+                            <div className="space-y-2.5 sm:hidden">
+                              {filteredWards.map((w) => {
+                                const pendingReview =
+                                  !w.formed && isWardPending(w);
+                                const conf = findApprovedConf(w);
+                                return (
+                                  <div
+                                    key={w.id}
+                                    className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/50 p-3 text-xs"
+                                  >
+                                    <div className="flex min-w-0 items-center gap-3">
+                                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-[#056037]">
+                                        <Compass
+                                          className="h-4 w-4"
+                                          aria-hidden="true"
+                                        />
+                                      </div>
+                                      <div className="min-w-0">
+                                        <p className="truncate font-bold text-[#111827]">
+                                          {w.wardName}
+                                        </p>
+                                        <p className="truncate font-mono text-[10.5px] text-slate-500">
+                                          Ward {w.wardNumber} · {w.panchayathName}
+                                        </p>
+                                      </div>
+                                    </div>
+                                    {w.formed ? (
+                                      conf ? (
+                                        <Button
+                                          type="button"
+                                          size="xs"
+                                          variant="outline"
+                                          onClick={() =>
+                                            setSelectedConference(conf)
+                                          }
+                                          className="shrink-0 rounded-full border-emerald-200 bg-emerald-50 text-[#056037]"
+                                        >
+                                          <Check className="h-3 w-3" />
+                                          <span>Formed</span>
+                                        </Button>
+                                      ) : (
+                                        <Badge className="shrink-0 bg-emerald-100 text-[10px] font-bold text-emerald-800 hover:bg-emerald-100">
+                                          Formed
+                                        </Badge>
+                                      )
+                                    ) : pendingReview ? (
+                                      <Badge className="shrink-0 bg-amber-100 text-[10px] font-bold text-amber-900 hover:bg-amber-100">
+                                        Review
+                                      </Badge>
+                                    ) : (
+                                      <Button
+                                        type="button"
+                                        size="xs"
+                                        onClick={() => {
+                                          setRegPrefill({
+                                            unitName: w.wardName,
+                                            wardNo: w.wardNumber,
+                                            constituency:
+                                              account.constituencyName,
+                                            panchayath: w.panchayathName,
+                                          });
+                                          setRegOpen(true);
+                                        }}
+                                        className="shrink-0 rounded-full bg-[#056037] text-white hover:bg-[#044d2c]"
+                                      >
+                                        <Flag className="h-3 w-3" />
+                                        <span>Register</span>
+                                      </Button>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+
+                            {/* Desktop Units Table */}
+                            <div className="hidden overflow-x-auto sm:block">
+                              <table className="w-full text-left text-xs">
+                                <thead className="border-b border-slate-200 font-mono text-[10px] uppercase text-slate-500">
+                                  <tr>
+                                    <th className="py-2.5 pr-4">Ward No.</th>
+                                    <th className="py-2.5 pr-4">
+                                      Unit / Ward Name
+                                    </th>
+                                    <th className="py-2.5 pr-4">Local Body</th>
+                                    <th className="py-2.5 pr-4">Status</th>
+                                    <th className="py-2.5 text-right">Action</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100">
+                                  {filteredWards.map((w) => {
+                                    const pendingReview =
+                                      !w.formed && isWardPending(w);
+                                    const conf = findApprovedConf(w);
+                                    return (
+                                      <tr key={w.id}>
+                                        <td className="py-3 pr-4 font-mono font-bold text-[#056037]">
+                                          Ward {w.wardNumber}
+                                        </td>
+                                        <td className="py-3 pr-4 font-semibold text-[#111827]">
+                                          {w.wardName}
+                                        </td>
+                                        <td className="py-3 pr-4 text-slate-600">
+                                          {w.panchayathName}
+                                        </td>
+                                        <td className="py-3 pr-4">
+                                          {w.formed ? (
+                                            <Badge className="bg-emerald-50 text-[10px] font-bold text-emerald-700 hover:bg-emerald-50">
+                                              Unit Formed
+                                            </Badge>
+                                          ) : pendingReview ? (
+                                            <Badge className="bg-amber-100 text-[10px] font-bold text-amber-900 hover:bg-amber-100">
+                                              Pending Admin Review
+                                            </Badge>
+                                          ) : (
+                                            <Badge
+                                              variant="secondary"
+                                              className="text-[10px] text-slate-600"
+                                            >
+                                              Pending
+                                            </Badge>
+                                          )}
+                                        </td>
+                                        <td className="py-3 text-right">
+                                          {w.formed ? (
+                                            conf ? (
+                                              <Button
+                                                type="button"
+                                                size="xs"
+                                                variant="outline"
+                                                onClick={() =>
+                                                  setSelectedConference(conf)
+                                                }
+                                                className="rounded-full bg-white"
+                                              >
+                                                <Eye className="h-3 w-3" />
+                                                <span>View Unit</span>
+                                              </Button>
+                                            ) : (
+                                              <Badge className="bg-emerald-50 px-3 py-1 text-[10.5px] font-bold text-[#056037] hover:bg-emerald-50">
+                                                <Check className="mr-1 h-3 w-3" />
+                                                Verified
+                                              </Badge>
+                                            )
+                                          ) : pendingReview ? (
+                                            <Badge className="bg-amber-100 px-3 py-1 text-[10.5px] font-bold text-amber-900 hover:bg-amber-100">
+                                              Submitted for Review
+                                            </Badge>
+                                          ) : (
+                                            <Button
+                                              type="button"
+                                              size="xs"
+                                              onClick={() => {
+                                                setRegPrefill({
+                                                  unitName: w.wardName,
+                                                  wardNo: w.wardNumber,
+                                                  constituency:
+                                                    account.constituencyName,
+                                                  panchayath: w.panchayathName,
+                                                });
+                                                setRegOpen(true);
+                                              }}
+                                              className="rounded-full bg-[#056037] px-3.5 text-white hover:bg-[#044d2c]"
+                                            >
+                                              <Flag className="h-3 w-3" />
+                                              <span>Unit Registration</span>
+                                            </Button>
+                                          )}
+                                        </td>
+                                      </tr>
+                                    );
+                                  })}
+                                </tbody>
+                              </table>
+                            </div>
+                          </>
+                        )}
+                      </Card>
+
+                      {/* Approved Unit Conferences in Constituency */}
+                      <Card className="gap-4 rounded-2xl border-slate-200 bg-white p-4 shadow-none sm:rounded-3xl sm:p-6">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div className="flex items-center gap-2">
+                            <CalendarCheck className="h-5 w-5 text-[#056037]" />
+                            <h2 className="font-display text-xl font-bold">
+                              Approved Unit Conferences (
+                              {unitConferences.length})
+                            </h2>
+                          </div>
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="outline"
+                            disabled={unitConferences.length === 0}
+                            onClick={() =>
+                              downloadCsvFile(
+                                `${slugifyFilename(account.constituencyName)}-unit-conferences.csv`,
+                                [
+                                  "Affiliation Code",
+                                  "Unit Name",
+                                  "Ward No",
+                                  "Panchayath / Municipality",
+                                  "Constituency",
+                                  "Date",
+                                  "Delegates",
+                                  "President",
+                                  "President Phone",
+                                  "General Secretary",
+                                  "Secretary Phone",
+                                  "Treasurer",
+                                ],
+                                unitConferences.map((uc) => [
+                                  uc.affiliationCode || uc.id,
+                                  uc.unitName,
+                                  uc.wardNo || "",
+                                  uc.panchayath || "",
+                                  uc.constituency,
+                                  uc.date,
+                                  uc.delegates,
+                                  uc.president,
+                                  uc.committee?.president.phone || "",
+                                  uc.secretary,
+                                  uc.committee?.generalSecretary.phone || "",
+                                  uc.treasurer || "",
+                                ]),
+                              )
+                            }
+                            className="rounded-full bg-white text-xs font-bold"
+                          >
+                            <Download className="h-3.5 w-3.5" />
+                            <span>Download CSV</span>
+                          </Button>
+                        </div>
+                        {unitConferences.length === 0 ? (
+                          <p className="rounded-2xl border border-dashed border-slate-200 py-8 text-center text-xs text-slate-500">
+                            No Admin-approved unit conferences in{" "}
+                            {account.constituencyName} yet.
+                          </p>
+                        ) : (
+                          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                            {unitConferences.map((uc) => (
+                              <Card
+                                key={uc.id}
+                                onClick={() => setSelectedConference(uc)}
+                                className="cursor-pointer gap-3 rounded-2xl border-slate-200 bg-slate-50/70 p-4 shadow-none transition hover:border-[#056037]/50 hover:bg-emerald-50/20"
+                              >
+                                <img
+                                  src={uc.audiencePhotoSrc || uc.photoSrc}
+                                  alt={uc.unitName}
+                                  className="aspect-[16/10] w-full rounded-xl object-cover"
+                                />
+                                <div className="space-y-1">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <Badge className="bg-[#056037] text-[10px] text-white">
+                                      {uc.panchayath ||
+                                        account.constituencyName}
+                                    </Badge>
+                                    {uc.wardNo && (
+                                      <span className="font-mono text-[10px] text-slate-500">
+                                        Ward {uc.wardNo}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <h3 className="font-display text-base font-bold text-[#111827]">
+                                    {uc.unitName}
+                                  </h3>
+                                  <p className="text-xs text-slate-600">
+                                    Pres: {uc.president} · Sec: {uc.secretary}
+                                  </p>
+                                  <p className="font-mono text-[11px] text-slate-500">
+                                    {uc.delegates} delegates · {uc.date}
+                                  </p>
+                                </div>
+                              </Card>
+                            ))}
+                          </div>
+                        )}
+                      </Card>
+                    </>
+                  );
+                })()}
               </TabsContent>
 
               {/* TAB 2: Bulk Generate Local Body Logins */}
@@ -1471,7 +2137,33 @@ export function ConstituencyPortalClient() {
       </main>
       <UnitConferenceDetailDialog
         conference={selectedConference}
+        templates={snapshot.unitTemplates}
         onClose={() => setSelectedConference(null)}
+      />
+      <ReportUnitConferenceDialog
+        open={regOpen}
+        onOpenChange={(next) => {
+          setRegOpen(next);
+          if (!next) setRegPrefill(null);
+        }}
+        constituencies={[
+          {
+            id: account.constituencyId,
+            name: account.constituencyName,
+            zone: "Central",
+            charteredUnits: 0,
+            targetUnits: 1,
+          } satisfies ConstituencyRecord,
+        ]}
+        unitTemplates={snapshot.unitTemplates ?? {}}
+        initialPrefill={regPrefill}
+        onSubmitted={({ conference }) => {
+          notify(
+            "ok",
+            `Submitted "${conference.unitName}" for Admin review.`,
+          );
+          void loadSnapshot();
+        }}
       />
     </div>
   );

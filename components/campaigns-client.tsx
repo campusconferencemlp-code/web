@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   ArrowUpRight,
   Calendar,
+  Download,
   Flag,
   Layers,
   MapPin,
@@ -19,6 +20,7 @@ import {
   type UnitConferenceItem,
   type UpcomingScheduleItem,
 } from "@/data/msf-data";
+import { downloadCsvFile } from "@/lib/csv-export";
 import type { ConstituencyRecord, PanchayathRecord } from "@/lib/cms-db";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
@@ -206,7 +208,7 @@ export function CampaignsClient({
               </h2>
             </div>
 
-            {/* Level & Open Status Filters */}
+            {/* Level, Open Status Filters & CSV Export */}
             <div className="flex flex-wrap items-center gap-2">
               <div className="inline-flex rounded-full border border-slate-200 bg-slate-50 p-1">
                 {(
@@ -229,6 +231,45 @@ export function CampaignsClient({
                   </button>
                 ))}
               </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={visibleCampaigns.length === 0}
+                onClick={() =>
+                  downloadCsvFile(
+                    "msf-malappuram-campaigns-report.csv",
+                    [
+                      "Campaign Title",
+                      "Level",
+                      "Status",
+                      "Target Date",
+                      "Completed",
+                      "Target",
+                      "Scheduled",
+                      "Description",
+                    ],
+                    visibleCampaigns.map((c) => {
+                      const counts = computeCampaignCounts(c);
+                      const isFlagship = c.id === DISTRICT_UNIT_CAMPAIGN_ID;
+                      return [
+                        c.title,
+                        (LEVEL_META[c.level] ?? LEVEL_META.unit).shortLabel,
+                        c.isOpen !== false ? "Open Campaign" : "Closed",
+                        c.targetDate || "",
+                        isFlagship ? totalUnitsFormed : counts.completed,
+                        isFlagship ? initialUnitTarget : counts.total,
+                        counts.scheduled,
+                        c.description || "",
+                      ];
+                    }),
+                  )
+                }
+                className="h-auto rounded-full border-slate-300 bg-white px-4 py-1.5 text-xs font-bold text-[#0f172a] hover:border-[#056037] hover:text-[#056037]"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Download CSV</span>
+              </Button>
             </div>
           </div>
 

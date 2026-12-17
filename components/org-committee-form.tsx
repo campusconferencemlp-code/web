@@ -23,6 +23,7 @@ import {
   type BloodGroup,
   type WorkingCommitteeNomineeInput,
 } from "@/data/msf-data";
+import { downloadCsvFile, slugifyFilename } from "@/lib/csv-export";
 import type {
   GeneratedCredentialRow,
   OrgCommitteeData,
@@ -953,6 +954,71 @@ export function OrgCommitteeViewer({
     { title: "Joint Secretaries", members: committee?.jointSecretaries || [] },
   ];
 
+  const handleDownloadCommitteeCsv = () => {
+    if (!committee) return;
+    const rows: Array<Array<unknown>> = [
+      [
+        "President",
+        committee.president.name,
+        committee.president.phone || "",
+        committee.president.email || "",
+        committee.president.bloodGroup || "",
+        committee.president.panchayath || "",
+        committee.president.unitName || "",
+      ],
+      [
+        "General Secretary",
+        committee.generalSecretary.name,
+        committee.generalSecretary.phone || "",
+        committee.generalSecretary.email || "",
+        committee.generalSecretary.bloodGroup || "",
+        committee.generalSecretary.panchayath || "",
+        committee.generalSecretary.unitName || "",
+      ],
+      [
+        "Treasurer",
+        committee.treasurer.name,
+        committee.treasurer.phone || "",
+        committee.treasurer.email || "",
+        committee.treasurer.bloodGroup || "",
+        committee.treasurer.panchayath || "",
+        committee.treasurer.unitName || "",
+      ],
+      ...committee.vicePresidents.map((m) => [
+        "Vice President",
+        m.name,
+        m.phone || "",
+        "",
+        m.bloodGroup || "",
+        m.panchayath || "",
+        m.unitName || "",
+      ]),
+      ...committee.jointSecretaries.map((m) => [
+        "Joint Secretary",
+        m.name,
+        m.phone || "",
+        "",
+        m.bloodGroup || "",
+        m.panchayath || "",
+        m.unitName || "",
+      ]),
+      ...(committee.districtWorkingMembers ?? []).map((m) => [
+        m.position || "District Working Committee Member",
+        m.name,
+        m.phone || "",
+        "",
+        m.bloodGroup || "",
+        m.panchayath || "",
+        m.unitName || "",
+      ]),
+    ];
+    downloadCsvFile(
+      `${slugifyFilename(scopeTitle, "committee")}-roster.csv`,
+      ["Position", "Name", "Phone", "Email", "Blood Group", "Panchayath / Local Body", "Unit Name"],
+      rows,
+    );
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -964,16 +1030,30 @@ export function OrgCommitteeViewer({
             <p className="mt-1 text-xs text-slate-500">{subtitle}</p>
           )}
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={onEdit}
-          className="rounded-full border-slate-300 bg-white text-xs font-bold text-[#111827] hover:border-[#056037] hover:text-[#056037]"
-        >
-          <Pencil className="h-3.5 w-3.5" />
-          <span>Edit Committee</span>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {committee && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleDownloadCommitteeCsv}
+              className="rounded-full border-slate-300 bg-white text-xs font-bold text-[#111827] hover:border-[#056037] hover:text-[#056037]"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>Download CSV</span>
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onEdit}
+            className="rounded-full border-slate-300 bg-white text-xs font-bold text-[#111827] hover:border-[#056037] hover:text-[#056037]"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+            <span>Edit Committee</span>
+          </Button>
+        </div>
       </div>
 
       {!committee ? (
@@ -1184,25 +1264,18 @@ export function CredentialsTableCard({
   }
 
   function handleDownloadCsv() {
-    const header = "Scope,Constituency,Type,Username,Password,Portal";
-    const rows = credentials.map((c) =>
-      [
-        `"${(c.panchayathName || c.constituencyName).replace(/"/g, '""')}"`,
-        `"${c.constituencyName.replace(/"/g, '""')}"`,
-        `"${c.panchayathKind || "Constituency"}"`,
-        `"${c.username}"`,
-        `"${c.password}"`,
-        `"${portalUrlHint}"`,
-      ].join(","),
+    downloadCsvFile(
+      `msf-credentials-${Date.now()}.csv`,
+      ["Scope", "Constituency", "Type", "Username", "Password", "Portal"],
+      credentials.map((c) => [
+        c.panchayathName || c.constituencyName,
+        c.constituencyName,
+        c.panchayathKind || "Constituency",
+        c.username,
+        c.password,
+        portalUrlHint,
+      ]),
     );
-    const csv = [header, ...rows].join("\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `msf-credentials-${Date.now()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
   }
 
   return (
