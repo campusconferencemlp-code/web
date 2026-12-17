@@ -26,6 +26,7 @@ export interface CommitteeMemberRecord {
   panchayath?: string;
   unitName?: string;
   higherPosition?: string;
+  subCommitteeName?: string;
   zone: "North" | "Central" | "Coastal" | "East" | "District";
   phone: string;
   bloodGroup: BloodGroup | "";
@@ -107,6 +108,7 @@ export interface UpcomingScheduleItem {
   date: string;
   time?: string;
   venue: string;
+  locationLink?: string;
   constituency?: string;
   panchayath?: string;
   wardNo?: string;
@@ -140,6 +142,7 @@ export interface ArchiveLeader {
 export interface GalleryFolder {
   id: string;
   name: string;
+  eventId?: string;
   description?: string;
   location?: string;
   date?: string;

@@ -136,6 +136,17 @@ const BLOOD_GROUPS: BloodGroup[] = [
   "B-",
   "AB-",
 ];
+const SUB_COMMITTEE_ROLES = [
+  "District Sub Committee Chairperson",
+  "District Sub Committee Convenor",
+] as const;
+const SUB_COMMITTEE_NAMES = [
+  "Haritha",
+  "TechFed",
+  "MediFed",
+  "Bala Keralam",
+  "IKRA",
+] as const;
 
 function fileToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -309,6 +320,7 @@ export default function AdminDashboardPage() {
   const [upEvDate, setUpEvDate] = React.useState("");
   const [upEvTime, setUpEvTime] = React.useState("10:00 AM");
   const [upEvVenue, setUpEvVenue] = React.useState("");
+  const [upEvLocationLink, setUpEvLocationLink] = React.useState("");
   const [upEvOrganizer, setUpEvOrganizer] = React.useState(
     "msf Malappuram District Committee",
   );
@@ -331,6 +343,7 @@ export default function AdminDashboardPage() {
   const [mPanchayath, setMPanchayath] = React.useState("");
   const [mUnitName, setMUnitName] = React.useState("");
   const [mHigherPosition, setMHigherPosition] = React.useState("");
+  const [mSubCommitteeName, setMSubCommitteeName] = React.useState("");
   const [mBlood, setMBlood] = React.useState<BloodGroup | "">("O+");
   const [mPhone, setMPhone] = React.useState("");
   const [mEmail, setMEmail] = React.useState("");
@@ -360,6 +373,8 @@ export default function AdminDashboardPage() {
   const [folderLocation, setFolderLocation] = React.useState("Malappuram");
   const [folderDate, setFolderDate] = React.useState("Dec 2026");
   const [folderDesc, setFolderDesc] = React.useState("");
+  const [folderEventId, setFolderEventId] = React.useState("");
+  const [editingFolderId, setEditingFolderId] = React.useState<string | null>(null);
   const [selectedFolderId, setSelectedFolderId] = React.useState("");
   const [galTitle, setGalTitle] = React.useState("");
   const [galLocation, setGalLocation] = React.useState("Malappuram");
@@ -494,6 +509,7 @@ export default function AdminDashboardPage() {
         setMPanchayath(m.panchayath || "");
         setMUnitName(m.unitName || "");
         setMHigherPosition(m.higherPosition || "");
+        setMSubCommitteeName(m.subCommitteeName || "");
         setMBlood(m.bloodGroup);
         setMPhone(m.phone);
         setMEmail(m.email);
@@ -962,6 +978,7 @@ export default function AdminDashboardPage() {
           date: readableDate,
           time: upEvTime.trim() || undefined,
           venue: upEvVenue.trim(),
+          locationLink: upEvLocationLink.trim() || undefined,
           organizerLabel:
             upEvOrganizer.trim() || "msf Malappuram District Committee",
           description: upEvDesc.trim() || undefined,
@@ -973,6 +990,7 @@ export default function AdminDashboardPage() {
         setUpEvTitle("");
         setUpEvDate("");
         setUpEvVenue("");
+        setUpEvLocationLink("");
         setUpEvDesc("");
         setUpEvPosterData(undefined);
         setScheduleEventOpen(false);
@@ -997,6 +1015,7 @@ export default function AdminDashboardPage() {
         panchayath: mPanchayath,
         unitName: mUnitName,
         higherPosition: mHigherPosition,
+        subCommitteeName: mSubCommitteeName,
         bloodGroup: mBlood,
         phone: mPhone,
         email: mEmail,
@@ -1024,6 +1043,7 @@ export default function AdminDashboardPage() {
     setMPanchayath("");
     setMUnitName("");
     setMHigherPosition("");
+    setMSubCommitteeName("");
     setMPhone("");
     setMEmail("");
     setMPhotoData(undefined);
@@ -1102,27 +1122,52 @@ export default function AdminDashboardPage() {
 
   const handleCreateFolder = async (e: React.FormEvent) => {
     e.preventDefault();
+    const editingFolder = cms?.galleryFolders.find(
+      (folder) => folder.id === editingFolderId,
+    );
     const res = await postCms(
       "galleryFolder",
       {
+        id: editingFolderId ?? undefined,
         name: folderName,
+        eventId: folderEventId || undefined,
         location: folderLocation,
         date: folderDate,
         description: folderDesc,
+        coverSrc: editingFolder?.coverSrc,
       },
       undefined,
-      `Created gallery folder "${folderName}".`,
+      editingFolderId
+        ? `Updated gallery folder "${folderName}".`
+        : `Created gallery folder "${folderName}".`,
     );
     if (res) {
-      const created = res.galleryFolders[0];
-      if (created) {
-        setSelectedFolderId(created.id);
-        setGalLocation(created.location || "Malappuram");
-        setGalDate(created.date || "Dec 2026");
+      const savedFolder = res.galleryFolders.find(
+        (folder: GalleryFolder) => folder.id === editingFolderId,
+      ) ?? res.galleryFolders[0];
+      if (savedFolder) {
+        setSelectedFolderId(savedFolder.id);
+        setGalLocation(savedFolder.location || "Malappuram");
+        setGalDate(savedFolder.date || "Dec 2026");
       }
+      setEditingFolderId(null);
       setFolderName("");
       setFolderDesc("");
+      setFolderEventId("");
+      setFolderLocation("Malappuram");
+      setFolderDate("Dec 2026");
     }
+  };
+
+  const handleEditFolder = (folder: GalleryFolder) => {
+    setEditingFolderId(folder.id);
+    setSelectedFolderId(folder.id);
+    setFolderName(folder.name);
+    setFolderLocation(folder.location || "Malappuram");
+    setFolderDate(folder.date || "Dec 2026");
+    setFolderDesc(folder.description || "");
+    setFolderEventId(folder.eventId || "");
+    setSelectedGalleryIds([]);
   };
 
   const handleSetFolderCover = async (folder: GalleryFolder, coverSrc: string) => {
@@ -4524,7 +4569,13 @@ export default function AdminDashboardPage() {
                           required
                           list="cms-role-presets"
                           value={mRole}
-                          onChange={(e) => setMRole(e.target.value)}
+                          onChange={(e) => {
+                            const role = e.target.value;
+                            setMRole(role);
+                            if (!SUB_COMMITTEE_ROLES.includes(role as (typeof SUB_COMMITTEE_ROLES)[number])) {
+                              setMSubCommitteeName("");
+                            }
+                          }}
                           placeholder="Role"
                           className="h-auto rounded-xl border-slate-300 px-3 py-2 text-sm"
                         />
@@ -4534,6 +4585,9 @@ export default function AdminDashboardPage() {
                           <option value="District Treasurer" />
                           <option value="District Vice President" />
                           <option value="District Joint Secretary" />
+                          {SUB_COMMITTEE_ROLES.map((role) => (
+                            <option key={role} value={role} />
+                          ))}
                           <option value="President" />
                           <option value="Secretary" />
                           <option value="Treasurer" />
@@ -4553,6 +4607,21 @@ export default function AdminDashboardPage() {
                         <option value="constituency">Constituency</option>
                       </select>
                     </div>
+
+                    {SUB_COMMITTEE_ROLES.includes(mRole as (typeof SUB_COMMITTEE_ROLES)[number]) && (
+                      <select
+                        required
+                        value={mSubCommitteeName}
+                        onChange={(e) => setMSubCommitteeName(e.target.value)}
+                        aria-label="Subcommittee name"
+                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                      >
+                        <option value="">Select Sub-committee</option>
+                        {SUB_COMMITTEE_NAMES.map((name) => (
+                          <option key={name} value={name}>{name}</option>
+                        ))}
+                      </select>
+                    )}
 
                     <div className="grid grid-cols-2 gap-2.5">
                       <select
@@ -4821,6 +4890,7 @@ export default function AdminDashboardPage() {
                               setMPanchayath(m.panchayath || "");
                               setMUnitName(m.unitName || "");
                               setMHigherPosition(m.higherPosition || "");
+                              setMSubCommitteeName(m.subCommitteeName || "");
                               setMBlood(m.bloodGroup);
                               setMPhone(m.phone);
                               setMEmail(m.email);
@@ -4873,7 +4943,7 @@ export default function AdminDashboardPage() {
                     <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-6 shadow-none">
                       <h2 className="inline-flex items-center gap-2 font-display text-xl font-bold">
                         <FolderPlus className="h-5 w-5 text-[#056037]" />
-                        <span>1. Create Gallery Folder / Event</span>
+                        <span>{editingFolderId ? "Edit Gallery Folder / Event" : "1. Create Gallery Folder / Event"}</span>
                       </h2>
                       <form onSubmit={handleCreateFolder} className="mt-4 space-y-3">
                         <Input
@@ -4907,12 +4977,44 @@ export default function AdminDashboardPage() {
                           placeholder="Short description (optional)"
                           className="h-auto rounded-xl border-slate-300 px-3.5 py-2 text-xs"
                         />
-                        <Button
-                          type="submit"
-                          className="h-auto w-full rounded-full bg-[#161616] px-5 py-2.5 text-xs font-bold text-white hover:bg-slate-800"
+                        <select
+                          value={folderEventId}
+                          onChange={(e) => setFolderEventId(e.target.value)}
+                          aria-label="Connect gallery folder to event (optional)"
+                          className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs"
                         >
-                          Create Folder
-                        </Button>
+                          <option value="">Connect to an event (Optional)</option>
+                          {cms.events.map((event) => (
+                            <option key={event.id} value={event.id}>
+                              {event.title}
+                            </option>
+                          ))}
+                        </select>
+                        <div className="flex gap-2">
+                          {editingFolderId && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              onClick={() => {
+                                setEditingFolderId(null);
+                                setFolderName("");
+                                setFolderLocation("Malappuram");
+                                setFolderDate("Dec 2026");
+                                setFolderDesc("");
+                                setFolderEventId("");
+                              }}
+                              className="h-auto flex-1 rounded-full px-4 py-2.5 text-xs font-bold"
+                            >
+                              Cancel
+                            </Button>
+                          )}
+                          <Button
+                            type="submit"
+                            className="h-auto flex-1 rounded-full bg-[#161616] px-5 py-2.5 text-xs font-bold text-white hover:bg-slate-800"
+                          >
+                            {editingFolderId ? "Save Folder Changes" : "Create Folder"}
+                          </Button>
+                        </div>
                       </form>
                     </Card>
 
@@ -5074,6 +5176,16 @@ export default function AdminDashboardPage() {
                                   </div>
                                 </button>
 
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="icon-sm"
+                                  aria-label={`Edit folder ${folder.name}`}
+                                  onClick={() => handleEditFolder(folder)}
+                                  className="shrink-0 rounded-full border-slate-300 text-slate-600 hover:border-[#056037] hover:text-[#056037]"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </Button>
                                 <Button
                                   type="button"
                                   variant="outline"
@@ -6413,6 +6525,17 @@ export default function AdminDashboardPage() {
                 value={upEvVenue}
                 onChange={(e) => setUpEvVenue(e.target.value)}
                 placeholder="e.g. Town Hall, Malappuram"
+                className="mt-1 h-auto rounded-xl border-slate-300 px-3.5 py-2 text-sm"
+              />
+            </div>
+
+            <div>
+              <Label className="text-xs font-bold">Location Link (Optional)</Label>
+              <Input
+                type="url"
+                value={upEvLocationLink}
+                onChange={(e) => setUpEvLocationLink(e.target.value)}
+                placeholder="https://maps.google.com/..."
                 className="mt-1 h-auto rounded-xl border-slate-300 px-3.5 py-2 text-sm"
               />
             </div>

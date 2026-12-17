@@ -44,6 +44,14 @@ export function GalleryClient({
     }
   }, [initialFolders, initialPhotos, viewMode, activeFolderId]);
 
+  React.useEffect(() => {
+    const requestedFolder = new URLSearchParams(window.location.search).get("folder");
+    if (requestedFolder && initialFolders.some((folder) => folder.id === requestedFolder)) {
+      setActiveFolderId(requestedFolder);
+      setViewMode("folders");
+    }
+  }, [initialFolders]);
+
   const activeFolder = React.useMemo(
     () => foldersList.find((f) => f.id === activeFolderId) ?? null,
     [foldersList, activeFolderId],

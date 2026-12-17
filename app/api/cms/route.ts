@@ -57,6 +57,18 @@ import {
   type GeneratedCredentialRow,
 } from "@/lib/org-portal-db";
 
+function sanitizeLocationLink(value: unknown): string | undefined {
+  if (typeof value !== "string" || !value.trim()) return undefined;
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === "http:" || url.protocol === "https:"
+      ? url.toString()
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function GET() {
   const session = await getAdminSession();
   const snapshot = await getCmsSnapshot();
@@ -208,6 +220,7 @@ export async function POST(request: Request) {
         const title = String(d.title || "").trim();
         const date = String(d.date || "").trim();
         const venue = String(d.venue || "").trim();
+        const locationLink = sanitizeLocationLink(d.locationLink);
         if (!title || !date || !venue) {
           return NextResponse.json(
             { error: "Event title, date, and venue are required." },
@@ -225,6 +238,7 @@ export async function POST(request: Request) {
           date,
           time: d.time ? String(d.time).trim() : undefined,
           venue,
+          locationLink,
           organizerLabel:
             String(d.organizerLabel || "").trim() ||
             "msf Malappuram District Committee",
@@ -359,6 +373,7 @@ export async function POST(request: Request) {
         const folder: GalleryFolder = {
           id,
           name,
+          eventId: d.eventId?.trim() || undefined,
           description: String(d.description || "").trim(),
           location: String(d.location || "Malappuram").trim(),
           date: String(d.date || "Dec 2026").trim(),

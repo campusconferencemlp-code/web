@@ -55,6 +55,7 @@ export function OrgScheduleUnitSection({
     date: string;
     time?: string;
     venue: string;
+    locationLink?: string;
     description?: string;
   }) => Promise<boolean>;
   onDeleteScheduledUnit: (id: string, title: string) => Promise<void>;
@@ -68,6 +69,7 @@ export function OrgScheduleUnitSection({
   const [rawDate, setRawDate] = React.useState("");
   const [time, setTime] = React.useState("04:00 PM");
   const [venue, setVenue] = React.useState("");
+  const [locationLink, setLocationLink] = React.useState("");
   const [description, setDescription] = React.useState("");
 
   React.useEffect(() => {
@@ -91,6 +93,7 @@ export function OrgScheduleUnitSection({
       date: formatIsoToReadable(rawDate.trim()),
       time: time.trim() || undefined,
       venue: venue.trim(),
+      locationLink: locationLink.trim() || undefined,
       description: description.trim() || undefined,
     });
     if (ok) {
@@ -98,6 +101,7 @@ export function OrgScheduleUnitSection({
       setWardNo("");
       setRawDate("");
       setVenue("");
+      setLocationLink("");
       setDescription("");
       setOpen(false);
     }
@@ -165,6 +169,16 @@ export function OrgScheduleUnitSection({
                   {item.panchayath ? ` · ${item.panchayath}` : ""}
                   {item.wardNo ? ` (Ward ${item.wardNo})` : ""}
                 </p>
+                {item.locationLink && (
+                  <a
+                    href={item.locationLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex text-xs font-semibold text-[#056037] underline underline-offset-2"
+                  >
+                    Open map
+                  </a>
+                )}
               </div>
 
               <Button
@@ -289,6 +303,17 @@ export function OrgScheduleUnitSection({
                 value={venue}
                 onChange={(e) => setVenue(e.target.value)}
                 placeholder="e.g. League House Hall, Valanchery"
+                className="mt-1 h-auto rounded-xl border-slate-300 px-3.5 py-2 text-sm"
+              />
+            </div>
+
+            <div>
+              <Label className="text-xs font-bold">Location Link (Optional)</Label>
+              <Input
+                type="url"
+                value={locationLink}
+                onChange={(e) => setLocationLink(e.target.value)}
+                placeholder="https://maps.google.com/..."
                 className="mt-1 h-auto rounded-xl border-slate-300 px-3.5 py-2 text-sm"
               />
             </div>

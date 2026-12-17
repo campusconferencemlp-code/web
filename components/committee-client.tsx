@@ -239,7 +239,7 @@ export function CommitteeClient({
         <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-8 sm:gap-12 lg:grid-cols-12">
           <div className="lg:col-span-6">
             <h1 className="font-vaaka text-[2.6rem] leading-[1.12] font-normal tracking-normal text-[#141414] sm:text-6xl lg:text-[4.75rem]">
-              <span className="block">msf</span>
+              <span className="block font-serif font-bold normal-case lowercase">msf</span>
               <span className="block">മലപ്പുറം</span>
               <span className="block text-[#056037]">ജില്ലാ കമ്മിറ്റി</span>
             </h1>
@@ -326,7 +326,7 @@ export function CommitteeClient({
               className="pointer-events-none absolute top-[46%] left-1/2 flex h-24 w-24 -translate-x-1/2 -translate-y-1/2 -rotate-12 items-center justify-center rounded-full border-[3px] border-dotted border-[#475569]/55 bg-[#faf7ec]/95 text-center text-[#334155] shadow-[0_4px_12px_rgba(15,23,42,0.22)] sm:h-28 sm:w-28"
             >
               <span className="absolute inset-[7px] rounded-full border border-dashed border-[#475569]/45" />
-              <span className="relative max-w-[72px] font-mono text-[8px] leading-[1.35] font-bold uppercase tracking-[0.12em] sm:max-w-[82px] sm:text-[9px]">
+              <span className="relative max-w-[72px] font-serif text-[8px] leading-[1.35] font-bold normal-case tracking-[0.12em] sm:max-w-[82px] sm:text-[9px]">
                 msf<br />Malappuram<br />DC
               </span>
             </div>
@@ -586,7 +586,7 @@ export function CommitteeClient({
 
                   <Card className="col-span-2 justify-between gap-0 rounded-2xl border-transparent bg-[#d92d20] p-6 text-white shadow-sm lg:col-span-3">
                     <div>
-                      <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-white/80">
+                      <p className="font-serif text-[10px] font-bold tracking-[0.18em] text-white/80">
                         msf Malappuram Secretariat
                       </p>
                       <h3 className="mt-2 font-display text-2xl leading-tight font-extrabold sm:text-3xl">

@@ -29,6 +29,8 @@ import {
   INSTAGRAM_URL,
   NEWS_ARTICLES,
   QUICK_STRIP_ITEMS,
+  type GalleryFolder,
+  type GalleryPhoto,
   type UpcomingScheduleItem,
 } from "@/data/msf-data";
 import type {
@@ -61,6 +63,8 @@ export function MsfPortal({
     unitConferencesCount?: number;
     panchayathsCount?: number;
     unitConferenceArchiveImages?: UnitConferenceArchiveImage[];
+    galleryFolders?: GalleryFolder[];
+    galleryPhotos?: GalleryPhoto[];
   };
 }) {
   const router = useRouter();
@@ -95,6 +99,8 @@ export function MsfPortal({
   const [upcomingList, setUpcomingList] = React.useState<UpcomingScheduleItem[]>(
     () => initialCms?.upcomingEvents ?? INITIAL_UPCOMING_EVENTS,
   );
+  const galleryFolders = initialCms?.galleryFolders ?? [];
+  const galleryPhotos = initialCms?.galleryPhotos ?? [];
   const [upcomingFilter, setUpcomingFilter] = React.useState<
     "all" | "event" | "unit"
   >("all");
@@ -512,10 +518,10 @@ export function MsfPortal({
           <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-8 sm:gap-12 lg:grid-cols-12">
             {/* Hero Left Column */}
             <div className="reveal-rise lg:col-span-6">
-              <h1 className="font-mizhav text-[2.6rem] leading-[1.16] font-normal tracking-normal text-[var(--ink-primary)] sm:text-6xl lg:text-[4.5rem]">
-                ഐക്യം.
-                <span className="block">അതിജീവനം.</span>
-                <span className="block">അഭിമാനം</span>
+              <h1 className="font-vaaka text-[2.6rem] leading-[1.16] font-normal tracking-normal text-[var(--ink-primary)] sm:text-6xl lg:text-[4.5rem]">
+                നിശബ്ദമാവില്ല
+                <span className="block">സമരസപ്പെടാത്ത</span>
+                <span className="block">വിദ്യാർത്ഥിത്വം</span>
               </h1>
 
               {/* Colorful Kerala-inspired illustration divider ribbon */}
@@ -618,10 +624,10 @@ export function MsfPortal({
             <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 md:flex-row md:items-center">
               <div>
                 <p className="font-display text-4xl leading-none font-extrabold tracking-tight sm:text-5xl">
-                  {formedUnits} Units
+                  നിറം
                 </p>
                 <p className="mt-1 text-xs font-bold">
-                  formed across Malappuram
+                  District Unit Conference
                 </p>
               </div>
 
@@ -999,6 +1005,17 @@ export function MsfPortal({
                             <span>{locationParts.join(" · ")}</span>
                           </p>
 
+                          {item.locationLink && (
+                            <a
+                              href={item.locationLink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="mt-2 inline-flex text-xs font-semibold text-[#056037] underline underline-offset-2"
+                            >
+                              Open location map
+                            </a>
+                          )}
+
                           {item.description && (
                             <p className="mt-2 text-xs leading-relaxed text-[var(--ink-secondary)] line-clamp-2">
                               {item.description}
@@ -1224,6 +1241,72 @@ export function MsfPortal({
             </div>
           )}
         </section>
+
+        {galleryFolders.length > 0 && (
+          <section
+            aria-labelledby="home-gallery-heading"
+            className="mx-auto max-w-7xl px-5 py-16 sm:px-8 lg:py-22"
+          >
+            <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+              <div>
+                <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--ink-secondary)]">
+                  From the archive
+                </p>
+                <h2 id="home-gallery-heading" className="mt-2 text-4xl font-bold tracking-[-0.03em] sm:text-5xl">
+                  Gallery collections
+                </h2>
+              </div>
+              <Button
+                asChild
+                className="h-auto self-start rounded-full bg-[#f5cf00] px-5 py-2.5 text-xs font-bold text-[#0d1117] hover:bg-[#ffe033] sm:self-auto"
+              >
+                <Link href="/gallery">View all galleries</Link>
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {galleryFolders.slice(0, 4).map((folder, index) => {
+                const folderPhotos = galleryPhotos.filter(
+                  (photo) =>
+                    photo.folderId === folder.id ||
+                    (!photo.folderId && photo.album.toLowerCase() === folder.name.toLowerCase()),
+                );
+                const cover = folder.coverSrc || folderPhotos[0]?.src;
+                return (
+                  <Link
+                    key={folder.id}
+                    href={`/gallery?folder=${encodeURIComponent(folder.id)}`}
+                    className="group overflow-hidden rounded-[26px] border border-[var(--surface-border)] bg-[var(--surface-card)] p-2.5 shadow-xs transition hover:-translate-y-1 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--ring-focus)]"
+                  >
+                    <div className="relative aspect-[4/3] overflow-hidden rounded-[20px] bg-[var(--surface-muted)]">
+                      {cover ? (
+                        <img
+                          src={cover}
+                          alt={folder.name}
+                          loading={index < 2 ? "eager" : "lazy"}
+                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                        />
+                      ) : (
+                        <div className="flex h-full items-center justify-center font-mono text-xs text-[var(--ink-secondary)]">
+                          Gallery collection
+                        </div>
+                      )}
+                    </div>
+                    <div className="px-2.5 pt-4 pb-2">
+                      <p className="font-mono text-[10px] font-semibold uppercase tracking-wide text-[var(--ink-secondary)]">
+                        {folderPhotos.length} {folderPhotos.length === 1 ? "photo" : "photos"}
+                        {folder.location ? ` · ${folder.location}` : ""}
+                      </p>
+                      <h3 className="mt-1.5 line-clamp-2 font-display text-lg font-bold text-[var(--ink-primary)]">
+                        {folder.name}
+                      </h3>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         {/* 6. Featured News & Articles */}
         <section

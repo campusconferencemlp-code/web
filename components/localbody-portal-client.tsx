@@ -116,6 +116,7 @@ export function LocalBodyPortalClient() {
     setWrongRole(null);
     const res = await fetch("/api/org-portal?role=localbody", {
       cache: "no-store",
+      credentials: "include",
     });
     if (res.status === 401) {
       setSnapshot(null);
@@ -156,6 +157,7 @@ export function LocalBodyPortalClient() {
     try {
       const res = await fetch("/api/org-auth", {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           username: username.trim().toLowerCase(),
@@ -192,10 +194,16 @@ export function LocalBodyPortalClient() {
     try {
       const res = await fetch("/api/org-portal", {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action, data }),
       });
       const payload = await res.json();
+      if (res.status === 401) {
+        setSnapshot(null);
+        setLoginError("Your local body session expired. Please sign in again.");
+        return null;
+      }
       if (!res.ok) {
         notify("err", payload.error || "Action failed.");
         return null;

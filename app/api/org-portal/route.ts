@@ -21,6 +21,18 @@ import {
   type CommitteeSetupPayload,
 } from "@/lib/org-portal-db";
 
+function sanitizeLocationLink(value: unknown): string | undefined {
+  if (typeof value !== "string" || !value.trim()) return undefined;
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === "http:" || url.protocol === "https:"
+      ? url.toString()
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function GET(request: Request) {
   const session = await getOrgSession();
   if (!session) {
@@ -232,6 +244,7 @@ export async function POST(request: Request) {
         const title = String(body.data?.unitName || "").trim();
         const date = String(body.data?.date || "").trim();
         const venue = String(body.data?.venue || "").trim();
+        const locationLink = sanitizeLocationLink(body.data?.locationLink);
         const wardNo = String(body.data?.wardNo || "").trim() || undefined;
         const time = String(body.data?.time || "").trim() || undefined;
         const description =
@@ -258,6 +271,7 @@ export async function POST(request: Request) {
           date,
           time,
           venue,
+          locationLink,
           constituency: account.constituencyName,
           panchayath,
           wardNo,

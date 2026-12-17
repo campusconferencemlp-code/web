@@ -32,6 +32,7 @@ interface MemberPayload {
   panchayath?: string;
   unitName?: string;
   higherPosition?: string;
+  subCommitteeName?: string;
   phone?: string;
   bloodGroup?: BloodGroup;
   email?: string;
@@ -76,6 +77,7 @@ export async function POST(request: Request) {
     const panchayath = String(body.panchayath || "").trim() || undefined;
     const unitName = String(body.unitName || "").trim() || undefined;
     const higherPosition = String(body.higherPosition || "").trim() || undefined;
+    const subCommitteeName = String(body.subCommitteeName || "").trim() || undefined;
 
     const created: CommitteeMemberRecord = {
       id,
@@ -86,6 +88,7 @@ export async function POST(request: Request) {
       panchayath,
       unitName,
       higherPosition,
+      subCommitteeName,
       zone: level === "district" ? "District" : matchedConst?.zone ?? "Central",
       phone: String(body.phone || "+91 98470 00000").trim(),
       bloodGroup: body.bloodGroup || "O+",
@@ -192,6 +195,10 @@ export async function PUT(request: Request) {
       body.higherPosition !== undefined
         ? body.higherPosition.trim() || undefined
         : existing.higherPosition;
+    const subCommitteeName =
+      body.subCommitteeName !== undefined
+        ? body.subCommitteeName.trim() || undefined
+        : existing.subCommitteeName;
 
     const updatedRecord: CommitteeMemberRecord = {
       ...existing,
@@ -202,6 +209,7 @@ export async function PUT(request: Request) {
       panchayath,
       unitName,
       higherPosition,
+      subCommitteeName,
       zone: level === "district" ? "District" : matchedConst?.zone ?? existing.zone,
       phone: body.phone?.trim() || existing.phone,
       bloodGroup: body.bloodGroup || existing.bloodGroup,
