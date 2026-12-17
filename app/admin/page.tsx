@@ -1276,7 +1276,12 @@ export default function AdminDashboardPage() {
 
   const totalChartered =
     cms?.constituencies.reduce((s, c) => s + c.charteredUnits, 0) ?? 0;
-  const totalTarget = cms?.about.unitCampaignTarget ?? 250;
+  const totalPanchayathTarget =
+    cms?.panchayaths.reduce((s, p) => s + p.targetUnits, 0) ?? 0;
+  const totalConstTarget =
+    cms?.constituencies.reduce((s, c) => s + c.targetUnits, 0) ?? 0;
+  const totalTarget =
+    totalPanchayathTarget > 0 ? totalPanchayathTarget : totalConstTarget;
 
   const filteredMembers = (cms?.committeeMembers ?? []).filter((m) => {
     const q = memberSearch.trim().toLowerCase();
@@ -2636,29 +2641,9 @@ export default function AdminDashboardPage() {
                       />
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3 pt-1">
-                      <div>
-                        <Label className="text-xs font-bold">
-                          Unit Campaign Target
-                        </Label>
-                        <Input
-                          type="number"
-                          min={10}
-                          value={aboutForm.unitCampaignTarget}
-                          onChange={(e) =>
-                            setAboutForm({
-                              ...aboutForm,
-                              unitCampaignTarget: Number(e.target.value),
-                            })
-                          }
-                          className="mt-1 h-auto rounded-xl border-slate-300 px-3 py-2 font-mono text-sm"
-                        />
-                      </div>
-                    </div>
-
                     <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 px-3.5 py-2.5 text-xs text-emerald-900">
                       <span className="font-semibold">Live Highlight Metrics:</span>{" "}
-                      Constituencies, Active Units Formed, and Unit Conferences update automatically on the Home page from live database records.
+                      Constituencies, Active Units Formed, Unit Conferences, and the total unit target ({totalTarget} from Panchayath targets) update automatically from live database records.
                     </div>
 
                     <Button

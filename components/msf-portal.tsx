@@ -110,9 +110,15 @@ export function MsfPortal({
   const [panchayathsCount, setPanchayathsCount] = React.useState(
     () => initialCms?.panchayathsCount ?? 0,
   );
-  const [unitTarget, setUnitTarget] = React.useState(
-    () => Number(initialCms?.about?.unitCampaignTarget ?? 2000),
-  );
+  const [unitTarget, setUnitTarget] = React.useState(() => {
+    const constSum = (initialCms?.constituencies ?? []).reduce(
+      (s, c) => s + Number(c.targetUnits ?? 0),
+      0,
+    );
+    return constSum > 0
+      ? constSum
+      : Number(initialCms?.about?.unitCampaignTarget ?? 0);
+  });
   const [tilt, setTilt] = React.useState({ rx: 0, ry: 0, active: false });
 
   const liveHighlightMetrics = React.useMemo(() => {
@@ -251,6 +257,19 @@ export function MsfPortal({
             cms.constituencies as Array<{ charteredUnits?: number }>
           ).reduce((sum, c) => sum + Number(c.charteredUnits ?? 0), 0);
           setFormedUnits(total);
+          const panList = Array.isArray(cms.panchayaths)
+            ? (cms.panchayaths as Array<{ targetUnits?: number }>)
+            : [];
+          const panTarget = panList.reduce(
+            (sum, p) => sum + Number(p.targetUnits ?? 0),
+            0,
+          );
+          const constTarget = (
+            cms.constituencies as Array<{ targetUnits?: number }>
+          ).reduce((sum, c) => sum + Number(c.targetUnits ?? 0), 0);
+          if (panTarget > 0 || constTarget > 0) {
+            setUnitTarget(panTarget > 0 ? panTarget : constTarget);
+          }
         }
         if (Array.isArray(cms.unitConferences)) {
           setConferencesCount(
@@ -626,7 +645,7 @@ export function MsfPortal({
                   {formedUnits} Units
                 </p>
                 <p className="mt-1 text-xs font-bold">
-                  to the {unitTarget}-unit district goal
+                  formed across Malappuram
                 </p>
               </div>
 

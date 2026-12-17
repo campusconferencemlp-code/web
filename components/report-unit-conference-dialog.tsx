@@ -96,7 +96,7 @@ function PrimaryOfficerCard({
               className="rounded-full border-slate-300 bg-white text-[11px] font-semibold text-slate-700 hover:border-[#056037]"
             >
               <Crop className="h-3 w-3" aria-hidden="true" />
-              <span>ക്രോപ്പ്</span>
+              <span>Crop</span>
             </Button>
           )}
           <label
@@ -104,7 +104,7 @@ function PrimaryOfficerCard({
             className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-1 text-[11px] font-semibold text-slate-700 hover:border-[#056037]"
           >
             <Upload className="h-3 w-3" aria-hidden="true" />
-            <span>{value.photoDataUrl ? "ഫോട്ടോ മാറ്റുക ✓" : "ഫോട്ടോ അപ്‌ലോഡ്"}</span>
+            <span>{value.photoDataUrl ? "Change Photo ✓" : "Upload Photo"}</span>
           </label>
         </div>
         <input
@@ -145,7 +145,7 @@ function PrimaryOfficerCard({
         <div className="grid flex-1 grid-cols-1 gap-2.5 sm:grid-cols-3">
           <div>
             <Label htmlFor={`${idPrefix}-name`} className="text-[11px] font-semibold">
-              പൂർണ്ണ നാമം *
+              Full Name *
             </Label>
             <Input
               id={`${idPrefix}-name`}
@@ -153,13 +153,13 @@ function PrimaryOfficerCard({
               required
               value={value.name}
               onChange={(e) => onChange({ ...value, name: e.target.value })}
-              placeholder="പേര് നൽകുക"
+              placeholder="Full name"
               className="mt-1 h-auto rounded-xl border-slate-200 bg-white px-3 py-2 text-xs"
             />
           </div>
           <div>
             <Label htmlFor={`${idPrefix}-phone`} className="text-[11px] font-semibold">
-              മൊബൈൽ നമ്പർ *
+              Phone No. *
             </Label>
             <Input
               id={`${idPrefix}-phone`}
@@ -173,7 +173,7 @@ function PrimaryOfficerCard({
           </div>
           <div>
             <Label htmlFor={`${idPrefix}-blood`} className="text-[11px] font-semibold">
-              രക്തഗ്രൂപ്പ് (നിർബന്ധമില്ല)
+              Blood Group (Optional)
             </Label>
             <select
               id={`${idPrefix}-blood`}
@@ -186,7 +186,7 @@ function PrimaryOfficerCard({
               }
               className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
             >
-              <option value="">തിരഞ്ഞെടുക്കുക</option>
+              <option value="">Not specified</option>
               {BLOOD_GROUPS.map((bg) => (
                 <option key={bg} value={bg}>
                   {bg}
@@ -253,7 +253,7 @@ function SecondaryRosterFieldset({
                 next[idx] = { ...row, name: e.target.value };
                 onChange(next);
               }}
-              placeholder="പേര്"
+              placeholder="Name"
               className="h-auto rounded-lg border-slate-200 bg-white px-3 py-1.5 text-xs sm:col-span-5"
             />
             <Input
@@ -265,12 +265,12 @@ function SecondaryRosterFieldset({
                 next[idx] = { ...row, phone: e.target.value };
                 onChange(next);
               }}
-              placeholder="മൊബൈൽ നമ്പർ *"
+              placeholder="Phone No. *"
               className="h-auto rounded-lg border-slate-200 bg-white px-3 py-1.5 font-mono text-xs sm:col-span-4"
             />
             <div className="flex items-center gap-1.5 sm:col-span-3">
               <select
-                aria-label="രക്തഗ്രൂപ്പ് (നിർബന്ധമില്ല)"
+                aria-label="Blood group (optional)"
                 value={row.bloodGroup}
                 onChange={(e) => {
                   const next = [...rows];
@@ -282,7 +282,7 @@ function SecondaryRosterFieldset({
                 }}
                 className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs"
               >
-                <option value="">രക്തഗ്രൂപ്പ്</option>
+                <option value="">Blood (opt)</option>
                 {BLOOD_GROUPS.map((bg) => (
                   <option key={bg} value={bg}>
                     {bg}
@@ -434,7 +434,7 @@ export function ReportUnitConferenceDialog({
       (v) => v.name.trim().length > 0 && !v.phone.trim(),
     );
     if (missingVpPhone) {
-      setErrorMsg("വൈസ് പ്രസിഡന്റുമാരുടെ മൊബൈൽ നമ്പർ നിർബന്ധമാണ്.");
+      setErrorMsg("Mobile number is required for all Vice Presidents.");
       return;
     }
 
@@ -442,7 +442,7 @@ export function ReportUnitConferenceDialog({
       (j) => j.name.trim().length > 0 && !j.phone.trim(),
     );
     if (missingJsPhone) {
-      setErrorMsg("ജോയിന്റ് സെക്രട്ടറിമാരുടെ മൊബൈൽ നമ്പർ നിർബന്ധമാണ്.");
+      setErrorMsg("Mobile number is required for all Joint Secretaries.");
       return;
     }
 
@@ -470,7 +470,7 @@ export function ReportUnitConferenceDialog({
       const payload = await res.json();
       if (!res.ok) {
         setErrorMsg(
-          payload.error || "യൂണിറ്റ് സമ്മേളന റിപ്പോർട്ട് സേവ് ചെയ്യാനായില്ല.",
+          payload.error || "Could not save unit conference report.",
         );
         return;
       }
@@ -487,7 +487,7 @@ export function ReportUnitConferenceDialog({
         unitTemplates: tpls,
       });
     } catch {
-      setErrorMsg("നെറ്റ്‌വർക്ക് തകരാർ കാരണം സമർപ്പിക്കാനായില്ല.");
+      setErrorMsg("Network error while submitting unit conference report.");
     } finally {
       setSubmitting(false);
     }
@@ -508,14 +508,14 @@ export function ReportUnitConferenceDialog({
         <DialogHeader className="sticky top-0 z-10 flex-row items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-5 py-4 text-left backdrop-blur-xs sm:px-6">
           <DialogTitle className="font-display text-lg font-extrabold sm:text-2xl">
             {submittedConf
-              ? "യൂണിറ്റ് രജിസ്ട്രേഷൻ അഡ്മിൻ പരിശോധനയ്ക്കായി സമർപ്പിച്ചു"
-              : "യൂണിറ്റ് രജിസ്ട്രേഷൻ / സമ്മേളന റിപ്പോർട്ട്"}
+              ? "Unit Registration Submitted for Admin Review"
+              : "Unit Registration / Report Conference"}
           </DialogTitle>
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            aria-label="അടയ്ക്കുക"
+            aria-label="Close"
             onClick={() => onOpenChange(false)}
             className="h-8 w-8 shrink-0 rounded-full border border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-[#0f172a]"
           >
@@ -532,23 +532,23 @@ export function ReportUnitConferenceDialog({
               />
               <div className="space-y-1 text-sm">
                 <p className="font-bold text-[#0f172a]">
-                  {submittedConf.unitNameMl || submittedConf.unitName} അഡ്മിൻ പരിശോധനയ്ക്കായി സമർപ്പിച്ചു!
+                  {submittedConf.unitName} has been sent to Admin for review!
                 </p>
                 <p className="text-xs text-slate-600">
                   {[
-                    submittedConf.wardNo ? `വാർഡ് ${submittedConf.wardNo}` : null,
+                    submittedConf.wardNo ? `Ward ${submittedConf.wardNo}` : null,
                     submittedConf.panchayath,
-                    `${submittedConf.constituency} മണ്ഡലം`,
+                    `${submittedConf.constituency} Constituency`,
                   ]
                     .filter(Boolean)
                     .join(" · ")}{" "}
-                  · റഫറൻസ് നമ്പർ:{" "}
+                  · Reference ID:{" "}
                   <strong className="font-mono text-[#056037]">
                     {submittedConf.affiliationCode}
                   </strong>
                 </p>
                 <p className="text-[11px] font-medium text-amber-800">
-                  ജില്ലാ അഡ്മിൻ പരിശോധിച്ച് അംഗീകരിച്ചതിന് ശേഷമേ ഔദ്യോഗിക യൂണിറ്റ് പട്ടികയിലും എണ്ണത്തിലും ഉൾപ്പെടുത്തുകയുള്ളൂ.
+                  Once reviewed and accepted by the District Admin, it will be added to the official unit count and public directory.
                 </p>
               </div>
             </Card>
@@ -557,13 +557,13 @@ export function ReportUnitConferenceDialog({
               <Card className="justify-between gap-4 rounded-2xl border-slate-200 bg-slate-50/70 p-5 shadow-none">
                 <div className="space-y-2">
                   <Badge className="bg-[#056037] font-mono text-[10px] font-bold text-white hover:bg-[#056037]">
-                    കമ്മിറ്റി പോസ്റ്റർ
+                    Committee Poster
                   </Badge>
                   <h3 className="font-display text-lg font-extrabold">
-                    കമ്മിറ്റി പോസ്റ്റർ ഡൗൺലോഡ് ചെയ്യുക
+                    Download Committee Poster
                   </h3>
                   <p className="text-xs leading-relaxed text-slate-500">
-                    ജില്ലാ കമ്മിറ്റി പോസ്റ്റർ ടെംപ്ലേറ്റിൽ യൂണിറ്റ് ഭാരവാഹികളുടെ ഫോട്ടോകളും പേരുകളും ഉൾപ്പെടുത്തിയ പോസ്റ്റർ.
+                    High-resolution 4:5 poster generated with the District Committee poster template and all unit committee bearers.
                   </p>
                 </div>
                 <Button
@@ -585,8 +585,8 @@ export function ReportUnitConferenceDialog({
                   <Download className="h-4 w-4" aria-hidden="true" />
                   <span>
                     {downloadingPoster
-                      ? "പോസ്റ്റർ തയ്യാറാക്കുന്നു..."
-                      : "കമ്മിറ്റി പോസ്റ്റർ ഡൗൺലോഡ് ചെയ്യുക"}
+                      ? "Generating Poster..."
+                      : "Download Committee Poster"}
                   </span>
                 </Button>
               </Card>
@@ -599,7 +599,7 @@ export function ReportUnitConferenceDialog({
                 onClick={() => resetForm()}
                 className="h-auto rounded-full border-slate-300 px-4 py-2 text-xs font-semibold"
               >
-                മറ്റൊരു യൂണിറ്റ് ചേർക്കുക
+                Report Another Unit
               </Button>
               <Button
                 type="button"
@@ -609,7 +609,7 @@ export function ReportUnitConferenceDialog({
                 }}
                 className="h-auto rounded-full bg-[#056037] px-5 py-2 text-xs font-bold text-white hover:bg-[#0a7f4b]"
               >
-                പൂർത്തിയായി
+                Done
               </Button>
             </div>
           </div>
@@ -626,14 +626,14 @@ export function ReportUnitConferenceDialog({
 
             {/* 1-4: Unit Details */}
             <div className="space-y-4">
-              <h3 className="font-mono text-xs font-bold tracking-wider text-slate-500">
-                1. യൂണിറ്റ് വിവരങ്ങൾ
+              <h3 className="font-mono text-xs font-bold uppercase tracking-wider text-slate-500">
+                1. Unit &amp; Location Details
               </h3>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
                 <div className="sm:col-span-5">
                   <Label htmlFor="uc-unit-name" className="text-xs font-semibold">
-                    യൂണിറ്റിന്റെ പേര് (English) *
+                    Unit Name (English) *
                   </Label>
                   <Input
                     id="uc-unit-name"
@@ -642,14 +642,14 @@ export function ReportUnitConferenceDialog({
                     autoFocus
                     value={unitName}
                     onChange={(e) => setUnitName(e.target.value)}
-                    placeholder="ഉദാ: Nirapp Unit"
+                    placeholder="e.g., Nirapp Unit"
                     className="mt-1 h-auto rounded-xl border-slate-200 px-3.5 py-2.5 text-sm"
                   />
                 </div>
 
                 <div className="sm:col-span-5">
                   <Label htmlFor="uc-unit-name-ml" className="text-xs font-semibold">
-                    യൂണിറ്റിന്റെ പേര് (മലയാളം) *
+                    Unit Name (Malayalam) *
                   </Label>
                   <Input
                     id="uc-unit-name-ml"
@@ -657,21 +657,21 @@ export function ReportUnitConferenceDialog({
                     required
                     value={unitNameMl}
                     onChange={(e) => setUnitNameMl(e.target.value)}
-                    placeholder="ഉദാ: നിരപ്പ് യൂണിറ്റ്"
+                    placeholder="e.g., നിരപ്പ് യൂണിറ്റ്"
                     className="mt-1 h-auto rounded-xl border-slate-200 px-3.5 py-2.5 text-sm"
                   />
                 </div>
 
                 <div className="sm:col-span-2">
                   <Label htmlFor="uc-ward-no" className="text-xs font-semibold">
-                    വാർഡ് നമ്പർ
+                    Ward No.
                   </Label>
                   <Input
                     id="uc-ward-no"
                     type="text"
                     value={wardNo}
                     onChange={(e) => setWardNo(e.target.value)}
-                    placeholder="ഉദാ: 12"
+                    placeholder="e.g., 12"
                     className="mt-1 h-auto rounded-xl border-slate-200 px-3.5 py-2.5 text-sm"
                   />
                 </div>
@@ -683,7 +683,7 @@ export function ReportUnitConferenceDialog({
                     htmlFor="uc-constituency"
                     className="text-xs font-semibold"
                   >
-                    മണ്ഡലം *
+                    Constituency *
                   </Label>
                   <select
                     id="uc-constituency"
@@ -705,7 +705,7 @@ export function ReportUnitConferenceDialog({
                     htmlFor="uc-panchayath"
                     className="text-xs font-semibold"
                   >
-                    പഞ്ചായത്ത് / മുൻസിപ്പാലിറ്റി *
+                    Panchayath / Municipality *
                   </Label>
                   <Input
                     id="uc-panchayath"
@@ -713,7 +713,7 @@ export function ReportUnitConferenceDialog({
                     required
                     value={panchayath}
                     onChange={(e) => setPanchayath(e.target.value)}
-                    placeholder="പഞ്ചായത്ത് / മുൻസിപ്പാലിറ്റി പേര്"
+                    placeholder="Type Panchayath or Municipality name"
                     className="mt-1 h-auto rounded-xl border-slate-200 px-3.5 py-2.5 text-sm"
                   />
                 </div>
@@ -724,21 +724,21 @@ export function ReportUnitConferenceDialog({
 
             {/* 5-6: Inauguration & Audience Photos (compact mobile grid) */}
             <div className="space-y-2.5">
-              <h3 className="font-mono text-xs font-bold tracking-wider text-slate-500">
-                2. സമ്മേളന ഫോട്ടോകൾ
+              <h3 className="font-mono text-xs font-bold uppercase tracking-wider text-slate-500">
+                2. Conference Photographs
               </h3>
 
               <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
                 {[
                   {
                     id: "uc-venue-photo",
-                    label: "ഉദ്ഘാടന ഫോട്ടോ",
+                    label: "Inauguration Photo",
                     src: venuePhotoDataUrl,
                     onPick: setVenuePhotoDataUrl,
                   },
                   {
                     id: "uc-audience-photo",
-                    label: "സദസ്സ് ഫോട്ടോ",
+                    label: "Audience Photo",
                     src: audiencePhotoDataUrl,
                     onPick: setAudiencePhotoDataUrl,
                   },
@@ -760,7 +760,7 @@ export function ReportUnitConferenceDialog({
                         className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#161616] px-2.5 py-1 text-[10px] font-bold text-white hover:bg-slate-800 sm:text-[11px]"
                       >
                         <Upload className="h-3 w-3" aria-hidden="true" />
-                        <span>{box.src ? "മാറ്റുക ✓" : "തിരഞ്ഞെടുക്കുക"}</span>
+                        <span>{box.src ? "Replace ✓" : "Choose"}</span>
                       </label>
                       <input
                         id={box.id}
@@ -784,7 +784,7 @@ export function ReportUnitConferenceDialog({
                       />
                     ) : (
                       <div className="flex h-24 items-center justify-center rounded-xl bg-slate-100 px-2 text-center text-[10px] text-slate-400 sm:h-32 sm:text-[11px]">
-                        ഫോട്ടോ അപ്‌ലോഡ് ചെയ്തിട്ടില്ല
+                        No photo uploaded
                       </div>
                     )}
                   </Card>
@@ -796,38 +796,38 @@ export function ReportUnitConferenceDialog({
 
             {/* 7: Committee Details */}
             <div className="space-y-4">
-              <h3 className="font-mono text-xs font-bold tracking-wider text-slate-500">
-                3. കമ്മിറ്റി ഭാരവാഹികൾ
+              <h3 className="font-mono text-xs font-bold uppercase tracking-wider text-slate-500">
+                3. Committee Office Bearers
               </h3>
 
               <PrimaryOfficerCard
-                title="പ്രസിഡന്റ്"
+                title="President"
                 idPrefix="uc-pres"
                 value={president}
                 onChange={setPresident}
               />
               <PrimaryOfficerCard
-                title="ജനറൽ സെക്രട്ടറി"
+                title="General Secretary"
                 idPrefix="uc-gsec"
                 value={generalSecretary}
                 onChange={setGeneralSecretary}
               />
               <PrimaryOfficerCard
-                title="ട്രഷറർ"
+                title="Treasurer"
                 idPrefix="uc-treas"
                 value={treasurer}
                 onChange={setTreasurer}
               />
 
               <SecondaryRosterFieldset
-                title="വൈസ് പ്രസിഡന്റുമാർ"
-                addLabel="വൈസ് പ്രസിഡന്റിനെ ചേർക്കുക"
+                title="Vice Presidents"
+                addLabel="Add Vice President"
                 rows={vicePresidents}
                 onChange={setVicePresidents}
               />
               <SecondaryRosterFieldset
-                title="ജോയിന്റ് സെക്രട്ടറിമാർ"
-                addLabel="ജോയിന്റ് സെക്രട്ടറിയെ ചേർക്കുക"
+                title="Joint Secretaries"
+                addLabel="Add Joint Secretary"
                 rows={jointSecretaries}
                 onChange={setJointSecretaries}
               />
@@ -840,14 +840,14 @@ export function ReportUnitConferenceDialog({
                 onClick={() => onOpenChange(false)}
                 className="h-auto rounded-full border-slate-200 px-5 py-2.5 text-xs font-semibold"
               >
-                റദ്ദാക്കുക
+                Cancel
               </Button>
               <Button
                 type="submit"
                 disabled={submitting}
                 className="h-auto rounded-full bg-[#056037] px-6 py-2.5 text-xs font-bold text-white hover:bg-[#0a7f4b]"
               >
-                {submitting ? "സമർപ്പിക്കുന്നു..." : "സമർപ്പിക്കുക"}
+                {submitting ? "Submitting..." : "Submit"}
               </Button>
             </div>
           </form>

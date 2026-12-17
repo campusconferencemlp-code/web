@@ -777,6 +777,21 @@ export async function getGalleryPageData(): Promise<{
   };
 }
 
+export function computeTotalUnitTarget(
+  panchayaths: Array<{ targetUnits: number }>,
+  constituencies: Array<{ targetUnits: number }>,
+): number {
+  const panSum = panchayaths.reduce(
+    (sum, p) => sum + Math.max(0, Number(p.targetUnits ?? 0)),
+    0,
+  );
+  if (panSum > 0) return panSum;
+  return constituencies.reduce(
+    (sum, c) => sum + Math.max(0, Number(c.targetUnits ?? 0)),
+    0,
+  );
+}
+
 export async function getCampaignsPageData(): Promise<{
   campaigns: CampaignItem[];
   constituencies: ConstituencyRecord[];
@@ -794,7 +809,10 @@ export async function getCampaignsPageData(): Promise<{
         isUnitConferenceApproved,
       ),
       upcomingEvents: cachedSnapshot.upcomingEvents,
-      unitCampaignTarget: cachedSnapshot.about.unitCampaignTarget,
+      unitCampaignTarget: computeTotalUnitTarget(
+        cachedSnapshot.panchayaths,
+        cachedSnapshot.constituencies,
+      ),
     };
   }
   const [settingsRows, constRows, panRows, ucRows, upcomingRows] =
@@ -829,33 +847,39 @@ export async function getCampaignsPageData(): Promise<{
     }
   }
 
+  const mappedConstituencies = constRows.map((r) => ({
+    id: String(r.id),
+    name: String(r.name),
+    zone: r.zone as ConstituencyRecord["zone"],
+    charteredUnits: Number(r.chartered_units),
+    targetUnits: Number(r.target_units),
+  }));
+  const mappedPanchayaths = panRows.map((r) => ({
+    id: String(r.id),
+    constituencyId: String(r.constituency_id),
+    constituencyName: String(r.constituency_name),
+    name: String(r.name),
+    kind: r.kind as PanchayathRecord["kind"],
+    formedUnits: Number(r.formed_units),
+    targetUnits: Number(r.target_units),
+    activeCampuses: Number(r.active_campuses),
+    status: r.status as PanchayathRecord["status"],
+  }));
+
   return {
     campaigns: mergeDefaultCampaigns(parsedCampaigns),
-    constituencies: constRows.map((r) => ({
-      id: String(r.id),
-      name: String(r.name),
-      zone: r.zone as ConstituencyRecord["zone"],
-      charteredUnits: Number(r.chartered_units),
-      targetUnits: Number(r.target_units),
-    })),
-    panchayaths: panRows.map((r) => ({
-      id: String(r.id),
-      constituencyId: String(r.constituency_id),
-      constituencyName: String(r.constituency_name),
-      name: String(r.name),
-      kind: r.kind as PanchayathRecord["kind"],
-      formedUnits: Number(r.formed_units),
-      targetUnits: Number(r.target_units),
-      activeCampuses: Number(r.active_campuses),
-      status: r.status as PanchayathRecord["status"],
-    })),
+    constituencies: mappedConstituencies,
+    panchayaths: mappedPanchayaths,
     unitConferences: ucRows
       .map((r) => JSON.parse(String(r.payload)) as UnitConferenceItem)
       .filter(isUnitConferenceApproved),
     upcomingEvents: upcomingRows.map(
       (r) => JSON.parse(String(r.payload)) as UpcomingScheduleItem,
     ),
-    unitCampaignTarget: Number(about.unitCampaignTarget ?? 2000),
+    unitCampaignTarget: computeTotalUnitTarget(
+      mappedPanchayaths,
+      mappedConstituencies,
+    ),
   };
 }
 
@@ -871,11 +895,14 @@ export async function getUnitsPageData(): Promise<{
       unitConferences: cachedSnapshot.unitConferences.filter(
         isUnitConferenceApproved,
       ),
-      unitCampaignTarget: cachedSnapshot.about.unitCampaignTarget,
+      unitCampaignTarget: computeTotalUnitTarget(
+        cachedSnapshot.panchayaths,
+        cachedSnapshot.constituencies,
+      ),
       unitTemplates: cachedSnapshot.unitTemplates,
     };
   }
-  const [settingsRows, constRows, ucRows] = await dbReadBatch([
+  const [settingsRows, constRows, panRows, ucRows] = await dbReadBatch([
     {
       sql: "SELECT key, value FROM site_settings WHERE key IN (?, ?)",
       params: ["about", "unit_templates"],
@@ -883,15 +910,15 @@ export async function getUnitsPageData(): Promise<{
     {
       sql: "SELECT id, name, zone, chartered_units, target_units FROM constituencies ORDER BY name ASC",
     },
+    {
+      sql: "SELECT target_units FROM panchayaths",
+    },
     { sql: "SELECT payload FROM unit_conferences ORDER BY sort_order ASC" },
   ]);
   const settingsMap = new Map<string, string>();
   for (const r of settingsRows as Array<{ key?: string; value?: string }>) {
     if (r.key && r.value) settingsMap.set(r.key, r.value);
   }
-  const about = settingsMap.get("about")
-    ? (JSON.parse(settingsMap.get("about")!) as AboutSettings)
-    : DEFAULT_ABOUT;
   const unitTemplates: UnitTemplateSettings = settingsMap.get("unit_templates")
     ? {
         ...DEFAULT_UNIT_TEMPLATES,
@@ -900,18 +927,25 @@ export async function getUnitsPageData(): Promise<{
         ) as UnitTemplateSettings),
       }
     : DEFAULT_UNIT_TEMPLATES;
+  const mappedConstituencies = constRows.map((r) => ({
+    id: String(r.id),
+    name: String(r.name),
+    zone: r.zone as ConstituencyRecord["zone"],
+    charteredUnits: Number(r.chartered_units),
+    targetUnits: Number(r.target_units),
+  }));
+  const mappedPanTargets = panRows.map((r) => ({
+    targetUnits: Number(r.target_units),
+  }));
   return {
-    constituencies: constRows.map((r) => ({
-      id: String(r.id),
-      name: String(r.name),
-      zone: r.zone as ConstituencyRecord["zone"],
-      charteredUnits: Number(r.chartered_units),
-      targetUnits: Number(r.target_units),
-    })),
+    constituencies: mappedConstituencies,
     unitConferences: ucRows
       .map((r) => JSON.parse(String(r.payload)) as UnitConferenceItem)
       .filter(isUnitConferenceApproved),
-    unitCampaignTarget: Number(about.unitCampaignTarget ?? 2000),
+    unitCampaignTarget: computeTotalUnitTarget(
+      mappedPanTargets,
+      mappedConstituencies,
+    ),
     unitTemplates,
   };
 }

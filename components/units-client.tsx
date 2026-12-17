@@ -21,7 +21,6 @@ import { JoinModal } from "@/components/join-modal";
 import { EditorialPageHero } from "@/components/editorial-page-hero";
 import { ReportUnitConferenceDialog } from "@/components/report-unit-conference-dialog";
 import { UnitConferenceDetailDialog } from "@/components/unit-conference-detail-dialog";
-import { downloadCsvFile } from "@/lib/csv-export";
 import { downloadUnitCommitteePoster } from "@/lib/unit-document-generator";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -89,6 +88,20 @@ export function UnitsClient({
   );
   const remainingUnits = Math.max(0, targetGoal - totalUnits);
 
+  const topConstituencies = React.useMemo(
+    () =>
+      [...constituencyList]
+        .sort((a, b) => {
+          const aProgress =
+            a.targetUnits > 0 ? a.charteredUnits / a.targetUnits : 0;
+          const bProgress =
+            b.targetUnits > 0 ? b.charteredUnits / b.targetUnits : 0;
+          return bProgress - aProgress || a.name.localeCompare(b.name);
+        })
+        .slice(0, 5),
+    [constituencyList],
+  );
+
   const visibleConferences = conferences;
 
   return (
@@ -127,7 +140,7 @@ export function UnitsClient({
               Live unit campaign
             </h2>
             <p className="max-w-xs text-xs leading-relaxed text-slate-500">
-              Tracking formed units towards the {targetGoal}-unit district target.
+              Tracking formed units across Malappuram&apos;s 16 constituencies.
             </p>
           </div>
 
@@ -142,7 +155,7 @@ export function UnitsClient({
                     {totalUnits}
                   </span>
                   <span className="font-mono text-sm text-slate-500 sm:text-base">
-                    / {targetGoal} units formed
+                    units formed
                   </span>
                 </div>
               </div>
@@ -152,7 +165,7 @@ export function UnitsClient({
                   {completionLabel}%
                 </span>
                 <span className="font-mono text-[11px] text-slate-500">
-                  {remainingUnits} units remaining
+                  campaign progress
                 </span>
               </div>
             </div>
@@ -205,45 +218,6 @@ export function UnitsClient({
               <p className="max-w-xs text-xs leading-relaxed text-slate-500 sm:text-right">
                 Verified unit conferences from across all 16 constituencies in Malappuram.
               </p>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={visibleConferences.length === 0}
-                onClick={() =>
-                  downloadCsvFile(
-                    "msf-malappuram-unit-conferences.csv",
-                    [
-                      "Affiliation Code",
-                      "Unit Name",
-                      "Ward No",
-                      "Panchayath / Municipality",
-                      "Constituency",
-                      "Date",
-                      "Delegates",
-                      "President",
-                      "General Secretary",
-                      "Treasurer",
-                    ],
-                    visibleConferences.map((uc) => [
-                      uc.affiliationCode || uc.id,
-                      uc.unitName,
-                      uc.wardNo || "",
-                      uc.panchayath || "",
-                      uc.constituency,
-                      uc.date,
-                      uc.delegates,
-                      uc.president,
-                      uc.secretary,
-                      uc.treasurer || "",
-                    ]),
-                  )
-                }
-                className="h-auto rounded-full border-slate-300 bg-white px-4 py-1.5 text-xs font-bold text-[#0f172a] hover:border-[#056037] hover:text-[#056037]"
-              >
-                <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Download CSV</span>
-              </Button>
             </div>
           </div>
 
@@ -336,48 +310,17 @@ export function UnitsClient({
         <section id="constituency-unit-tally">
           <div className="mb-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <h2 className="font-display text-3xl font-extrabold tracking-[-0.03em] text-[#0f172a] sm:text-5xl">
-              16 Constituency tally
+              Top 5 constituencies by unit progress
             </h2>
             <div className="flex flex-col items-start gap-2.5 sm:items-end">
               <p className="max-w-xs text-xs leading-relaxed text-slate-500 sm:text-right">
                 Select your assembly constituency to charter a new campus or local MSF unit.
               </p>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={constituencyList.length === 0}
-                onClick={() =>
-                  downloadCsvFile(
-                    "msf-malappuram-constituency-unit-tally.csv",
-                    [
-                      "Constituency",
-                      "Zone",
-                      "Units Chartered",
-                      "Target Units",
-                      "Completion %",
-                    ],
-                    constituencyList.map((c) => [
-                      c.name,
-                      c.zone,
-                      c.charteredUnits,
-                      c.targetUnits,
-                      c.targetUnits > 0
-                        ? Math.round((c.charteredUnits / c.targetUnits) * 100)
-                        : 0,
-                    ]),
-                  )
-                }
-                className="h-auto rounded-full border-slate-300 bg-white px-4 py-1.5 text-xs font-bold text-[#0f172a] hover:border-[#056037] hover:text-[#056037]"
-              >
-                <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Download Report CSV</span>
-              </Button>
             </div>
           </div>
 
           <div className="grid grid-cols-1 gap-x-6 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
-            {constituencyList.map((c) => {
+            {topConstituencies.map((c) => {
               const pct =
                 c.targetUnits > 0
                   ? Math.min(
@@ -401,7 +344,7 @@ export function UnitsClient({
                       {c.name}
                     </h3>
                     <p className="mt-1 font-mono text-xs text-slate-500">
-                      {c.charteredUnits} / {c.targetUnits} units chartered
+                      {c.charteredUnits} units chartered
                     </p>
                   </div>
 
@@ -426,6 +369,63 @@ export function UnitsClient({
                 </Card>
               );
             })}
+          </div>
+
+          <div className="mt-12">
+            <h3 className="mb-4 font-display text-xl font-bold tracking-tight text-[#0f172a] sm:text-2xl">
+              All constituency metrics
+            </h3>
+            <div className="grid grid-cols-1 gap-x-6 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
+              {constituencyList.map((c) => {
+                const pct =
+                  c.targetUnits > 0
+                    ? Math.min(
+                        100,
+                        Math.round((c.charteredUnits / c.targetUnits) * 100),
+                      )
+                    : 0;
+                return (
+                  <Card
+                    key={c.id}
+                    className="justify-between gap-0 rounded-none border-0 border-b border-slate-200 bg-transparent p-0 pb-5 shadow-none"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between font-mono text-[11px]">
+                        <span className="font-semibold text-[#056037]">
+                          Constituency
+                        </span>
+                        <span className="text-slate-500">{pct}%</span>
+                      </div>
+                      <h4 className="mt-1.5 font-display text-xl font-bold tracking-tight text-[#0f172a]">
+                        {c.name}
+                      </h4>
+                      <p className="mt-1 font-mono text-xs text-slate-500">
+                        {c.charteredUnits} units chartered
+                      </p>
+                    </div>
+
+                    <div className="mt-4 space-y-3">
+                      <Progress
+                        aria-label={`${c.name} completion`}
+                        value={pct}
+                        className="h-1.5 bg-slate-200 [&>[data-slot=progress-indicator]]:bg-[#056037]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setJoinConstituency(c.name);
+                          setJoinOpen(true);
+                        }}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#1d63dc] hover:underline"
+                      >
+                        <span>Form a unit in {c.name}</span>
+                        <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
           </div>
         </section>
       </main>

@@ -403,7 +403,7 @@ export function CampaignsClient({
                             </span>
                             <span className="font-mono text-xs font-bold text-[#056037]">
                               {isFlagshipUnit
-                                ? `${totalUnitsFormed} / ${initialUnitTarget} (${unitPctLabel}%)`
+                                ? `${unitPctLabel}% formed`
                                 : `${counts.completed}${counts.total > 0 ? ` / ${counts.total}` : ""} ${counts.unitLabel}`}
                             </span>
                           </div>
@@ -558,8 +558,7 @@ export function CampaignsClient({
                     <div className="flex items-center justify-between text-xs font-bold">
                       <span>District Unit Campaign Progress</span>
                       <span className="font-mono text-[#056037]">
-                        {totalUnitsFormed} / {initialUnitTarget} units (
-                        {unitPctLabel}%)
+                        {totalUnitsFormed} units ({unitPctLabel}%)
                       </span>
                     </div>
                     <Progress
