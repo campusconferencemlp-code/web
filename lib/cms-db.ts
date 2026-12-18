@@ -1550,6 +1550,34 @@ export async function upsertCommitteeMember(
   await upsertOrderedJson("committee_members", member.id, member);
 }
 
+export async function setCommitteeMemberDisplayOrder(
+  positions: Array<{ id: string; displayOrder: number }>,
+): Promise<void> {
+  const rows = await dbQuery<{ id: string; payload: string }>(
+    "SELECT id, payload FROM committee_members",
+  );
+  const membersById = new Map(
+    rows.map((row) => [row.id, JSON.parse(row.payload) as CommitteeMemberRecord]),
+  );
+  const statements = positions.flatMap(({ id, displayOrder }) => {
+    const member = membersById.get(id);
+    if (
+      !member ||
+      member.level !== "district" ||
+      !(/vice president|joint secretary/i.test(member.role)) ||
+      !Number.isInteger(displayOrder) ||
+      displayOrder < 1
+    ) {
+      return [];
+    }
+    return [{
+      sql: "UPDATE committee_members SET payload = ? WHERE id = ?",
+      params: [JSON.stringify({ ...member, displayOrder }), id],
+    }];
+  });
+  await dbBatch(statements);
+}
+
 export async function deleteCommitteeMember(id: string): Promise<void> {
   await dbQuery("DELETE FROM committee_members WHERE id = ?", [id]);
 }

@@ -918,6 +918,7 @@ export function OrgCommitteeForm({
         )}
         <Button
           type="submit"
+          loading={saving}
           disabled={saving}
           className="h-auto w-full rounded-full bg-[#056037] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#044d2c] sm:w-auto"
         >

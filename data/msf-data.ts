@@ -27,6 +27,7 @@ export interface CommitteeMemberRecord {
   unitName?: string;
   higherPosition?: string;
   subCommitteeName?: string;
+  displayOrder?: number;
   zone: "North" | "Central" | "Coastal" | "East" | "District";
   phone: string;
   bloodGroup: BloodGroup | "";

@@ -57,6 +57,7 @@ interface UnitTemplateEditorProps {
   onPosterUpload: (dataUrl: string) => void;
   onCertificateUpload: (dataUrl: string) => void;
   onSubmit: (e: React.FormEvent) => void;
+  saving?: boolean;
 }
 
 const IMAGE_SLOT_LABELS: Record<ImageSlotKey, string> = {
@@ -155,6 +156,7 @@ export function UnitTemplateEditor({
   onPosterUpload,
   onCertificateUpload,
   onSubmit,
+  saving = false,
 }: UnitTemplateEditorProps) {
   const [isEditing, setIsEditing] = React.useState(false);
   const [mode, setMode] = React.useState<Mode>("poster");
@@ -1342,6 +1344,8 @@ export function UnitTemplateEditor({
 
                 <Button
                   type="submit"
+                  loading={saving}
+                  disabled={saving}
                   className="h-auto rounded-full bg-[#056037] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#044d2c]"
                 >
                   <Move className="h-3.5 w-3.5" />

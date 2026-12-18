@@ -65,6 +65,17 @@ function committeeRoleRank(role: string): number {
   return 5;
 }
 
+function sortByManualDisplayOrder(members: CommitteeMemberRecord[]) {
+  return members
+    .map((member, index) => ({ member, index }))
+    .sort((a, b) => {
+      const aOrder = a.member.displayOrder ?? Number.MAX_SAFE_INTEGER;
+      const bOrder = b.member.displayOrder ?? Number.MAX_SAFE_INTEGER;
+      return aOrder - bOrder || a.index - b.index;
+    })
+    .map(({ member }) => member);
+}
+
 function isDwcMember(member: CommitteeMemberRecord): boolean {
   const position = `${member.role} ${member.higherPosition ?? ""}`.toLowerCase();
   return position.includes("district working committee") ||
@@ -179,16 +190,20 @@ export function CommitteeClient({
 
   const vicePresidents = React.useMemo(
     () =>
-      filteredMembers.filter(
-        (m) => m.level === "district" && /vice president/i.test(m.role),
+      sortByManualDisplayOrder(
+        filteredMembers.filter(
+          (m) => m.level === "district" && /vice president/i.test(m.role),
+        ),
       ),
     [filteredMembers],
   );
 
   const jointSecretaries = React.useMemo(
     () =>
-      filteredMembers.filter(
-        (m) => m.level === "district" && /joint secretary/i.test(m.role),
+      sortByManualDisplayOrder(
+        filteredMembers.filter(
+          (m) => m.level === "district" && /joint secretary/i.test(m.role),
+        ),
       ),
     [filteredMembers],
   );

@@ -342,6 +342,7 @@ export function OrgScheduleUnitSection({
               </Button>
               <Button
                 type="submit"
+                loading={saving}
                 disabled={saving}
                 className="rounded-full bg-[#056037] px-5 text-xs font-bold text-white hover:bg-[#0a7f4b]"
               >

@@ -161,6 +161,29 @@ function toggleSelectionId(prev: string[], id: string): string[] {
   return prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id];
 }
 
+type CommitteeDisplayGroup = "vicePresident" | "jointSecretary";
+
+function getCommitteeDisplayMembers(
+  members: CommitteeMemberRecord[],
+  group: CommitteeDisplayGroup,
+  drafts: Record<string, string>,
+) {
+  const rolePattern = group === "vicePresident" ? /vice president/i : /joint secretary/i;
+  return members
+    .filter((member) => member.level === "district" && rolePattern.test(member.role))
+    .map((member, index) => ({
+      member,
+      index,
+      position: Number(drafts[member.id] ?? member.displayOrder ?? index + 1),
+    }))
+    .sort((a, b) => {
+      const aPosition = Number.isFinite(a.position) ? a.position : a.index + 1;
+      const bPosition = Number.isFinite(b.position) ? b.position : b.index + 1;
+      return aPosition - bPosition || a.index - b.index;
+    })
+    .map(({ member }) => member);
+}
+
 function SelectionActionBar({
   totalCount,
   selectedCount,
@@ -258,6 +281,7 @@ export default function AdminDashboardPage() {
 
   // About & Hero form state
   const [aboutForm, setAboutForm] = React.useState<AboutSettings | null>(null);
+  const [aboutSaving, setAboutSaving] = React.useState(false);
   const [heroPhotoData, setHeroPhotoData] = React.useState<string | undefined>();
 
   // District Feed form state
@@ -313,6 +337,7 @@ export default function AdminDashboardPage() {
     "Malappuram District Secretariat",
   );
   const [evPhotoData, setEvPhotoData] = React.useState<string | undefined>();
+  const [eventSaving, setEventSaving] = React.useState(false);
 
   // Upcoming Events scheduler state (DC Admin)
   const [scheduleEventOpen, setScheduleEventOpen] = React.useState(false);
@@ -355,8 +380,12 @@ export default function AdminDashboardPage() {
   const [mPhotoData, setMPhotoData] = React.useState<string | undefined>();
   const [mPhotoPreview, setMPhotoPreview] = React.useState<string | undefined>();
   const [mRawPhoto, setMRawPhoto] = React.useState<string | undefined>();
+  const [memberSaving, setMemberSaving] = React.useState(false);
   const [mCropModalSrc, setMCropModalSrc] = React.useState<string | null>(null);
   const [memberSearch, setMemberSearch] = React.useState("");
+  const [committeeOrderDrafts, setCommitteeOrderDrafts] = React.useState<Record<string, string>>({});
+  const [draggedCommitteeMemberId, setDraggedCommitteeMemberId] = React.useState<string | null>(null);
+  const [savingCommitteeOrder, setSavingCommitteeOrder] = React.useState(false);
   const [dwcAddOpen, setDwcAddOpen] = React.useState(false);
   const [dwcSaving, setDwcSaving] = React.useState(false);
   const [dwcName, setDwcName] = React.useState("");
@@ -374,6 +403,7 @@ export default function AdminDashboardPage() {
   const [folderDate, setFolderDate] = React.useState("Dec 2026");
   const [folderDesc, setFolderDesc] = React.useState("");
   const [folderEventId, setFolderEventId] = React.useState("");
+  const [folderSaving, setFolderSaving] = React.useState(false);
   const [editingFolderId, setEditingFolderId] = React.useState<string | null>(null);
   const [selectedFolderId, setSelectedFolderId] = React.useState("");
   const [galTitle, setGalTitle] = React.useState("");
@@ -428,6 +458,7 @@ export default function AdminDashboardPage() {
   const [certTplDataUrl, setCertTplDataUrl] = React.useState<
     string | undefined
   >();
+  const [unitTemplatesSaving, setUnitTemplatesSaving] = React.useState(false);
 
   // Constituency Portal Accounts & Units state
   const [orgAccounts, setOrgAccounts] = React.useState<PublicOrgAccount[]>([]);
@@ -520,6 +551,19 @@ export default function AdminDashboardPage() {
       }
     }
   }, []);
+
+  React.useEffect(() => {
+    if (!cms) return;
+    const next: Record<string, string> = {};
+    for (const rolePattern of [/vice president/i, /joint secretary/i]) {
+      cms.committeeMembers
+        .filter((member) => member.level === "district" && rolePattern.test(member.role))
+        .forEach((member, index) => {
+          next[member.id] = String(member.displayOrder ?? index + 1);
+        });
+    }
+    setCommitteeOrderDrafts(next);
+  }, [cms?.committeeMembers]);
 
   React.useEffect(() => {
     fetch("/api/auth", { cache: "no-store" })
@@ -748,13 +792,18 @@ export default function AdminDashboardPage() {
   const handleSaveAbout = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!aboutForm) return;
-    const ok = await postCms(
-      "about",
-      aboutForm as unknown as Record<string, unknown>,
-      heroPhotoData,
-      "Updated Hero 3D image, button links & About section.",
-    );
-    if (ok) setHeroPhotoData(undefined);
+    setAboutSaving(true);
+    try {
+      const ok = await postCms(
+        "about",
+        aboutForm as unknown as Record<string, unknown>,
+        heroPhotoData,
+        "Updated Hero 3D image, button links & About section.",
+      );
+      if (ok) setHeroPhotoData(undefined);
+    } finally {
+      setAboutSaving(false);
+    }
   };
 
   const runBulkCmsUpload = async (
@@ -921,6 +970,8 @@ export default function AdminDashboardPage() {
 
   const handleSaveEvent = async (e: React.FormEvent) => {
     e.preventDefault();
+    setEventSaving(true);
+    try {
     const outcomes = evOutcomes
       .split("\n")
       .map((l) => l.trim())
@@ -952,6 +1003,9 @@ export default function AdminDashboardPage() {
       setEvOverview("");
       setEvOutcomes("");
       setEvPhotoData(undefined);
+    }
+    } finally {
+      setEventSaving(false);
     }
   };
 
@@ -1002,6 +1056,8 @@ export default function AdminDashboardPage() {
 
   const handleSaveMember = async (e: React.FormEvent) => {
     e.preventDefault();
+    setMemberSaving(true);
+    try {
     const method = editingMemberId ? "PUT" : "POST";
     const res = await fetch("/api/committee", {
       method,
@@ -1050,6 +1106,11 @@ export default function AdminDashboardPage() {
     setMPhotoPreview(undefined);
     setMRawPhoto(undefined);
     void loadSnapshot();
+    } catch {
+      notify("err", "Could not save member.");
+    } finally {
+      setMemberSaving(false);
+    }
   };
 
   const handleSaveDwcMember = async (e: React.FormEvent) => {
@@ -1120,8 +1181,70 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const handleCommitteePositionDrop = (
+    group: CommitteeDisplayGroup,
+    targetId: string,
+  ) => {
+    if (!cms || !draggedCommitteeMemberId || draggedCommitteeMemberId === targetId) return;
+    const ordered = getCommitteeDisplayMembers(
+      cms.committeeMembers,
+      group,
+      committeeOrderDrafts,
+    );
+    const from = ordered.findIndex((member) => member.id === draggedCommitteeMemberId);
+    const to = ordered.findIndex((member) => member.id === targetId);
+    if (from < 0 || to < 0) return;
+    const next = [...ordered];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    setCommitteeOrderDrafts((previous) => ({
+      ...previous,
+      ...Object.fromEntries(next.map((member, index) => [member.id, String(index + 1)])),
+    }));
+    setDraggedCommitteeMemberId(null);
+  };
+
+  const handleSaveCommitteePositions = async (group: CommitteeDisplayGroup) => {
+    if (!cms) return;
+    const ordered = getCommitteeDisplayMembers(
+      cms.committeeMembers,
+      group,
+      committeeOrderDrafts,
+    );
+    if (!ordered.length) return;
+    setSavingCommitteeOrder(true);
+    try {
+      const positions = ordered.map((member, index) => ({
+        id: member.id,
+        displayOrder: index + 1,
+      }));
+      const res = await fetch("/api/committee", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ positions }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify("err", data.error || "Could not save committee positions.");
+        return;
+      }
+      setCms((previous) => previous ? { ...previous, committeeMembers: data.members } : previous);
+      setCommitteeOrderDrafts((previous) => ({
+        ...previous,
+        ...Object.fromEntries(positions.map(({ id, displayOrder }) => [id, String(displayOrder)])),
+      }));
+      notify("ok", "Committee display order saved.");
+    } catch {
+      notify("err", "Could not save committee positions.");
+    } finally {
+      setSavingCommitteeOrder(false);
+    }
+  };
+
   const handleCreateFolder = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFolderSaving(true);
+    try {
     const editingFolder = cms?.galleryFolders.find(
       (folder) => folder.id === editingFolderId,
     );
@@ -1156,6 +1279,9 @@ export default function AdminDashboardPage() {
       setFolderEventId("");
       setFolderLocation("Malappuram");
       setFolderDate("Dec 2026");
+    }
+    } finally {
+      setFolderSaving(false);
     }
   };
 
@@ -1231,6 +1357,8 @@ export default function AdminDashboardPage() {
 
   const handleSaveUnitTemplates = async (e: React.FormEvent) => {
     e.preventDefault();
+    setUnitTemplatesSaving(true);
+    try {
     const ok = await postCms(
       "unitTemplates",
       {
@@ -1244,6 +1372,9 @@ export default function AdminDashboardPage() {
     if (ok) {
       setPosterTplDataUrl(undefined);
       setCertTplDataUrl(undefined);
+    }
+    } finally {
+      setUnitTemplatesSaving(false);
     }
   };
 
@@ -1362,6 +1493,7 @@ export default function AdminDashboardPage() {
 
               <Button
                 type="submit"
+                loading={loggingIn}
                 disabled={loggingIn}
                 className="h-auto w-full rounded-full bg-[#056037] px-6 py-3 text-sm font-bold text-white hover:bg-[#0a7f4b]"
               >
@@ -2749,6 +2881,7 @@ export default function AdminDashboardPage() {
 
                     <Button
                       type="submit"
+                      loading={aboutSaving}
                       className="h-auto w-full rounded-full bg-[#056037] px-5 py-3 text-sm font-bold text-white hover:bg-[#0a7f4b]"
                     >
                       Save Hero &amp; About
@@ -2827,6 +2960,7 @@ export default function AdminDashboardPage() {
 
                     <Button
                       type="submit"
+                      loading={Boolean(feedProgress)}
                       disabled={Boolean(feedProgress) || feedQueue.length === 0}
                       className="h-auto w-full rounded-full bg-[#0f172a] px-5 py-3 text-sm font-bold text-white hover:bg-slate-800"
                     >
@@ -3144,6 +3278,7 @@ export default function AdminDashboardPage() {
 
                       <Button
                         type="submit"
+                        loading={circSaving}
                         disabled={circSaving}
                         className="h-auto w-full rounded-full bg-[#056037] px-5 py-3 text-sm font-bold text-white hover:bg-[#0a7f4b]"
                       >
@@ -3569,6 +3704,7 @@ export default function AdminDashboardPage() {
 
                         <Button
                           type="submit"
+                          loading={campSaving}
                           disabled={campSaving}
                           className="h-auto w-full rounded-full bg-[#056037] py-2.5 text-xs font-bold text-white hover:bg-[#044d2c]"
                         >
@@ -4350,6 +4486,7 @@ export default function AdminDashboardPage() {
 
                     <Button
                       type="submit"
+                      loading={eventSaving}
                       className="h-auto w-full rounded-full bg-[#056037] px-5 py-3 text-sm font-bold text-white hover:bg-[#0a7f4b]"
                     >
                       {editingEventId
@@ -4779,6 +4916,7 @@ export default function AdminDashboardPage() {
 
                     <Button
                       type="submit"
+                      loading={memberSaving}
                       className="h-auto w-full rounded-full bg-[#056037] px-5 py-3 text-sm font-bold text-white hover:bg-[#0a7f4b]"
                     >
                       {editingMemberId ? "Update Member" : "Save Member & QR ID"}
@@ -4842,6 +4980,89 @@ export default function AdminDashboardPage() {
                       </Button>
                     </div>
                   </div>
+                  <Card className="gap-0 rounded-2xl border-emerald-100 bg-emerald-50/40 p-4 shadow-none">
+                    <div className="mb-3">
+                      <h3 className="font-display text-base font-bold text-slate-900">
+                        Public committee display order
+                      </h3>
+                      <p className="mt-1 text-xs text-slate-600">
+                        Drag members into position or assign order numbers, then save each group.
+                      </p>
+                    </div>
+                    <div className="grid gap-4 xl:grid-cols-2">
+                      {([
+                        ["vicePresident", "Vice Presidents"],
+                        ["jointSecretary", "Joint Secretaries"],
+                      ] as const).map(([group, title]) => {
+                        const groupMembers = getCommitteeDisplayMembers(
+                          cms?.committeeMembers ?? [],
+                          group,
+                          committeeOrderDrafts,
+                        );
+                        return (
+                          <div key={group} className="rounded-xl border border-slate-200 bg-white p-3">
+                            <div className="mb-2 flex items-center justify-between gap-2">
+                              <h4 className="text-sm font-bold text-slate-800">{title}</h4>
+                              <Button
+                                type="button"
+                                size="xs"
+                                disabled={savingCommitteeOrder || groupMembers.length === 0}
+                                onClick={() => void handleSaveCommitteePositions(group)}
+                                className="rounded-full bg-[#056037] px-3 text-[11px] font-bold text-white hover:bg-[#0a7f4b]"
+                              >
+                                Save order
+                              </Button>
+                            </div>
+                            <div className="space-y-1.5">
+                              {groupMembers.map((member, index) => (
+                                <div
+                                  key={member.id}
+                                  draggable
+                                  onDragStart={(event) => {
+                                    event.dataTransfer.setData("text/plain", member.id);
+                                    setDraggedCommitteeMemberId(member.id);
+                                  }}
+                                  onDragOver={(event) => event.preventDefault()}
+                                  onDrop={(event) => {
+                                    event.preventDefault();
+                                    handleCommitteePositionDrop(group, member.id);
+                                  }}
+                                  onDragEnd={() => setDraggedCommitteeMemberId(null)}
+                                  className={`flex items-center gap-2 rounded-lg border px-2 py-1.5 ${draggedCommitteeMemberId === member.id ? "border-[#056037] bg-emerald-50 opacity-60" : "border-slate-200 bg-white"}`}
+                                >
+                                  <span
+                                    aria-hidden="true"
+                                    className="cursor-grab select-none text-lg leading-none text-slate-400 active:cursor-grabbing"
+                                  >
+                                    ⋮⋮
+                                  </span>
+                                  <span className="min-w-0 flex-1 truncate text-xs font-semibold text-slate-700">
+                                    {member.name}
+                                  </span>
+                                  <Input
+                                    type="number"
+                                    min={1}
+                                    aria-label={`${member.name} display position`}
+                                    value={committeeOrderDrafts[member.id] ?? String(index + 1)}
+                                    onChange={(event) =>
+                                      setCommitteeOrderDrafts((previous) => ({
+                                        ...previous,
+                                        [member.id]: event.target.value,
+                                      }))
+                                    }
+                                    className="h-8 w-16 rounded-lg border-slate-300 px-2 text-center text-xs"
+                                  />
+                                </div>
+                              ))}
+                              {groupMembers.length === 0 && (
+                                <p className="py-3 text-center text-xs text-slate-400">No members in this group.</p>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </Card>
                   <div className="max-h-[700px] space-y-2.5 overflow-y-auto pr-1">
                     {filteredMembers.map((m) => (
                       <Card
@@ -5010,6 +5231,7 @@ export default function AdminDashboardPage() {
                           )}
                           <Button
                             type="submit"
+                            loading={folderSaving}
                             className="h-auto flex-1 rounded-full bg-[#161616] px-5 py-2.5 text-xs font-bold text-white hover:bg-slate-800"
                           >
                             {editingFolderId ? "Save Folder Changes" : "Create Folder"}
@@ -5093,6 +5315,7 @@ export default function AdminDashboardPage() {
 
                           <Button
                             type="submit"
+                            loading={Boolean(galProgress)}
                             disabled={
                               Boolean(galProgress) ||
                               galQueue.length === 0 ||
@@ -6466,7 +6689,7 @@ export default function AdminDashboardPage() {
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="outline" onClick={() => setDwcAddOpen(false)} className="rounded-full">Cancel</Button>
-              <Button type="submit" disabled={dwcSaving} className="rounded-full bg-[#056037] font-bold text-white hover:bg-[#044c2c]">{dwcSaving ? "Saving…" : "Save DWC Member"}</Button>
+              <Button type="submit" loading={dwcSaving} disabled={dwcSaving} className="rounded-full bg-[#056037] font-bold text-white hover:bg-[#044c2c]">{dwcSaving ? "Saving…" : "Save DWC Member"}</Button>
             </div>
           </form>
         </DialogContent>
@@ -6631,6 +6854,7 @@ export default function AdminDashboardPage() {
               </Button>
               <Button
                 type="submit"
+                loading={upEvSaving}
                 disabled={upEvSaving}
                 className="rounded-full bg-[#056037] px-5 text-xs font-bold text-white hover:bg-[#0a7f4b]"
               >

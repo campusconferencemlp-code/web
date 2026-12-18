@@ -12,6 +12,7 @@ import {
   getCmsSnapshot,
   invalidateCmsCache,
   resetCommitteeMembers,
+  setCommitteeMemberDisplayOrder,
   saveCmsImageUpload,
   upsertCommitteeMember,
   writeAuditLog,
@@ -33,6 +34,7 @@ interface MemberPayload {
   unitName?: string;
   higherPosition?: string;
   subCommitteeName?: string;
+  displayOrder?: number;
   phone?: string;
   bloodGroup?: BloodGroup;
   email?: string;
@@ -89,6 +91,9 @@ export async function POST(request: Request) {
       unitName,
       higherPosition,
       subCommitteeName,
+      displayOrder: Number.isInteger(body.displayOrder) && Number(body.displayOrder) > 0
+        ? Number(body.displayOrder)
+        : undefined,
       zone: level === "district" ? "District" : matchedConst?.zone ?? "Central",
       phone: String(body.phone || "+91 98470 00000").trim(),
       bloodGroup: body.bloodGroup || "O+",
@@ -210,6 +215,9 @@ export async function PUT(request: Request) {
       unitName,
       higherPosition,
       subCommitteeName,
+      displayOrder: Number.isInteger(body.displayOrder)
+        ? Number(body.displayOrder)
+        : existing.displayOrder,
       zone: level === "district" ? "District" : matchedConst?.zone ?? existing.zone,
       phone: body.phone?.trim() || existing.phone,
       bloodGroup: body.bloodGroup || existing.bloodGroup,
@@ -250,6 +258,45 @@ export async function PUT(request: Request) {
         error:
           err instanceof Error ? err.message : "Unable to update member",
       },
+      { status: 500 },
+    );
+  }
+}
+
+export async function PATCH(request: Request) {
+  const session = await getAdminSession();
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const body = (await request.json()) as {
+      positions?: Array<{ id?: string; displayOrder?: number }>;
+    };
+    const positions = (body.positions ?? [])
+      .filter(
+        (position): position is { id: string; displayOrder: number } =>
+          typeof position.id === "string" &&
+          Number.isInteger(position.displayOrder) &&
+          Number(position.displayOrder) > 0,
+      )
+      .map((position) => ({
+        id: position.id,
+        displayOrder: Number(position.displayOrder),
+      }));
+    if (positions.length === 0) {
+      return NextResponse.json({ error: "Committee positions are required" }, { status: 400 });
+    }
+
+    await setCommitteeMemberDisplayOrder(positions);
+    invalidateCmsCache();
+    await writeAuditLog(session.email, "UPDATE", "committee_order", `${positions.length} display positions`);
+    const updated = await getCmsSnapshot();
+    revalidatePath("/committee");
+    return NextResponse.json({ members: updated.committeeMembers });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Unable to update committee positions" },
       { status: 500 },
     );
   }

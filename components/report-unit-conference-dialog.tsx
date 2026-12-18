@@ -844,6 +844,7 @@ export function ReportUnitConferenceDialog({
               </Button>
               <Button
                 type="submit"
+                loading={submitting}
                 disabled={submitting}
                 className="h-auto rounded-full bg-[#056037] px-6 py-2.5 text-xs font-bold text-white hover:bg-[#0a7f4b]"
               >

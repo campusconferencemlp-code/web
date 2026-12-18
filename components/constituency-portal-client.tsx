@@ -396,6 +396,7 @@ export function ConstituencyPortalClient() {
 
               <Button
                 type="submit"
+                loading={loggingIn}
                 disabled={loggingIn}
                 className="h-auto w-full rounded-full bg-[#056037] py-3 text-sm font-bold text-white hover:bg-[#044d2c]"
               >
@@ -634,6 +635,7 @@ export function ConstituencyPortalClient() {
                   </Button>
                   <Button
                     type="submit"
+                    loading={saving}
                     disabled={saving}
                     className="h-auto rounded-full bg-[#056037] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#044d2c]"
                   >
@@ -2083,6 +2085,7 @@ export function ConstituencyPortalClient() {
                         </Button>
                         <Button
                           type="submit"
+                          loading={saving}
                           disabled={saving}
                           className="h-auto rounded-full bg-[#056037] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#044d2c]"
                         >
