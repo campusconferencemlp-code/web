@@ -17,7 +17,10 @@ import {
   upsertCommitteeMember,
   writeAuditLog,
 } from "@/lib/cms-db";
-import { ensureUnitWardUnderLocalBody } from "@/lib/org-portal-db";
+import {
+  ensurePanchayathUnderConstituency,
+  ensureUnitWardUnderLocalBody,
+} from "@/lib/org-portal-db";
 
 export async function GET() {
   const { committeeMembers } = await getCmsSnapshot();
@@ -121,6 +124,12 @@ export async function POST(request: Request) {
       ).padStart(3, "0")}`,
     };
 
+    if (panchayath) {
+      await ensurePanchayathUnderConstituency({
+        constituencyName: constituency,
+        panchayathName: panchayath,
+      });
+    }
     await upsertCommitteeMember(created);
     if (unitName && panchayath) {
       await ensureUnitWardUnderLocalBody({
@@ -234,6 +243,12 @@ export async function PUT(request: Request) {
       photoSrc,
     };
 
+    if (panchayath) {
+      await ensurePanchayathUnderConstituency({
+        constituencyName: constituency,
+        panchayathName: panchayath,
+      });
+    }
     await upsertCommitteeMember(updatedRecord);
     if (unitName && panchayath) {
       await ensureUnitWardUnderLocalBody({

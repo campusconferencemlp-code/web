@@ -354,6 +354,42 @@ export async function ensureUnitWardUnderLocalBody({
   invalidateCmsCache();
 }
 
+export async function ensurePanchayathUnderConstituency({
+  constituencyName,
+  panchayathName,
+}: {
+  constituencyName: string;
+  panchayathName: string;
+}): Promise<void> {
+  const cleanConst = constituencyName.trim();
+  const cleanPan = panchayathName.trim();
+  if (!cleanConst || !cleanPan) return;
+
+  const constituencyRows = await dbQuery<{ id: string; name: string }>(
+    "SELECT id, name FROM constituencies WHERE LOWER(name) = LOWER(?) LIMIT 1",
+    [cleanConst],
+  );
+  const constituency = constituencyRows[0];
+  if (!constituency) return;
+
+  const existing = await dbQuery<{ id: string }>(
+    "SELECT id FROM panchayaths WHERE constituency_id = ? AND LOWER(name) = LOWER(?) LIMIT 1",
+    [constituency.id, cleanPan],
+  );
+  if (existing.length > 0) return;
+
+  await upsertPanchayath({
+    id: `${constituency.id}-${slugifyId(cleanPan)}`,
+    constituencyId: constituency.id,
+    constituencyName: constituency.name,
+    name: cleanPan,
+    kind: "Grama Panchayath",
+    formedUnits: 0,
+    targetUnits: 1,
+    activeCampuses: 0,
+  });
+}
+
 export async function listAllOrgAccountsSummary(): Promise<PublicOrgAccount[]> {
   const rows = await dbQuery(
     "SELECT * FROM org_accounts ORDER BY role ASC, constituency_name ASC, panchayath_name ASC",
@@ -704,7 +740,12 @@ async function syncCommitteeMemberUnits(
   for (const entry of entries) {
     const pan = (fixedPanchayathName || entry.panchayath || "").trim();
     const unit = (entry.unitName || "").trim();
-    if (!pan || !unit) continue;
+    if (!pan) continue;
+    await ensurePanchayathUnderConstituency({
+      constituencyName,
+      panchayathName: pan,
+    });
+    if (!unit) continue;
     const dedupeKey = `${constituencyName.toLowerCase()}::${pan.toLowerCase()}::${unit.toLowerCase()}`;
     if (seen.has(dedupeKey)) continue;
     seen.add(dedupeKey);

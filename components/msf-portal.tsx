@@ -531,7 +531,7 @@ export function MsfPortal({
             {/* Hero Left Column */}
             <div className="reveal-rise lg:col-span-6">
               <h1 className="font-vaaka text-[2.6rem] leading-[1.16] font-normal tracking-normal text-[var(--ink-primary)] sm:text-6xl lg:text-[4.5rem]">
-                അതിജീവനത്തിന്റെ ഇന്നലകൾ
+                അതിജീവനത്തിന്റെ ഇന്നലെകൾ
               </h1>
 
               {/* Colorful Kerala-inspired illustration divider ribbon */}
