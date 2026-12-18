@@ -137,6 +137,7 @@ export interface NewsArticle {
   excerpt: string;
   imageSrc: string;
   imageAlt: string;
+  video?: boolean;
 }
 
 export interface ArchiveLeader {
@@ -401,17 +402,17 @@ const RAW_NEWS_ARTICLES: NewsArticle[] = [
     imageAlt: "msf speaker addressing a meeting reported by The New Indian Express",
   },
   {
-    id: "thehindu-plus-one-batches",
+    id: "featured-msf-video",
     publisherId: "thehindu",
-    publisherName: "The Hindu",
-    date: "20 Jun 2024",
-    publishedAt: "2024-06-20T20:20:27+05:30",
-    url: "https://www.thehindu.com/news/national/kerala/msf-protest-for-additional-plus-one-batches-in-malappuram-continues/article68312855.ece",
-    title: "msf protest for additional Plus One batches in Malappuram continues",
-    excerpt:
-      "Student agitations in Malappuram pressed for permanent additional Plus One batches across Science, Commerce, and Humanities to resolve the district's annual seat shortage.",
-    imageSrc: "/images/news/hindu-plus-one.jpg",
-    imageAlt: "msf protest for additional Plus One batches in Malappuram reported by The Hindu",
+    publisherName: "msf Malappuram",
+    date: "Featured video",
+    publishedAt: "2026-12-18T00:00:00+05:30",
+    url: "https://youtu.be/HDo28DZonRU?si=u8njqvTinWhtoHkZ",
+    title: "Featured msf video",
+    excerpt: "Watch the featured video from msf Malappuram on YouTube.",
+    imageSrc: "https://img.youtube.com/vi/HDo28DZonRU/hqdefault.jpg",
+    imageAlt: "Thumbnail for the featured msf Malappuram YouTube video",
+    video: true,
   },
 ];
 

@@ -10,6 +10,7 @@ import {
   Calendar,
   Clock,
   MapPin,
+  Play,
   Users,
 } from "lucide-react";
 import {
@@ -1351,7 +1352,8 @@ export function MsfPortal({
                   href={article.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="block aspect-[4/3] w-full overflow-hidden rounded-[18px] bg-[var(--surface-muted)]"
+                  aria-label={article.video ? "Watch featured video on YouTube" : undefined}
+                  className="group relative block aspect-[4/3] w-full overflow-hidden rounded-[18px] bg-[var(--surface-muted)]"
                 >
                   <img
                     src={article.imageSrc}
@@ -1359,6 +1361,13 @@ export function MsfPortal({
                     loading="lazy"
                     className="h-full w-full object-cover object-top"
                   />
+                  {article.video && (
+                    <span className="absolute inset-0 flex items-center justify-center bg-black/15 transition group-hover:bg-black/30">
+                      <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white/95 text-red-600 shadow-lg">
+                        <Play className="ml-1 h-6 w-6 fill-current" aria-hidden="true" />
+                      </span>
+                    </span>
+                  )}
                 </a>
 
                 <div className="flex flex-1 flex-col justify-between px-1.5 pt-4 pb-1.5">
@@ -1366,7 +1375,13 @@ export function MsfPortal({
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
                         <div className="mb-2">
-                          <NewsOutletLogo publisher={article.publisherId} compact />
+                          {article.video ? (
+                            <span className="inline-flex rounded-full bg-red-50 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wide text-red-700">
+                              Featured video · YouTube
+                            </span>
+                          ) : (
+                            <NewsOutletLogo publisher={article.publisherId} compact />
+                          )}
                         </div>
                         <h3 className="text-lg font-extrabold leading-snug tracking-tight text-[var(--ink-primary)] line-clamp-2">
                           <a
@@ -1389,7 +1404,7 @@ export function MsfPortal({
                           href={article.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          aria-label={`Read article on ${article.publisherName}: ${article.title}`}
+                            aria-label={article.video ? "Watch featured video on YouTube" : `Read article on ${article.publisherName}: ${article.title}`}
                         >
                           <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                         </a>
