@@ -2152,7 +2152,7 @@ export default function AdminDashboardPage() {
                 <>
                   Welcome Back,{" "}
                   <span className="font-normal text-slate-400">
-                    Malappuram Admin
+                    msf DC Admin
                   </span>
                 </>
               ) : (

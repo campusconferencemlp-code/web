@@ -27,6 +27,7 @@ import {
   INSTAGRAM_HANDLE,
   INSTAGRAM_POSTS,
   INSTAGRAM_URL,
+  isPublicConstituency,
   NEWS_ARTICLES,
   QUICK_STRIP_ITEMS,
   type GalleryFolder,
@@ -119,16 +120,16 @@ export function MsfPortal({
   const igStageRef = React.useRef<HTMLDivElement | null>(null);
   const [igNudgePx, setIgNudgePx] = React.useState(0);
   const [formedUnits, setFormedUnits] = React.useState(() =>
-    (initialCms?.constituencies ?? []).reduce(
+    (initialCms?.constituencies ?? []).filter((c) => isPublicConstituency(c.id)).reduce(
       (sum, c) => sum + Number(c.charteredUnits ?? 0),
       0,
     ),
   );
   const [constituenciesCount, setConstituenciesCount] = React.useState(
-    () => initialCms?.constituencies?.length ?? 16,
+    () => initialCms?.constituencies?.filter((c) => isPublicConstituency(c.id)).length ?? 16,
   );
   const [unitTarget, setUnitTarget] = React.useState(() => {
-    const constSum = (initialCms?.constituencies ?? []).reduce(
+    const constSum = (initialCms?.constituencies ?? []).filter((c) => isPublicConstituency(c.id)).reduce(
       (s, c) => s + Number(c.targetUnits ?? 0),
       0,
     );
@@ -212,9 +213,10 @@ export function MsfPortal({
       }
     }
     if (Array.isArray(initialCms.constituencies)) {
-      setConstituenciesCount(initialCms.constituencies.length);
+      const publicConstituencies = initialCms.constituencies.filter((c) => isPublicConstituency(c.id));
+      setConstituenciesCount(publicConstituencies.length);
       setFormedUnits(
-        initialCms.constituencies.reduce(
+        publicConstituencies.reduce(
           (sum, c) => sum + Number(c.charteredUnits ?? 0),
           0,
         ),
@@ -244,21 +246,31 @@ export function MsfPortal({
           }
         }
         if (Array.isArray(cms.constituencies)) {
-          setConstituenciesCount(cms.constituencies.length);
-          const total = (
-            cms.constituencies as Array<{ charteredUnits?: number }>
-          ).reduce((sum, c) => sum + Number(c.charteredUnits ?? 0), 0);
+          const publicConstituencies = (
+            cms.constituencies as Array<{ id: string; charteredUnits?: number; targetUnits?: number }>
+          ).filter((c) => isPublicConstituency(c.id));
+          setConstituenciesCount(publicConstituencies.length);
+          const total = publicConstituencies.reduce(
+            (sum, c) => sum + Number(c.charteredUnits ?? 0),
+            0,
+          );
           setFormedUnits(total);
           const panList = Array.isArray(cms.panchayaths)
-            ? (cms.panchayaths as Array<{ targetUnits?: number }>)
+            ? (
+                cms.panchayaths as Array<{
+                  constituencyId?: string;
+                  targetUnits?: number;
+                }>
+              ).filter((p) => isPublicConstituency(p.constituencyId ?? ""))
             : [];
           const panTarget = panList.reduce(
             (sum, p) => sum + Number(p.targetUnits ?? 0),
             0,
           );
-          const constTarget = (
-            cms.constituencies as Array<{ targetUnits?: number }>
-          ).reduce((sum, c) => sum + Number(c.targetUnits ?? 0), 0);
+          const constTarget = publicConstituencies.reduce(
+            (sum, c) => sum + Number(c.targetUnits ?? 0),
+            0,
+          );
           if (panTarget > 0 || constTarget > 0) {
             setUnitTarget(panTarget > 0 ? panTarget : constTarget);
           }
