@@ -46,6 +46,12 @@ export interface ConstituencyMeta {
   targetUnits: number;
 }
 
+export const TEST_CONSTITUENCY_ID = "test-constituency";
+
+export function isPublicConstituency(id: string): boolean {
+  return id !== TEST_CONSTITUENCY_ID;
+}
+
 export interface EventPhoto {
   id: string;
   src: string;
@@ -437,7 +443,12 @@ export const CONSTITUENCY_COMMITTEES: ConstituencyMeta[] = [
   { id: "vallikkunnu", name: "Vallikkunnu", zone: "North", charteredUnits: 0, targetUnits: 0 },
   { id: "mankada", name: "Mankada", zone: "East", charteredUnits: 0, targetUnits: 0 },
   { id: "thavanur", name: "Thavanur", zone: "Coastal", charteredUnits: 0, targetUnits: 0 },
+  { id: TEST_CONSTITUENCY_ID, name: "testConstituency", zone: "Central", charteredUnits: 0, targetUnits: 0 },
 ];
+
+export const PUBLIC_CONSTITUENCY_COMMITTEES = CONSTITUENCY_COMMITTEES.filter(
+  (constituency) => isPublicConstituency(constituency.id),
+);
 
 export const DISTRICT_ARCHIVE_LEADERS: ArchiveLeader[] = [
   {

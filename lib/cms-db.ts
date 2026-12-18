@@ -10,6 +10,7 @@ import {
   GALLERY_PHOTOS,
   INITIAL_UNIT_CONFERENCES,
   INSTAGRAM_POSTS,
+  isPublicConstituency,
   isUnitConferenceApproved,
   mergeDefaultCampaigns,
   UNIT_CAMPAIGN_TOTAL_TARGET,
@@ -315,6 +316,88 @@ async function rawBatch(statements: D1Statement[]): Promise<void> {
   }
 }
 
+async function applyUnitAndConstituencyReset(): Promise<void> {
+  const marker = "reset_registered_units_and_kt_setup_v1";
+  const applied = await rawQuery<{ value: string }>(
+    "SELECT value FROM site_settings WHERE key = ?",
+    [marker],
+  );
+  if (applied.length > 0) return;
+
+  const members = await rawQuery<{ id: string; payload: string }>(
+    "SELECT id, payload FROM committee_members",
+  );
+  const schedules = await rawQuery<{ id: string; payload: string }>(
+    "SELECT id, payload FROM upcoming_events",
+  );
+  const memberDeletes = members.flatMap((row) => {
+    try {
+      const member = JSON.parse(row.payload) as CommitteeMemberRecord;
+      return member.level === "constituency" &&
+        ["kottakkal", "tanur"].includes(member.constituency.toLowerCase())
+        ? [{ sql: "DELETE FROM committee_members WHERE id = ?", params: [row.id] }]
+        : [];
+    } catch {
+      return [];
+    }
+  });
+  const scheduleDeletes = schedules.flatMap((row) => {
+    try {
+      const schedule = JSON.parse(row.payload) as UpcomingScheduleItem;
+      return schedule.kind === "unit" &&
+        ["kottakkal", "tanur"].includes(String(schedule.constituency ?? "").toLowerCase())
+        ? [{ sql: "DELETE FROM upcoming_events WHERE id = ?", params: [row.id] }]
+        : [];
+    } catch {
+      return [];
+    }
+  });
+
+  await rawBatch([
+    { sql: "DELETE FROM unit_conferences" },
+    { sql: "DELETE FROM units_wards" },
+    { sql: "UPDATE panchayaths SET formed_units = 0, status = 'Attention'" },
+    { sql: "UPDATE constituencies SET chartered_units = 0" },
+    { sql: "DELETE FROM panchayaths WHERE constituency_id IN (?, ?)", params: ["kottakkal", "tanur"] },
+    { sql: "DELETE FROM org_accounts WHERE role = 'localbody' AND constituency_id IN (?, ?)", params: ["kottakkal", "tanur"] },
+    { sql: "UPDATE org_accounts SET setup_completed = 0, committee_json = NULL WHERE role = 'constituency' AND constituency_id IN (?, ?)", params: ["kottakkal", "tanur"] },
+    { sql: "UPDATE constituencies SET chartered_units = 0, target_units = 0 WHERE id IN (?, ?)", params: ["kottakkal", "tanur"] },
+    ...memberDeletes,
+    ...scheduleDeletes,
+    { sql: "INSERT INTO constituencies (id, name, zone, chartered_units, target_units) VALUES (?, ?, ?, 0, 0) ON CONFLICT(id) DO NOTHING", params: ["test-constituency", "testConstituency", "Central"] },
+    { sql: "INSERT INTO site_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO NOTHING", params: [marker, new Date().toISOString()] },
+  ]);
+}
+
+async function applyLocalbodyLoginReset(): Promise<void> {
+  const marker = "reset_localbody_logins_v1";
+  const applied = await rawQuery<{ value: string }>(
+    "SELECT value FROM site_settings WHERE key = ?",
+    [marker],
+  );
+  if (applied.length > 0) return;
+
+  const schedules = await rawQuery<{ id: string; payload: string }>(
+    "SELECT id, payload FROM upcoming_events",
+  );
+  const scheduleDeletes = schedules.flatMap((row) => {
+    try {
+      const schedule = JSON.parse(row.payload) as UpcomingScheduleItem;
+      return schedule.createdByRole === "localbody"
+        ? [{ sql: "DELETE FROM upcoming_events WHERE id = ?", params: [row.id] }]
+        : [];
+    } catch {
+      return [];
+    }
+  });
+
+  await rawBatch([
+    { sql: "DELETE FROM org_accounts WHERE role = 'localbody'" },
+    ...scheduleDeletes,
+    { sql: "INSERT INTO site_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO NOTHING", params: [marker, new Date().toISOString()] },
+  ]);
+}
+
 async function countTable(table: string): Promise<number> {
   const rows = await rawQuery<{ c: number | string }>(
     `SELECT COUNT(*) as c FROM ${table}`,
@@ -347,6 +430,8 @@ async function ensureInitialized(): Promise<void> {
             Number(check[0]?.circ) > 0 &&
             Number(check[0]?.ue) > 0
           ) {
+            await applyUnitAndConstituencyReset();
+            await applyLocalbodyLoginReset();
             return;
           }
         } catch {
@@ -474,6 +559,8 @@ async function ensureInitialized(): Promise<void> {
       if (seedStatements.length > 0) {
         await rawBatch(seedStatements);
       }
+      await applyUnitAndConstituencyReset();
+      await applyLocalbodyLoginReset();
     })().catch((err) => {
       initPromise = null;
       throw err;
@@ -662,6 +749,8 @@ export async function getPublicCmsSnapshot(): Promise<CmsSnapshot> {
   const snap = await getCmsSnapshot();
   return {
     ...snap,
+    constituencies: snap.constituencies.filter((c) => isPublicConstituency(c.id)),
+    panchayaths: snap.panchayaths.filter((p) => isPublicConstituency(p.constituencyId)),
     unitConferences: snap.unitConferences.filter(isUnitConferenceApproved),
     auditLogs: [],
   };
@@ -725,7 +814,7 @@ export async function getHomePageData(): Promise<
       events: cachedSnapshot.events,
       feedPosts: cachedSnapshot.feedPosts,
       upcomingEvents: cachedSnapshot.upcomingEvents,
-      constituencies: cachedSnapshot.constituencies,
+      constituencies: cachedSnapshot.constituencies.filter((c) => isPublicConstituency(c.id)),
       unitConferencesCount: approvedConferences.length,
       panchayathsCount: cachedSnapshot.panchayaths.length,
       unitConferenceArchiveImages: weeklyArchiveImages(approvedConferences),
@@ -776,7 +865,7 @@ export async function getHomePageData(): Promise<
       zone: r.zone as ConstituencyRecord["zone"],
       charteredUnits: Number(r.chartered_units),
       targetUnits: Number(r.target_units),
-    })),
+    })).filter((c) => isPublicConstituency(c.id)),
     unitConferencesCount: approvedConferences.length,
     panchayathsCount: Number(
       (panCountRows[0] as { c?: number | string } | undefined)?.c ?? 0,
@@ -880,17 +969,19 @@ export async function getCampaignsPageData(): Promise<{
   unitCampaignTarget: number;
 }> {
   if (cachedSnapshot && Date.now() < cacheExpiresAt) {
+    const publicConstituencies = cachedSnapshot.constituencies.filter((c) => isPublicConstituency(c.id));
+    const publicPanchayaths = cachedSnapshot.panchayaths.filter((p) => isPublicConstituency(p.constituencyId));
     return {
       campaigns: cachedSnapshot.campaigns,
-      constituencies: cachedSnapshot.constituencies,
-      panchayaths: cachedSnapshot.panchayaths,
+      constituencies: publicConstituencies,
+      panchayaths: publicPanchayaths,
       unitConferences: cachedSnapshot.unitConferences.filter(
         isUnitConferenceApproved,
       ),
       upcomingEvents: cachedSnapshot.upcomingEvents,
       unitCampaignTarget: computeTotalUnitTarget(
-        cachedSnapshot.panchayaths,
-        cachedSnapshot.constituencies,
+        publicPanchayaths,
+        publicConstituencies,
       ),
     };
   }
@@ -932,7 +1023,7 @@ export async function getCampaignsPageData(): Promise<{
     zone: r.zone as ConstituencyRecord["zone"],
     charteredUnits: Number(r.chartered_units),
     targetUnits: Number(r.target_units),
-  }));
+  })).filter((c) => isPublicConstituency(c.id));
   const mappedPanchayaths = panRows.map((r) => ({
     id: String(r.id),
     constituencyId: String(r.constituency_id),
@@ -943,7 +1034,7 @@ export async function getCampaignsPageData(): Promise<{
     targetUnits: Number(r.target_units),
     activeCampuses: Number(r.active_campuses),
     status: r.status as PanchayathRecord["status"],
-  }));
+  })).filter((p) => isPublicConstituency(p.constituencyId));
 
   return {
     campaigns: mergeDefaultCampaigns(parsedCampaigns),
@@ -970,15 +1061,17 @@ export async function getUnitsPageData(): Promise<{
   unitTemplates: UnitTemplateSettings;
 }> {
   if (cachedSnapshot && Date.now() < cacheExpiresAt) {
+    const publicConstituencies = cachedSnapshot.constituencies.filter((c) => isPublicConstituency(c.id));
+    const publicPanchayaths = cachedSnapshot.panchayaths.filter((p) => isPublicConstituency(p.constituencyId));
     return {
-      constituencies: cachedSnapshot.constituencies,
+      constituencies: publicConstituencies,
       unitConferences: cachedSnapshot.unitConferences.filter(
         isUnitConferenceApproved,
       ),
       upcomingEvents: cachedSnapshot.upcomingEvents,
       unitCampaignTarget: computeTotalUnitTarget(
-        cachedSnapshot.panchayaths,
-        cachedSnapshot.constituencies,
+        publicPanchayaths,
+        publicConstituencies,
       ),
       unitTemplates: cachedSnapshot.unitTemplates,
     };
@@ -1015,11 +1108,11 @@ export async function getUnitsPageData(): Promise<{
     zone: r.zone as ConstituencyRecord["zone"],
     charteredUnits: Number(r.chartered_units),
     targetUnits: Number(r.target_units),
-  }));
+  })).filter((c) => isPublicConstituency(c.id));
   const mappedPanTargets = panRows.map((r) => ({
     constituencyId: String(r.constituency_id),
     targetUnits: Number(r.target_units),
-  }));
+  })).filter((p) => isPublicConstituency(p.constituencyId));
   return {
     constituencies: mappedConstituencies,
     unitConferences: ucRows

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { AlertCircle, CheckCircle2, X } from "lucide-react";
-import { CONSTITUENCY_COMMITTEES } from "@/data/msf-data";
+import { PUBLIC_CONSTITUENCY_COMMITTEES } from "@/data/msf-data";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -407,7 +407,7 @@ export function JoinModal({
                   onChange={(e) => setConstituency(e.target.value)}
                   className="msf-input mt-1.5 w-full rounded-xl border border-[var(--surface-border)] bg-[var(--surface-card)] px-3.5 py-2.5 text-sm outline-none focus:border-[var(--brand-emerald)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring-focus)]"
                 >
-                  {CONSTITUENCY_COMMITTEES.map((unit) => (
+                  {PUBLIC_CONSTITUENCY_COMMITTEES.map((unit) => (
                     <option key={unit.id} value={unit.name}>
                       {unit.name}
                     </option>

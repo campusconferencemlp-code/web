@@ -37,6 +37,7 @@ import {
   type PanchayathRecord,
 } from "@/lib/cms-db";
 import {
+  isPublicConstituency,
   isUnitConferenceApproved,
   type CampaignItem,
   type CampaignLevel,
@@ -74,6 +75,12 @@ export async function GET() {
   const snapshot = await getCmsSnapshot();
   return NextResponse.json({
     ...snapshot,
+    constituencies: session
+      ? snapshot.constituencies
+      : snapshot.constituencies.filter((c) => isPublicConstituency(c.id)),
+    panchayaths: session
+      ? snapshot.panchayaths
+      : snapshot.panchayaths.filter((p) => isPublicConstituency(p.constituencyId)),
     unitConferences: session
       ? snapshot.unitConferences
       : snapshot.unitConferences.filter(isUnitConferenceApproved),
