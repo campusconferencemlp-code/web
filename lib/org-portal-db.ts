@@ -397,16 +397,38 @@ export async function listAllOrgAccountsSummary(): Promise<PublicOrgAccount[]> {
   return rows.map((r) => sanitizeOrgAccount(mapOrgRow(r)));
 }
 
+async function getAllUsedUsernames(): Promise<Set<string>> {
+  const rows = await dbQuery<{ username: string }>(
+    "SELECT username FROM org_accounts",
+  );
+  return new Set(rows.map((r) => String(r.username || "").toLowerCase()));
+}
+
+function allocateUniqueUsername(base: string, used: Set<string>): string {
+  let candidate = base.toLowerCase();
+  if (!used.has(candidate)) {
+    used.add(candidate);
+    return candidate;
+  }
+  let n = 2;
+  while (used.has(`${candidate}-${n}`)) {
+    n += 1;
+  }
+  const unique = `${candidate}-${n}`;
+  used.add(unique);
+  return unique;
+}
+
 export async function generateBulkConstituencyAccounts(): Promise<
   GeneratedCredentialRow[]
 > {
-  const constRows = await dbQuery<{ id: string; name: string }>(
-    "SELECT id, name FROM constituencies ORDER BY name ASC",
-  );
-  const existingRows = await dbQuery(
-    "SELECT * FROM org_accounts WHERE role = ?",
-    ["constituency"],
-  );
+  const [constRows, existingRows, usedUsernames] = await Promise.all([
+    dbQuery<{ id: string; name: string }>(
+      "SELECT id, name FROM constituencies ORDER BY name ASC",
+    ),
+    dbQuery("SELECT * FROM org_accounts WHERE role = ?", ["constituency"]),
+    getAllUsedUsernames(),
+  ]);
   const existingByConst = new Map<string, OrgAccountRecord>();
   for (const r of existingRows) {
     const mapped = mapOrgRow(r);
@@ -420,7 +442,9 @@ export async function generateBulkConstituencyAccounts(): Promise<
   for (const c of constRows) {
     const existing = existingByConst.get(c.id);
     const id = existing?.id || `acc-const-${c.id}`;
-    const username = existing?.username || `${toUsernameSlug(c.name)}.const`;
+    const username =
+      existing?.username ||
+      allocateUniqueUsername(`${toUsernameSlug(c.name)}.const`, usedUsernames);
     const plainPassword = generateReadablePassword("Const");
     const hash = hashPasswordScrypt(plainPassword);
 
@@ -457,27 +481,47 @@ export async function resetSingleOrgAccountPassword(
   constituencyId?: string,
   constituencyName?: string,
 ): Promise<GeneratedCredentialRow> {
-  const existing = await getOrgAccountById(accountId);
-  if (!existing && constituencyId && constituencyName) {
-    const username = `${toUsernameSlug(constituencyName)}.const`;
+  let existing = accountId.trim()
+    ? await getOrgAccountById(accountId.trim())
+    : null;
+
+  if (!existing && constituencyId?.trim()) {
+    const byConst = await dbQuery(
+      "SELECT * FROM org_accounts WHERE role = 'constituency' AND constituency_id = ? LIMIT 1",
+      [constituencyId.trim()],
+    );
+    if (byConst[0]) {
+      existing = mapOrgRow(byConst[0]);
+    }
+  }
+
+  if (!existing && constituencyId?.trim() && constituencyName?.trim()) {
+    const cleanConstId = constituencyId.trim();
+    const cleanConstName = constituencyName.trim();
+    const id = accountId.trim() || `acc-const-${cleanConstId}`;
+    const usedUsernames = await getAllUsedUsernames();
+    const username = allocateUniqueUsername(
+      `${toUsernameSlug(cleanConstName)}.const`,
+      usedUsernames,
+    );
     const plainPassword = generateReadablePassword("Const");
     const now = new Date().toISOString();
     await dbQuery(
-      "INSERT INTO org_accounts (id, role, username, password_hash, constituency_id, constituency_name, setup_completed, created_at) VALUES (?, 'constituency', ?, ?, ?, ?, 0, ?)",
+      "INSERT INTO org_accounts (id, role, username, password_hash, constituency_id, constituency_name, setup_completed, created_at) VALUES (?, 'constituency', ?, ?, ?, ?, 0, ?) ON CONFLICT(id) DO UPDATE SET username = excluded.username, password_hash = excluded.password_hash, constituency_name = excluded.constituency_name",
       [
-        accountId,
+        id,
         username,
         hashPasswordScrypt(plainPassword),
-        constituencyId,
-        constituencyName,
+        cleanConstId,
+        cleanConstName,
         now,
       ],
     );
     return {
-      accountId,
+      accountId: id,
       role: "constituency",
-      constituencyId,
-      constituencyName,
+      constituencyId: cleanConstId,
+      constituencyName: cleanConstName,
       username,
       password: plainPassword,
     };
@@ -525,10 +569,13 @@ export async function generateBulkLocalBodyAccounts(
     );
   }
 
-  const existingRows = await dbQuery(
-    "SELECT * FROM org_accounts WHERE role = 'localbody' AND constituency_id = ?",
-    [constituencyId],
-  );
+  const [existingRows, usedUsernames] = await Promise.all([
+    dbQuery(
+      "SELECT * FROM org_accounts WHERE role = 'localbody' AND constituency_id = ?",
+      [constituencyId],
+    ),
+    getAllUsedUsernames(),
+  ]);
   const existingByPan = new Map<string, OrgAccountRecord>();
   for (const r of existingRows) {
     const mapped = mapOrgRow(r);
@@ -545,7 +592,10 @@ export async function generateBulkLocalBodyAccounts(
     const suffix = p.kind === "Municipality" ? "mun" : "gp";
     const username =
       existing?.username ||
-      `${toUsernameSlug(p.name)}.${toUsernameSlug(p.constituency_name).slice(0, 4)}.${suffix}`;
+      allocateUniqueUsername(
+        `${toUsernameSlug(p.name)}.${toUsernameSlug(p.constituency_name).slice(0, 4)}.${suffix}`,
+        usedUsernames,
+      );
     const plainPassword = generateReadablePassword("Unit");
     const hash = hashPasswordScrypt(plainPassword);
 
