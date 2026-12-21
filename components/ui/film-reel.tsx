@@ -20,6 +20,7 @@ export type FilmReelProps = {
   bend?: number;
   /** Called with the item's index when a frame is clicked (or chosen from the keyboard). */
   onSelect?: (index: number) => void;
+  showCaption?: boolean;
   className?: string;
 };
 
@@ -107,6 +108,7 @@ export function FilmReel({
   drift = 20,
   bend = 1,
   onSelect,
+  showCaption = true,
   className = "",
 }: FilmReelProps) {
   const band = useRef<HTMLDivElement>(null);
@@ -685,7 +687,7 @@ export function FilmReel({
 
       {/* One caption, for the frame in the middle or under the cursor, well clear of the film's wave. It rises
           in once the roll has arrived, and each line rolls up into place when the frame changes. */}
-      <div
+      {showCaption && <div
         aria-live="polite"
         className={`relative mt-[clamp(3.5rem,9svh,6rem)] flex flex-col items-center px-5 text-center transition-[opacity,translate] duration-1000 ease-[cubic-bezier(0.22,1,0.36,1)] ${ready ? "translate-y-0 opacity-100 delay-[900ms]" : "translate-y-4 opacity-0"}`}
       >
@@ -712,7 +714,7 @@ export function FilmReel({
             {now.caption}
           </Roll>
         )}
-      </div>
+      </div>}
       <style>{`
         @keyframes film-roll { from { transform: translateY(105%); } to { transform: none; } }
         @media (prefers-reduced-motion: reduce) { .film-roll { animation: none !important; } }

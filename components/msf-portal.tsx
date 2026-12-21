@@ -112,10 +112,6 @@ export function MsfPortal({
     return conferenceImages.map((image) => ({
       src: image.photoSrc,
       alt: image.photoAlt,
-      title: image.unitName,
-      caption: [image.panchayath, image.constituency, image.date]
-        .filter(Boolean)
-        .join(" · "),
     }));
   }, [initialCms?.unitConferenceArchiveImages]);
   const igStageRef = React.useRef<HTMLDivElement | null>(null);
@@ -1439,6 +1435,7 @@ export function MsfPortal({
           label="msf MALAPPURAM"
           bend={1}
           drift={20}
+          showCaption={!initialCms?.unitConferenceArchiveImages?.length}
         />
       </section>
 

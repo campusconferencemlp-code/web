@@ -80,10 +80,6 @@ export interface AuditLogEntry {
 
 export interface UnitConferenceArchiveImage {
   id: string;
-  unitName: string;
-  constituency: string;
-  panchayath?: string;
-  date: string;
   photoSrc: string;
   photoAlt: string;
 }
@@ -770,30 +766,34 @@ export async function getHomePageData(): Promise<
     conferences: UnitConferenceItem[],
   ): UnitConferenceArchiveImage[] => {
     const images = conferences
-      .filter(
-        (conference) =>
-          isUnitConferenceApproved(conference) &&
-          Boolean(
-            conference.inaugurationPhotoSrc ||
-              (conference.photoSrc &&
-                conference.photoSrc !== "/images/unit-conference.jpg" &&
-                conference.photoSrc !== conference.audiencePhotoSrc),
-          ),
-      )
-      .map((conference) => {
-        const photoSrc =
-          conference.inaugurationPhotoSrc || conference.photoSrc;
-        return {
-          id: conference.id,
-          unitName: conference.unitName,
-          constituency: conference.constituency,
-          panchayath: conference.panchayath,
-          date: conference.date,
-          photoSrc,
-          photoAlt:
-            conference.photoAlt ||
-            `${conference.unitName} inauguration, ${conference.constituency}`,
-        };
+      .filter(isUnitConferenceApproved)
+      .flatMap((conference) => {
+        const inaugurationPhoto =
+          conference.inaugurationPhotoSrc ||
+          (conference.photoSrc &&
+          conference.photoSrc !== "/images/unit-conference.jpg" &&
+          conference.photoSrc !== conference.audiencePhotoSrc
+            ? conference.photoSrc
+            : undefined);
+        const photos: UnitConferenceArchiveImage[] = [];
+        if (inaugurationPhoto) {
+          photos.push({
+            id: `${conference.id}-inauguration`,
+            photoSrc: inaugurationPhoto,
+            photoAlt: "Unit conference inauguration photograph",
+          });
+        }
+        if (
+          conference.audiencePhotoSrc &&
+          conference.audiencePhotoSrc !== inaugurationPhoto
+        ) {
+          photos.push({
+            id: `${conference.id}-audience`,
+            photoSrc: conference.audiencePhotoSrc,
+            photoAlt: "Unit conference audience photograph",
+          });
+        }
+        return photos;
       })
       .sort((a, b) => a.id.localeCompare(b.id));
 
