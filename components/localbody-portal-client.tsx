@@ -41,6 +41,7 @@ import { downloadCsvFile, slugifyFilename } from "@/lib/csv-export";
 import { ReportUnitConferenceDialog } from "@/components/report-unit-conference-dialog";
 import { UnitConferenceDetailDialog } from "@/components/unit-conference-detail-dialog";
 import { OrgCircularsSection } from "@/components/org-circulars-section";
+import { PortalLoginShell } from "@/components/portal-login-shell";
 import { OrgScheduleUnitSection } from "@/components/org-schedule-unit-section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -274,106 +275,98 @@ export function LocalBodyPortalClient() {
   // Sign-In Screen
   if (!snapshot) {
     return (
-      <div className="min-h-screen bg-[#f8fafc] text-[#111827]">
-        <main className="mx-auto max-w-md px-5 py-16">
-          <Card className="gap-5 rounded-3xl border-slate-200 bg-white p-7 shadow-none">
-            <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#056037]/10 text-[#056037]">
-                <Lock className="h-5 w-5" />
-              </div>
-              <div>
-                <Badge className="bg-emerald-50 font-mono text-[10px] font-bold uppercase tracking-wider text-[#056037] hover:bg-emerald-50">
-                  Local Body Portal
-                </Badge>
-                <h1 className="mt-1 font-display text-2xl font-extrabold">
-                  Panchayath / Municipal Sign In
-                </h1>
-              </div>
-            </div>
+      <PortalLoginShell
+        portalKey="localbody"
+        badge="Local Body Portal"
+        title="Panchayath / Municipal Sign In"
+        subtitle="Sign in with the Panchayath or Municipality username and password issued by your Constituency Committee."
+      >
+        <div className="mb-5">
+          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#056037]">
+            Panchayath &amp; Municipality
+          </p>
+          <h2 className="mt-1 font-display text-xl font-extrabold text-[#111827]">
+            Sign in to your portal
+          </h2>
+        </div>
 
-            {wrongRole && (
-              <div className="space-y-2 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900">
-                <p>{wrongRole}</p>
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="outline"
-                  onClick={handleLogout}
-                  className="rounded-full bg-white"
-                >
-                  <LogOut className="h-3 w-3" />
-                  <span>Sign Out Current Session</span>
-                </Button>
-              </div>
-            )}
+        {wrongRole && (
+          <div className="mb-4 space-y-2 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900">
+            <p>{wrongRole}</p>
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              onClick={handleLogout}
+              className="rounded-full bg-white"
+            >
+              <LogOut className="h-3 w-3" />
+              <span>Sign Out Current Session</span>
+            </Button>
+          </div>
+        )}
 
-            <p className="text-xs leading-relaxed text-slate-600">
-              Sign in with the Panchayath or Municipality username and password issued by your Constituency Committee.
-            </p>
+        {loginError && (
+          <div className="mb-4 rounded-2xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800">
+            {loginError}
+          </div>
+        )}
 
-            {loginError && (
-              <div className="rounded-2xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800">
-                {loginError}
-              </div>
-            )}
+        <form onSubmit={handleLogin} className="space-y-4">
+          <div>
+            <Label className="mb-1.5 block text-xs font-semibold text-slate-700">
+              Local Body Username
+            </Label>
+            <Input
+              type="text"
+              required
+              autoComplete="username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="e.g. anakkayam-mal"
+              className="h-auto rounded-xl border-slate-300 px-3.5 py-2.5 font-mono text-sm"
+            />
+          </div>
 
-            <form onSubmit={handleLogin} className="space-y-4">
-              <div>
-                <Label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                  Local Body Username
-                </Label>
-                <Input
-                  type="text"
-                  required
-                  autoComplete="username"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  placeholder="e.g. anakkayam-mal"
-                  className="h-auto rounded-xl border-slate-300 px-3.5 py-2.5 font-mono text-sm"
-                />
-              </div>
-
-              <div>
-                <Label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                  Password
-                </Label>
-                <div className="relative">
-                  <Input
-                    type={showPassword ? "text" : "password"}
-                    required
-                    autoComplete="current-password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Enter portal password"
-                    className="h-auto rounded-xl border-slate-300 px-3.5 py-2.5 pr-10 text-sm"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((v) => !v)}
-                    className="absolute top-1/2 right-3 -translate-y-1/2 text-slate-400 hover:text-slate-700"
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                  >
-                    {showPassword ? (
-                      <EyeOff className="h-4 w-4" />
-                    ) : (
-                      <Eye className="h-4 w-4" />
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              <Button
-                type="submit"
-                loading={loggingIn}
-                disabled={loggingIn}
-                className="h-auto w-full rounded-full bg-[#056037] py-3 text-sm font-bold text-white hover:bg-[#044d2c]"
+          <div>
+            <Label className="mb-1.5 block text-xs font-semibold text-slate-700">
+              Password
+            </Label>
+            <div className="relative">
+              <Input
+                type={showPassword ? "text" : "password"}
+                required
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter portal password"
+                className="h-auto rounded-xl border-slate-300 px-3.5 py-2.5 pr-10 text-sm"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                className="absolute top-1/2 right-3 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                aria-label={showPassword ? "Hide password" : "Show password"}
               >
-                {loggingIn ? "Signing In..." : "Sign In to Local Body Portal"}
-              </Button>
-            </form>
-          </Card>
-        </main>
-      </div>
+                {showPassword ? (
+                  <EyeOff className="h-4 w-4" />
+                ) : (
+                  <Eye className="h-4 w-4" />
+                )}
+              </button>
+            </div>
+          </div>
+
+          <Button
+            type="submit"
+            loading={loggingIn}
+            disabled={loggingIn}
+            className="h-auto w-full rounded-full bg-[#056037] py-3 text-sm font-bold text-white hover:bg-[#044d2c]"
+          >
+            {loggingIn ? "Signing In..." : "Sign In to Local Body Portal"}
+          </Button>
+        </form>
+      </PortalLoginShell>
     );
   }
 
@@ -434,7 +427,7 @@ export function LocalBodyPortalClient() {
         {!account.setupCompleted ? (
           <Card className="gap-6 rounded-3xl border-slate-200 bg-white p-6 shadow-none sm:p-8">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
-              <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   type="button"
                   size="sm"

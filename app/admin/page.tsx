@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { PortalLoginShell } from "@/components/portal-login-shell";
 import Link from "next/link";
 import {
   Activity,
@@ -1527,117 +1528,113 @@ export default function AdminDashboardPage() {
   // Secure Sign-In Screen
   if (!authenticated) {
     return (
-      <div className="min-h-dvh bg-[#f8fafc] text-[#0f172a]">
-        <main className="mx-auto max-w-md px-5 py-16 sm:py-24">
-          <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-7 shadow-lg sm:p-9">
-            <div className="flex items-center gap-3">
-              <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[#056037] text-white">
-                <Lock className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <div>
-                <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#056037]">
-                  msf Malappuram CMS
-                </p>
-                <h1 className="font-display text-2xl font-extrabold">
-                  Administrator Sign In
-                </h1>
-              </div>
-            </div>
+      <PortalLoginShell
+        portalKey="admin"
+        badge="District CMS"
+        title="Administrator Sign In"
+        subtitle="Manage district events, committees, campaigns, gallery archives, and constituency logins."
+      >
+        <div className="mb-5">
+          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#056037]">
+            msf Malappuram CMS
+          </p>
+          <h2 className="mt-1 font-display text-xl font-extrabold text-[#111827]">
+            Sign in to your account
+          </h2>
+        </div>
 
-            {isDefaultCreds && (
-              <Card className="mt-5 gap-1 rounded-2xl border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 shadow-none">
-                <p className="font-bold">Local Development Credentials</p>
-                <p className="font-mono text-[11px]">
-                  Email: admin@msfmalappuram.org
-                  <br />
-                  Pass: MsfAdmin@2026
-                </p>
-                <p className="text-[11px] opacity-85">
-                  Configure <code>MSF_ADMIN_PASSWORD</code> and{" "}
-                  <code>AUTH_SECRET</code> in <code>.env.local</code> for production.
-                </p>
-              </Card>
-            )}
-
-            {loginError && (
-              <Card
-                role="alert"
-                className="mt-4 gap-0 rounded-2xl border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-800 shadow-none"
-              >
-                {loginError}
-              </Card>
-            )}
-
-            <form onSubmit={handleLogin} className="mt-6 space-y-4">
-              <div>
-                <Label
-                  htmlFor="admin-login-email"
-                  className="text-xs font-bold text-slate-700"
-                >
-                  Admin Email
-                </Label>
-                <Input
-                  id="admin-login-email"
-                  type="email"
-                  required
-                  autoComplete="username"
-                  value={loginEmail}
-                  onChange={(e) => setLoginEmail(e.target.value)}
-                  className="mt-1.5 h-auto rounded-xl border-slate-300 px-3.5 py-2.5 text-sm focus-visible:border-[#056037]"
-                />
-              </div>
-
-              <div>
-                <Label
-                  htmlFor="admin-login-pass"
-                  className="text-xs font-bold text-slate-700"
-                >
-                  Password
-                </Label>
-                <div className="relative mt-1.5">
-                  <Input
-                    id="admin-login-pass"
-                    type={showPassword ? "text" : "password"}
-                    required
-                    autoFocus
-                    autoComplete="current-password"
-                    value={loginPassword}
-                    onChange={(e) => setLoginPassword(e.target.value)}
-                    placeholder="Enter administrator password"
-                    className="h-auto rounded-xl border-slate-300 py-2.5 pr-10 pl-3.5 text-sm focus-visible:border-[#056037]"
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    onClick={() => setShowPassword((s) => !s)}
-                    aria-label={
-                      showPassword ? "Hide password" : "Show password"
-                    }
-                    className="absolute top-1/2 right-2 -translate-y-1/2 text-slate-400 hover:bg-transparent hover:text-slate-700"
-                  >
-                    {showPassword ? (
-                      <EyeOff className="h-4 w-4" aria-hidden="true" />
-                    ) : (
-                      <Eye className="h-4 w-4" aria-hidden="true" />
-                    )}
-                  </Button>
-                </div>
-              </div>
-
-              <Button
-                type="submit"
-                loading={loggingIn}
-                disabled={loggingIn}
-                className="h-auto w-full rounded-full bg-[#056037] px-6 py-3 text-sm font-bold text-white hover:bg-[#0a7f4b]"
-              >
-                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                <span>{loggingIn ? "Signing in..." : "Sign In to Dashboard"}</span>
-              </Button>
-            </form>
+        {isDefaultCreds && (
+          <Card className="mb-5 gap-1 rounded-2xl border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 shadow-none">
+            <p className="font-bold">Local Development Credentials</p>
+            <p className="font-mono text-[11px]">
+              Email: admin@msfmalappuram.org
+              <br />
+              Pass: MsfAdmin@2026
+            </p>
+            <p className="text-[11px] opacity-85">
+              Configure <code>MSF_ADMIN_PASSWORD</code> and{" "}
+              <code>AUTH_SECRET</code> in <code>.env.local</code> for production.
+            </p>
           </Card>
-        </main>
-      </div>
+        )}
+
+        {loginError && (
+          <Card
+            role="alert"
+            className="mb-4 gap-0 rounded-2xl border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-800 shadow-none"
+          >
+            {loginError}
+          </Card>
+        )}
+
+        <form onSubmit={handleLogin} className="space-y-4">
+          <div>
+            <Label
+              htmlFor="admin-login-email"
+              className="text-xs font-bold text-slate-700"
+            >
+              Admin Email
+            </Label>
+            <Input
+              id="admin-login-email"
+              type="email"
+              required
+              autoComplete="username"
+              value={loginEmail}
+              onChange={(e) => setLoginEmail(e.target.value)}
+              className="mt-1.5 h-auto rounded-xl border-slate-300 px-3.5 py-2.5 text-sm focus-visible:border-[#056037]"
+            />
+          </div>
+
+          <div>
+            <Label
+              htmlFor="admin-login-pass"
+              className="text-xs font-bold text-slate-700"
+            >
+              Password
+            </Label>
+            <div className="relative mt-1.5">
+              <Input
+                id="admin-login-pass"
+                type={showPassword ? "text" : "password"}
+                required
+                autoFocus
+                autoComplete="current-password"
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                placeholder="Enter administrator password"
+                className="h-auto rounded-xl border-slate-300 py-2.5 pr-10 pl-3.5 text-sm focus-visible:border-[#056037]"
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                onClick={() => setShowPassword((s) => !s)}
+                aria-label={
+                  showPassword ? "Hide password" : "Show password"
+                }
+                className="absolute top-1/2 right-2 -translate-y-1/2 text-slate-400 hover:bg-transparent hover:text-slate-700"
+              >
+                {showPassword ? (
+                  <EyeOff className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="h-4 w-4" aria-hidden="true" />
+                )}
+              </Button>
+            </div>
+          </div>
+
+          <Button
+            type="submit"
+            loading={loggingIn}
+            disabled={loggingIn}
+            className="h-auto w-full rounded-full bg-[#056037] px-6 py-3 text-sm font-bold text-white hover:bg-[#0a7f4b]"
+          >
+            <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+            <span>{loggingIn ? "Signing in..." : "Sign In to Dashboard"}</span>
+          </Button>
+        </form>
+      </PortalLoginShell>
     );
   }
 
