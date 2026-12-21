@@ -493,71 +493,136 @@ export const SAMPLE_PREVIEW_CONFERENCE: UnitConferenceItem = {
 import type { SchedulePosterLayoutConfig } from "@/data/msf-data";
 
 export const DEFAULT_SCHEDULE_POSTER_LAYOUT: SchedulePosterLayoutConfig = {
-  unitName: {
-    xPct: 50,
-    yPct: 38,
-    fontSize: 44,
-    color: "#ffffff",
-    fontFamily: "Anek Malayalam",
-    align: "center",
-  },
-  date: {
-    xPct: 50,
-    yPct: 52,
-    fontSize: 28,
-    color: "#fde047",
-    fontFamily: "Anek Malayalam",
-    align: "center",
-  },
-  time: {
-    xPct: 50,
-    yPct: 58,
-    fontSize: 24,
-    color: "#ffffff",
-    fontFamily: "Anek Malayalam",
-    align: "center",
-  },
-  venue: {
-    xPct: 50,
-    yPct: 65,
-    fontSize: 26,
-    color: "#ffffff",
-    fontFamily: "Anek Malayalam",
-    align: "center",
-  },
-  panchayath: {
-    xPct: 50,
-    yPct: 73,
-    fontSize: 22,
-    color: "#e2e8f0",
-    fontFamily: "Anek Malayalam",
-    align: "center",
-  },
-  constituency: {
-    xPct: 50,
-    yPct: 79,
-    fontSize: 20,
-    color: "#cbd5e1",
-    fontFamily: "Anek Malayalam",
-    align: "center",
-  },
+  fields: [
+    {
+      id: "unitName",
+      label: "Unit Name",
+      x: 50,
+      y: 38,
+      fontSize: 52,
+      lineHeight: 1.2,
+      fontFamily: "anek-malayalam",
+      fontWeight: "700",
+      color: "#ffffff",
+      align: "center",
+      visible: true,
+    },
+    {
+      id: "panchayath",
+      label: "Municipality / Panchayath",
+      x: 50,
+      y: 46,
+      fontSize: 28,
+      lineHeight: 1.25,
+      fontFamily: "anek-malayalam",
+      fontWeight: "600",
+      color: "#fde047",
+      align: "center",
+      visible: true,
+    },
+    {
+      id: "constituency",
+      label: "Constituency",
+      x: 50,
+      y: 52,
+      fontSize: 24,
+      lineHeight: 1.25,
+      fontFamily: "anek-malayalam",
+      fontWeight: "500",
+      color: "#e2e8f0",
+      align: "center",
+      visible: true,
+    },
+    {
+      id: "date",
+      label: "Date",
+      x: 50,
+      y: 62,
+      fontSize: 34,
+      lineHeight: 1.2,
+      fontFamily: "anek-malayalam",
+      fontWeight: "700",
+      color: "#ffd41c",
+      align: "center",
+      visible: true,
+    },
+    {
+      id: "time",
+      label: "Time",
+      x: 50,
+      y: 68,
+      fontSize: 28,
+      lineHeight: 1.2,
+      fontFamily: "anek-malayalam",
+      fontWeight: "600",
+      color: "#ffffff",
+      align: "center",
+      visible: true,
+    },
+    {
+      id: "venue",
+      label: "Venue",
+      x: 50,
+      y: 75,
+      fontSize: 28,
+      lineHeight: 1.25,
+      fontFamily: "anek-malayalam",
+      fontWeight: "500",
+      color: "#f8fafc",
+      align: "center",
+      visible: true,
+    },
+  ],
 };
 
-export function mergeSchedulePosterLayout(
+export function resolveSchedulePosterLayout(
   raw?: Partial<SchedulePosterLayoutConfig> | null,
 ): SchedulePosterLayoutConfig {
+  const byId = new Map(
+    (Array.isArray(raw?.fields) ? raw.fields : []).map((f) => [f.id, f]),
+  );
   return {
-    unitName: { ...DEFAULT_SCHEDULE_POSTER_LAYOUT.unitName, ...(raw?.unitName ?? {}) },
-    date: { ...DEFAULT_SCHEDULE_POSTER_LAYOUT.date, ...(raw?.date ?? {}) },
-    time: { ...DEFAULT_SCHEDULE_POSTER_LAYOUT.time, ...(raw?.time ?? {}) },
-    venue: { ...DEFAULT_SCHEDULE_POSTER_LAYOUT.venue, ...(raw?.venue ?? {}) },
-    panchayath: {
-      ...DEFAULT_SCHEDULE_POSTER_LAYOUT.panchayath,
-      ...(raw?.panchayath ?? {}),
-    },
-    constituency: {
-      ...DEFAULT_SCHEDULE_POSTER_LAYOUT.constituency,
-      ...(raw?.constituency ?? {}),
-    },
+    fields: DEFAULT_SCHEDULE_POSTER_LAYOUT.fields.map((def) => {
+      const override = byId.get(def.id);
+      return override ? { ...def, ...override } : { ...def };
+    }),
   };
+}
+
+export const SAMPLE_SCHEDULE_POSTER_PREVIEW = {
+  unitName: "Kaliyala Unit Conference",
+  panchayath: "Valanchery Municipality",
+  constituency: "Kottakkal Constituency",
+  date: "23 Dec 2026",
+  time: "05:00 PM",
+  venue: "IUML Office Kaliyala",
+};
+
+export function resolveSchedulePosterFieldText(
+  fieldId: string,
+  input: {
+    unitName: string;
+    date: string;
+    time?: string;
+    venue: string;
+    panchayath?: string;
+    constituency?: string;
+  },
+): string {
+  switch (fieldId) {
+    case "unitName":
+      return input.unitName || "";
+    case "panchayath":
+      return input.panchayath || "";
+    case "constituency":
+      return input.constituency || "";
+    case "date":
+      return input.date || "";
+    case "time":
+      return input.time || "";
+    case "venue":
+      return input.venue || "";
+    default:
+      return "";
+  }
 }

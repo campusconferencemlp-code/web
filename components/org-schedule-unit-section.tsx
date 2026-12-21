@@ -13,7 +13,10 @@ import type {
   UnitTemplateSettings,
   UpcomingScheduleItem,
 } from "@/data/msf-data";
-import { downloadSchedulePosterPng } from "@/lib/unit-document-generator";
+import {
+  downloadSchedulePosterPng,
+  renderSchedulePosterDataUrl,
+} from "@/lib/unit-document-generator";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -64,6 +67,7 @@ export function OrgScheduleUnitSection({
     venue: string;
     locationLink?: string;
     description?: string;
+    posterDataUrl?: string;
   }) => Promise<boolean>;
   onDeleteScheduledUnit: (id: string, title: string) => Promise<void>;
 }) {
@@ -78,6 +82,7 @@ export function OrgScheduleUnitSection({
   const [venue, setVenue] = React.useState("");
   const [locationLink, setLocationLink] = React.useState("");
   const [description, setDescription] = React.useState("");
+  const downloadOnSaveRef = React.useRef(false);
 
   React.useEffect(() => {
     if (fixedPanchayathName) {
@@ -93,17 +98,46 @@ export function OrgScheduleUnitSection({
     if (!unitName.trim() || !cleanPanchayath || !rawDate.trim() || !venue.trim()) {
       return;
     }
+    const readableDate = formatIsoToReadable(rawDate.trim());
+    const cleanTime = time.trim() || undefined;
+    const posterInput = {
+      unitName: unitName.trim(),
+      date: readableDate,
+      time: cleanTime,
+      venue: venue.trim(),
+      panchayath: cleanPanchayath,
+      constituency: scopeTitle,
+    };
+    const posterDataUrl =
+      (await renderSchedulePosterDataUrl(posterInput, unitTemplates)) ||
+      undefined;
+    const shouldDownload = downloadOnSaveRef.current;
+    downloadOnSaveRef.current = false;
+
     const ok = await onScheduleUnit({
       unitName: unitName.trim(),
       wardNo: wardNo.trim() || undefined,
       panchayath: cleanPanchayath,
-      date: formatIsoToReadable(rawDate.trim()),
-      time: time.trim() || undefined,
+      date: readableDate,
+      time: cleanTime,
       venue: venue.trim(),
       locationLink: locationLink.trim() || undefined,
       description: description.trim() || undefined,
+      posterDataUrl,
     });
     if (ok) {
+      if (shouldDownload && posterDataUrl) {
+        const a = document.createElement("a");
+        a.href = posterDataUrl;
+        const safeName = posterInput.unitName
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-+|-+$/g, "");
+        a.download = `${safeName || "unit-conference"}-schedule-poster.png`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      }
       setUnitName("");
       setWardNo("");
       setRawDate("");
@@ -188,13 +222,12 @@ export function OrgScheduleUnitSection({
                 )}
               </div>
 
-              <div className="flex shrink-0 items-center gap-1">
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
                 <Button
                   type="button"
-                  variant="ghost"
-                  size="icon-xs"
+                  variant="outline"
+                  size="sm"
                   aria-label={`Download poster for ${item.title}`}
-                  title="Download Unit Conference Poster"
                   onClick={() =>
                     void downloadSchedulePosterPng(
                       {
@@ -208,20 +241,22 @@ export function OrgScheduleUnitSection({
                       unitTemplates,
                     )
                   }
-                  className="shrink-0 rounded-full text-slate-500 hover:bg-emerald-50 hover:text-[#056037]"
+                  className="h-8 rounded-full border-[#056037]/30 bg-emerald-50 px-3 text-xs font-semibold text-[#056037] hover:bg-emerald-100"
                 >
                   <Download className="h-3.5 w-3.5" />
+                  <span>Poster</span>
                 </Button>
                 <Button
                   type="button"
-                  variant="ghost"
-                  size="icon-xs"
+                  variant="outline"
+                  size="sm"
                   disabled={saving}
                   aria-label={`Remove scheduled unit ${item.title}`}
                   onClick={() => onDeleteScheduledUnit(item.id, item.title)}
-                  className="shrink-0 rounded-full text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                  className="h-8 rounded-full border-rose-200 bg-rose-50 px-3 text-xs font-semibold text-rose-600 hover:bg-rose-100"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
+                  <span>Delete</span>
                 </Button>
               </div>
             </div>
@@ -363,7 +398,7 @@ export function OrgScheduleUnitSection({
               />
             </div>
 
-            <div className="flex justify-end gap-2 pt-1">
+            <div className="flex flex-wrap justify-end gap-2 pt-1">
               <Button
                 type="button"
                 variant="outline"
@@ -374,8 +409,24 @@ export function OrgScheduleUnitSection({
               </Button>
               <Button
                 type="submit"
+                variant="outline"
                 loading={saving}
                 disabled={saving}
+                onClick={() => {
+                  downloadOnSaveRef.current = true;
+                }}
+                className="rounded-full border-[#056037]/30 bg-emerald-50 px-4 text-xs font-bold text-[#056037] hover:bg-emerald-100"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>{saving ? "Publishing..." : "Publish & Download Poster"}</span>
+              </Button>
+              <Button
+                type="submit"
+                loading={saving}
+                disabled={saving}
+                onClick={() => {
+                  downloadOnSaveRef.current = false;
+                }}
                 className="rounded-full bg-[#056037] px-5 text-xs font-bold text-white hover:bg-[#0a7f4b]"
               >
                 {saving ? "Scheduling..." : "Publish Schedule"}

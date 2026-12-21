@@ -526,6 +526,9 @@ export default function AdminDashboardPage() {
   const [certTplDataUrl, setCertTplDataUrl] = React.useState<
     string | undefined
   >();
+  const [schedulePosterTplDataUrl, setSchedulePosterTplDataUrl] = React.useState<
+    string | undefined
+  >();
   const [unitTemplatesSaving, setUnitTemplatesSaving] = React.useState(false);
 
   // Constituency Portal Accounts & Units state
@@ -1500,13 +1503,15 @@ export default function AdminDashboardPage() {
         ...unitTemplatesForm,
         posterTemplateDataUrl: posterTplDataUrl,
         certificateTemplateDataUrl: certTplDataUrl,
+        schedulePosterTemplateDataUrl: schedulePosterTplDataUrl,
       },
       undefined,
-      "Saved Committee Poster & Affiliation Certificate templates.",
+      "Saved Committee Poster, Certificate & Schedule Poster templates.",
     );
     if (ok) {
       setPosterTplDataUrl(undefined);
       setCertTplDataUrl(undefined);
+      setSchedulePosterTplDataUrl(undefined);
     }
     } finally {
       setUnitTemplatesSaving(false);
@@ -6980,9 +6985,11 @@ export default function AdminDashboardPage() {
                   value={unitTemplatesForm}
                   posterPreviewDataUrl={posterTplDataUrl}
                   certificatePreviewDataUrl={certTplDataUrl}
+                  schedulePosterPreviewDataUrl={schedulePosterTplDataUrl}
                   onChange={setUnitTemplatesForm}
                   onPosterUpload={setPosterTplDataUrl}
                   onCertificateUpload={setCertTplDataUrl}
+                  onSchedulePosterUpload={setSchedulePosterTplDataUrl}
                   onSubmit={handleSaveUnitTemplates}
                 />
               </div>

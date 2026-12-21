@@ -619,10 +619,13 @@ export async function POST(request: Request) {
         const d = body.data as UnitTemplateSettings & {
           posterTemplateDataUrl?: string;
           certificateTemplateDataUrl?: string;
+          schedulePosterTemplateDataUrl?: string;
         };
         const templates: UnitTemplateSettings = {
           posterTemplateSrc: d.posterTemplateSrc?.trim() || undefined,
           certificateTemplateSrc: d.certificateTemplateSrc?.trim() || undefined,
+          schedulePosterTemplateSrc:
+            d.schedulePosterTemplateSrc?.trim() || undefined,
           districtPresidentName:
             String(d.districtPresidentName || "District President").trim(),
           districtSecretaryName:
@@ -635,6 +638,7 @@ export async function POST(request: Request) {
             String(d.certificateAccentColor || "#056037").trim(),
           posterLayout: d.posterLayout || undefined,
           certificateLayout: d.certificateLayout || undefined,
+          schedulePosterLayout: d.schedulePosterLayout || undefined,
         };
         if (d.posterTemplateDataUrl) {
           templates.posterTemplateSrc = await saveCmsImageUpload(
@@ -648,6 +652,13 @@ export async function POST(request: Request) {
             "templates",
             "cert-tpl",
             d.certificateTemplateDataUrl,
+          );
+        }
+        if (d.schedulePosterTemplateDataUrl) {
+          templates.schedulePosterTemplateSrc = await saveCmsImageUpload(
+            "templates",
+            "schedule-poster-tpl",
+            d.schedulePosterTemplateDataUrl,
           );
         }
         await updateUnitTemplates(templates);

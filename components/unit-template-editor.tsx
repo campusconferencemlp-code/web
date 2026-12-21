@@ -19,6 +19,7 @@ import {
 import type {
   CertificateLayoutConfig,
   PosterLayoutConfig,
+  SchedulePosterLayoutConfig,
   TemplateFontKey,
   TemplateImageBoxConfig,
   TemplateTextFieldConfig,
@@ -26,17 +27,22 @@ import type {
 } from "@/data/msf-data";
 import {
   downloadAffiliationCertificate,
+  downloadSchedulePosterPng,
   downloadUnitCommitteePoster,
 } from "@/lib/unit-document-generator";
 import {
   DEFAULT_CERTIFICATE_LAYOUT,
   DEFAULT_POSTER_LAYOUT,
+  DEFAULT_SCHEDULE_POSTER_LAYOUT,
   getTemplateFontCss,
   getUnitQrPayload,
   resolveCertificateLayout,
   resolveFieldSampleOrLiveText,
   resolvePosterLayout,
+  resolveSchedulePosterFieldText,
+  resolveSchedulePosterLayout,
   SAMPLE_PREVIEW_CONFERENCE,
+  SAMPLE_SCHEDULE_POSTER_PREVIEW,
   TEMPLATE_FONT_OPTIONS,
 } from "@/lib/unit-template-defaults";
 import { filesToUploadQueue } from "@/components/bulk-image-dropzone";
@@ -46,16 +52,18 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-type Mode = "poster" | "certificate";
+type Mode = "poster" | "certificate" | "schedulePoster";
 type ImageSlotKey = "presidentPhoto" | "secretaryPhoto" | "treasurerPhoto" | "qrBox";
 
 interface UnitTemplateEditorProps {
   value: UnitTemplateSettings;
   posterPreviewDataUrl?: string;
   certificatePreviewDataUrl?: string;
+  schedulePosterPreviewDataUrl?: string;
   onChange: (next: UnitTemplateSettings) => void;
   onPosterUpload: (dataUrl: string) => void;
   onCertificateUpload: (dataUrl: string) => void;
+  onSchedulePosterUpload: (dataUrl: string) => void;
   onSubmit: (e: React.FormEvent) => void;
   saving?: boolean;
 }
@@ -152,9 +160,11 @@ export function UnitTemplateEditor({
   value,
   posterPreviewDataUrl,
   certificatePreviewDataUrl,
+  schedulePosterPreviewDataUrl,
   onChange,
   onPosterUpload,
   onCertificateUpload,
+  onSchedulePosterUpload,
   onSubmit,
   saving = false,
 }: UnitTemplateEditorProps) {
@@ -189,6 +199,10 @@ export function UnitTemplateEditor({
     () => resolveCertificateLayout(value.certificateLayout),
     [value.certificateLayout],
   );
+  const schedulePosterLayout = React.useMemo(
+    () => resolveSchedulePosterLayout(value.schedulePosterLayout),
+    [value.schedulePosterLayout],
+  );
 
   // Maintain responsive preview stage scale accurately
   React.useEffect(() => {
@@ -212,25 +226,30 @@ export function UnitTemplateEditor({
       .catch(() => {});
   }, []);
 
-  // Switch active selection sensibly when toggling Poster <-> Certificate
+  // Switch active selection sensibly when toggling tabs
   React.useEffect(() => {
     if (mode === "poster") {
       setSelectedKind("image");
       setSelectedId("presidentPhoto");
-    } else {
+    } else if (mode === "certificate") {
       setSelectedKind("image");
       setSelectedId("qrBox");
+    } else {
+      setSelectedKind("text");
+      setSelectedId("unitName");
     }
   }, [mode]);
 
-  const exportW = mode === "poster" ? 1200 : 1600;
-  const exportH = mode === "poster" ? 1500 : 1131;
+  const exportW = mode === "certificate" ? 1600 : 1200;
+  const exportH = mode === "certificate" ? 1131 : 1500;
   const scaleFactor = stageWidth / exportW;
 
   const activeBgSrc =
     mode === "poster"
       ? posterPreviewDataUrl || value.posterTemplateSrc
-      : certificatePreviewDataUrl || value.certificateTemplateSrc;
+      : mode === "certificate"
+        ? certificatePreviewDataUrl || value.certificateTemplateSrc
+        : schedulePosterPreviewDataUrl || value.schedulePosterTemplateSrc;
 
   const updatePosterLayout = (updater: (prev: PosterLayoutConfig) => PosterLayoutConfig) => {
     onChange({
@@ -248,6 +267,15 @@ export function UnitTemplateEditor({
     });
   };
 
+  const updateSchedulePosterLayout = (
+    updater: (prev: SchedulePosterLayoutConfig) => SchedulePosterLayoutConfig,
+  ) => {
+    onChange({
+      ...value,
+      schedulePosterLayout: updater(schedulePosterLayout),
+    });
+  };
+
   const imageSlots: Array<{ key: ImageSlotKey; box: TemplateImageBoxConfig }> =
     mode === "poster"
       ? [
@@ -255,10 +283,16 @@ export function UnitTemplateEditor({
           { key: "secretaryPhoto", box: posterLayout.secretaryPhoto },
           { key: "treasurerPhoto", box: posterLayout.treasurerPhoto },
         ]
-      : [{ key: "qrBox", box: certificateLayout.qrBox }];
+      : mode === "certificate"
+        ? [{ key: "qrBox", box: certificateLayout.qrBox }]
+        : [];
 
   const textFields: TemplateTextFieldConfig[] =
-    mode === "poster" ? posterLayout.fields : certificateLayout.fields;
+    mode === "poster"
+      ? posterLayout.fields
+      : mode === "certificate"
+        ? certificateLayout.fields
+        : schedulePosterLayout.fields;
 
   const activeImageSlot =
     selectedKind === "image"
@@ -297,8 +331,15 @@ export function UnitTemplateEditor({
           f.id === fieldId ? { ...f, ...patch } : f,
         ),
       }));
-    } else {
+    } else if (mode === "certificate") {
       updateCertificateLayout((prev) => ({
+        ...prev,
+        fields: prev.fields.map((f) =>
+          f.id === fieldId ? { ...f, ...patch } : f,
+        ),
+      }));
+    } else {
+      updateSchedulePosterLayout((prev) => ({
         ...prev,
         fields: prev.fields.map((f) =>
           f.id === fieldId ? { ...f, ...patch } : f,
@@ -362,6 +403,8 @@ export function UnitTemplateEditor({
     posterTemplateSrc: posterPreviewDataUrl || value.posterTemplateSrc,
     certificateTemplateSrc:
       certificatePreviewDataUrl || value.certificateTemplateSrc,
+    schedulePosterTemplateSrc:
+      schedulePosterPreviewDataUrl || value.schedulePosterTemplateSrc,
   };
 
   const activeFontMeta = activeTextField
@@ -426,6 +469,20 @@ export function UnitTemplateEditor({
                 <QrCode className="h-3.5 w-3.5" />
                 <span>Affiliation Certificate (A4)</span>
               </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={mode === "schedulePoster" ? "default" : "ghost"}
+                onClick={() => setMode("schedulePoster")}
+                className={
+                  mode === "schedulePoster"
+                    ? "rounded-xl bg-[#056037] text-xs font-bold text-white"
+                    : "rounded-xl text-xs font-semibold text-slate-600"
+                }
+              >
+                <FileImage className="h-3.5 w-3.5" />
+                <span>Schedule Poster (4:5)</span>
+              </Button>
             </div>
 
             <Button
@@ -443,7 +500,7 @@ export function UnitTemplateEditor({
       </div>
 
       {!isEditing ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
             <div className="flex h-20 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white">
               {previewSettings.posterTemplateSrc ? (
@@ -497,6 +554,33 @@ export function UnitTemplateEditor({
               </p>
             </div>
           </div>
+
+          <div className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+            <div className="flex h-20 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white">
+              {previewSettings.schedulePosterTemplateSrc ? (
+                <img
+                  src={previewSettings.schedulePosterTemplateSrc}
+                  alt="Schedule Poster template"
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <FileImage className="h-6 w-6 text-[#056037]" />
+              )}
+            </div>
+            <div className="min-w-0 space-y-1">
+              <Badge className="bg-[#e8f4ee] px-2 py-0.5 font-mono text-[10px] font-bold text-[#056037] hover:bg-[#e8f4ee]">
+                Schedule Poster (4:5)
+              </Badge>
+              <p className="truncate font-display text-sm font-bold text-[#111827]">
+                {previewSettings.schedulePosterTemplateSrc
+                  ? "Custom Template Active"
+                  : "Default Emerald Layout"}
+              </p>
+              <p className="font-mono text-[11px] text-slate-500">
+                {schedulePosterLayout.fields.filter((f) => f.visible).length} active text fields · Schedule Banner
+              </p>
+            </div>
+          </div>
         </div>
       ) : (
       <form
@@ -518,8 +602,8 @@ export function UnitTemplateEditor({
                   <Upload className="h-3.5 w-3.5" />
                   <span>
                     {activeBgSrc
-                      ? `Change ${mode === "poster" ? "Poster" : "Certificate"} Image`
-                      : `Upload ${mode === "poster" ? "Poster" : "Certificate"} Template`}
+                      ? `Change ${mode === "poster" ? "Poster" : mode === "certificate" ? "Certificate" : "Schedule Poster"} Image`
+                      : `Upload ${mode === "poster" ? "Poster" : mode === "certificate" ? "Certificate" : "Schedule Poster"} Template`}
                   </span>
                 </label>
                 <input
@@ -567,7 +651,8 @@ export function UnitTemplateEditor({
                         });
                       }
                       if (mode === "poster") onPosterUpload(url);
-                      else onCertificateUpload(url);
+                      else if (mode === "certificate") onCertificateUpload(url);
+                      else onSchedulePosterUpload(url);
                     } catch {
                       setUploadError(
                         "Could not read selected image. Please choose a valid PNG, JPG, or WebP file.",
@@ -587,11 +672,18 @@ export function UnitTemplateEditor({
                         ...value,
                         posterLayout: structuredClone(DEFAULT_POSTER_LAYOUT),
                       });
-                    } else {
+                    } else if (mode === "certificate") {
                       onChange({
                         ...value,
                         certificateLayout: structuredClone(
                           DEFAULT_CERTIFICATE_LAYOUT,
+                        ),
+                      });
+                    } else {
+                      onChange({
+                        ...value,
+                        schedulePosterLayout: structuredClone(
+                          DEFAULT_SCHEDULE_POSTER_LAYOUT,
                         ),
                       });
                     }
@@ -643,7 +735,9 @@ export function UnitTemplateEditor({
                     <span className="rounded-full bg-[#056037]/10 px-3 py-1 font-mono text-[10px] font-bold uppercase text-[#056037]">
                       {mode === "poster"
                         ? "Default msf Emerald Poster Frame (4:5)"
-                        : "Default msf Affiliation Certificate Frame (A4)"}
+                        : mode === "certificate"
+                          ? "Default msf Affiliation Certificate Frame (A4)"
+                          : "Default msf Schedule Poster Frame (4:5)"}
                     </span>
                     <p className="font-mono text-[10px] text-slate-400">
                       Upload custom background image or customize placeholder layout directly
@@ -740,11 +834,17 @@ export function UnitTemplateEditor({
                   if (!field.visible) return null;
                   const active =
                     selectedKind === "text" && selectedId === field.id;
-                  const text = resolveFieldSampleOrLiveText(
-                    field.id,
-                    SAMPLE_PREVIEW_CONFERENCE,
-                    previewSettings,
-                  );
+                  const text =
+                    mode === "schedulePoster"
+                      ? resolveSchedulePosterFieldText(
+                          field.id,
+                          SAMPLE_SCHEDULE_POSTER_PREVIEW,
+                        )
+                      : resolveFieldSampleOrLiveText(
+                          field.id,
+                          SAMPLE_PREVIEW_CONFERENCE,
+                          previewSettings,
+                        );
                   const scaledFontSize = Math.max(
                     8,
                     field.fontSize * scaleFactor,
@@ -1322,9 +1422,14 @@ export function UnitTemplateEditor({
                           SAMPLE_PREVIEW_CONFERENCE,
                           previewSettings,
                         );
-                      } else {
+                      } else if (mode === "certificate") {
                         await downloadAffiliationCertificate(
                           SAMPLE_PREVIEW_CONFERENCE,
+                          previewSettings,
+                        );
+                      } else {
+                        await downloadSchedulePosterPng(
+                          SAMPLE_SCHEDULE_POSTER_PREVIEW,
                           previewSettings,
                         );
                       }
@@ -1338,7 +1443,7 @@ export function UnitTemplateEditor({
                   <span>
                     {testingDownload
                       ? "Rendering PNG..."
-                      : `Test ${mode === "poster" ? "Poster" : "Certificate"} PNG`}
+                      : `Test ${mode === "poster" ? "Poster" : mode === "certificate" ? "Certificate" : "Schedule Poster"} PNG`}
                   </span>
                 </Button>
 

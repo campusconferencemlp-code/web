@@ -4,6 +4,7 @@ import { getOrgSession } from "@/lib/auth";
 import {
   deleteUpcomingEvent,
   getCmsSnapshot,
+  saveCmsImageUpload,
   upsertUpcomingEvent,
   writeAuditLog,
 } from "@/lib/cms-db";
@@ -264,14 +265,26 @@ export async function POST(request: Request) {
           );
         }
 
+        const itemId = `upunit-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
+        const rawPosterDataUrl =
+          typeof body.data?.posterDataUrl === "string" &&
+          body.data.posterDataUrl.startsWith("data:image/")
+            ? body.data.posterDataUrl
+            : undefined;
+        let posterSrc: string | undefined;
+        if (rawPosterDataUrl) {
+          posterSrc = await saveCmsImageUpload("events", itemId, rawPosterDataUrl);
+        }
+
         const item: UpcomingScheduleItem = {
-          id: `upunit-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
+          id: itemId,
           kind: "unit",
           title,
           date,
           time,
           venue,
           locationLink,
+          posterSrc,
           constituency: account.constituencyName,
           panchayath,
           wardNo,

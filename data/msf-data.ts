@@ -277,54 +277,7 @@ export interface CertificateLayoutConfig {
 }
 
 export interface SchedulePosterLayoutConfig {
-  unitName: {
-    xPct: number;
-    yPct: number;
-    fontSize: number;
-    color: string;
-    fontFamily: string;
-    align: "left" | "center" | "right";
-  };
-  date: {
-    xPct: number;
-    yPct: number;
-    fontSize: number;
-    color: string;
-    fontFamily: string;
-    align: "left" | "center" | "right";
-  };
-  time: {
-    xPct: number;
-    yPct: number;
-    fontSize: number;
-    color: string;
-    fontFamily: string;
-    align: "left" | "center" | "right";
-  };
-  venue: {
-    xPct: number;
-    yPct: number;
-    fontSize: number;
-    color: string;
-    fontFamily: string;
-    align: "left" | "center" | "right";
-  };
-  panchayath: {
-    xPct: number;
-    yPct: number;
-    fontSize: number;
-    color: string;
-    fontFamily: string;
-    align: "left" | "center" | "right";
-  };
-  constituency: {
-    xPct: number;
-    yPct: number;
-    fontSize: number;
-    color: string;
-    fontFamily: string;
-    align: "left" | "center" | "right";
-  };
+  fields: TemplateTextFieldConfig[];
 }
 
 export interface UnitTemplateSettings {

@@ -622,7 +622,11 @@ export async function bulkDownloadUnitAssetsZip(
   );
 }
 
-import { mergeSchedulePosterLayout } from "@/lib/unit-template-defaults";
+import {
+  getTemplateFontCss,
+  resolveSchedulePosterFieldText,
+  resolveSchedulePosterLayout,
+} from "@/lib/unit-template-defaults";
 
 export interface SchedulePosterInput {
   unitName: string;
@@ -633,15 +637,15 @@ export interface SchedulePosterInput {
   constituency?: string;
 }
 
-export async function downloadSchedulePosterPng(
+export async function renderSchedulePosterDataUrl(
   input: SchedulePosterInput,
   templates?: UnitTemplateSettings,
-): Promise<void> {
-  const layout = mergeSchedulePosterLayout(templates?.schedulePosterLayout);
+): Promise<string | null> {
+  const layout = resolveSchedulePosterLayout(templates?.schedulePosterLayout);
   const templateSrc = templates?.schedulePosterTemplateSrc?.trim();
 
-  let width = 1080;
-  let height = 1350;
+  let width = 1200;
+  let height = 1500;
   let bgImg: HTMLImageElement | null = null;
 
   if (templateSrc) {
@@ -662,7 +666,7 @@ export async function downloadSchedulePosterPng(
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext("2d");
-  if (!ctx) return;
+  if (!ctx) return null;
 
   if (bgImg) {
     ctx.drawImage(bgImg, 0, 0, width, height);
@@ -674,31 +678,35 @@ export async function downloadSchedulePosterPng(
     ctx.fillRect(0, 0, width, height);
   }
 
-  const fields: Array<{
-    key: keyof typeof layout;
-    text: string;
-  }> = [
-    { key: "unitName", text: input.unitName || "" },
-    { key: "date", text: input.date || "" },
-    { key: "time", text: input.time || "" },
-    { key: "venue", text: input.venue || "" },
-    { key: "panchayath", text: input.panchayath || "" },
-    { key: "constituency", text: input.constituency || "" },
-  ];
+  if (typeof document !== "undefined" && document.fonts?.ready) {
+    await document.fonts.ready.catch(() => {});
+  }
 
-  for (const { key, text } of fields) {
-    if (!text.trim()) continue;
-    const cfg = layout[key];
+  const scale = width / 1200;
+  for (const field of layout.fields) {
+    if (!field.visible) continue;
+    const text = resolveSchedulePosterFieldText(field.id, input).trim();
+    if (!text) continue;
     ctx.save();
-    ctx.font = `700 ${cfg.fontSize}px "${cfg.fontFamily || "Anek Malayalam"}", sans-serif`;
-    ctx.fillStyle = cfg.color || "#ffffff";
-    ctx.textAlign = cfg.align || "center";
+    const weight = field.fontFamily === "vaaka" ? "400" : field.fontWeight || "700";
+    const pxSize = Math.round((field.fontSize || 32) * scale);
+    ctx.font = `${weight} ${pxSize}px ${getTemplateFontCss(field.fontFamily)}`;
+    ctx.fillStyle = field.color || "#ffffff";
+    ctx.textAlign = field.align || "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(text, (cfg.xPct / 100) * width, (cfg.yPct / 100) * height);
+    ctx.fillText(text, (field.x / 100) * width, (field.y / 100) * height, width * 0.86);
     ctx.restore();
   }
 
-  const url = canvas.toDataURL("image/png");
+  return canvas.toDataURL("image/png");
+}
+
+export async function downloadSchedulePosterPng(
+  input: SchedulePosterInput,
+  templates?: UnitTemplateSettings,
+): Promise<void> {
+  const url = await renderSchedulePosterDataUrl(input, templates);
+  if (!url) return;
   const a = document.createElement("a");
   a.href = url;
   const safeName = (input.unitName || "unit-conference")
