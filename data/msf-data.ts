@@ -151,6 +151,7 @@ export interface GalleryFolder {
   id: string;
   name: string;
   eventId?: string;
+  eventIds?: string[];
   description?: string;
   location?: string;
   date?: string;

@@ -114,7 +114,8 @@ export function EventsClient({
                 const shortAttendance =
                   ev.attendance.split(/\s+/)[0] || ev.attendance;
                 const eventFolders = galleryFolders.filter(
-                  (folder) => folder.eventId === ev.id,
+                  (folder) =>
+                    folder.eventIds?.includes(ev.id) || folder.eventId === ev.id,
                 );
                 return (
                   <Card
@@ -235,7 +236,8 @@ export function EventsClient({
               <div className="space-y-8">
                 {visibleEvents.map((ev) => {
                   const eventFolders = galleryFolders.filter(
-                    (folder) => folder.eventId === ev.id,
+                    (folder) =>
+                      folder.eventIds?.includes(ev.id) || folder.eventId === ev.id,
                   );
                   return (
                   <Card
@@ -461,7 +463,11 @@ export function EventsClient({
                 )}
 
                 {galleryFolders
-                  .filter((folder) => folder.eventId === selectedEvent.id)
+                  .filter(
+                    (folder) =>
+                      folder.eventIds?.includes(selectedEvent.id) ||
+                      folder.eventId === selectedEvent.id,
+                  )
                   .map((folder) => (
                     <Button
                       key={folder.id}

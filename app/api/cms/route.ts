@@ -379,10 +379,19 @@ export async function POST(request: Request) {
             .replace(/[^a-z0-9]+/g, "-")
             .replace(/^-+|-+$/g, "")
             .slice(0, 36)}-${Date.now().toString().slice(-4)}`;
+        const rawEventIds = Array.isArray(d.eventIds)
+          ? d.eventIds
+          : d.eventId
+            ? [d.eventId]
+            : [];
+        const eventIds = Array.from(
+          new Set(rawEventIds.map((v) => String(v || "").trim()).filter(Boolean)),
+        );
         const folder: GalleryFolder = {
           id,
           name,
-          eventId: d.eventId?.trim() || undefined,
+          eventId: eventIds[0] || undefined,
+          eventIds: eventIds.length > 0 ? eventIds : undefined,
           description: String(d.description || "").trim(),
           location: String(d.location || "Malappuram").trim(),
           date: String(d.date || "Dec 2026").trim(),

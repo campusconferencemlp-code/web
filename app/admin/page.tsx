@@ -148,12 +148,54 @@ const SUB_COMMITTEE_NAMES = [
   "IKRA",
 ] as const;
 
-function fileToDataUrl(file: File): Promise<string> {
+function readRawDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ""));
     reader.onerror = () => reject(new Error("Could not read file"));
     reader.readAsDataURL(file);
+  });
+}
+
+async function fileToDataUrl(file: File): Promise<string> {
+  const raw = await readRawDataUrl(file);
+  const maxBytes = 3.5 * 1024 * 1024;
+  if (!file.type.startsWith("image/") || file.size <= maxBytes) {
+    return raw;
+  }
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const maxDim = 1920;
+      let { width, height } = img;
+      if (width > maxDim || height > maxDim) {
+        const scale = Math.min(maxDim / width, maxDim / height);
+        width = Math.round(width * scale);
+        height = Math.round(height * scale);
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        resolve(raw);
+        return;
+      }
+      ctx.drawImage(img, 0, 0, width, height);
+
+      for (const quality of [0.85, 0.75, 0.65, 0.55, 0.45]) {
+        const compressed = canvas.toDataURL("image/jpeg", quality);
+        const approxBytes = Math.ceil((compressed.length * 3) / 4);
+        if (approxBytes <= 3.8 * 1024 * 1024) {
+          resolve(compressed);
+          return;
+        }
+      }
+      resolve(canvas.toDataURL("image/jpeg", 0.4));
+    };
+    img.onerror = () => resolve(raw);
+    img.src = raw;
   });
 }
 
@@ -337,6 +379,7 @@ export default function AdminDashboardPage() {
     "Malappuram District Secretariat",
   );
   const [evPhotoData, setEvPhotoData] = React.useState<string | undefined>();
+  const [evImageSrc, setEvImageSrc] = React.useState("");
   const [eventSaving, setEventSaving] = React.useState(false);
 
   // Upcoming Events scheduler state (DC Admin)
@@ -402,7 +445,7 @@ export default function AdminDashboardPage() {
   const [folderLocation, setFolderLocation] = React.useState("Malappuram");
   const [folderDate, setFolderDate] = React.useState("Dec 2026");
   const [folderDesc, setFolderDesc] = React.useState("");
-  const [folderEventId, setFolderEventId] = React.useState("");
+  const [folderEventIds, setFolderEventIds] = React.useState<string[]>([]);
   const [folderSaving, setFolderSaving] = React.useState(false);
   const [editingFolderId, setEditingFolderId] = React.useState<string | null>(null);
   const [selectedFolderId, setSelectedFolderId] = React.useState("");
@@ -1027,6 +1070,7 @@ export default function AdminDashboardPage() {
         venue: evVenue,
         attendance: evAttendance,
         subtitle: evSubtitle,
+        imageSrc: evImageSrc || undefined,
         report: {
           overview: evOverview || evSubtitle,
           outcomes: outcomes.length ? outcomes : ["District unit resolution passed"],
@@ -1043,6 +1087,7 @@ export default function AdminDashboardPage() {
       setEvOverview("");
       setEvOutcomes("");
       setEvPhotoData(undefined);
+      setEvImageSrc("");
     }
     } finally {
       setEventSaving(false);
@@ -1293,7 +1338,8 @@ export default function AdminDashboardPage() {
       {
         id: editingFolderId ?? undefined,
         name: folderName,
-        eventId: folderEventId || undefined,
+        eventId: folderEventIds[0] || undefined,
+        eventIds: folderEventIds,
         location: folderLocation,
         date: folderDate,
         description: folderDesc,
@@ -1316,7 +1362,7 @@ export default function AdminDashboardPage() {
       setEditingFolderId(null);
       setFolderName("");
       setFolderDesc("");
-      setFolderEventId("");
+      setFolderEventIds([]);
       setFolderLocation("Malappuram");
       setFolderDate("Dec 2026");
     }
@@ -1332,7 +1378,13 @@ export default function AdminDashboardPage() {
     setFolderLocation(folder.location || "Malappuram");
     setFolderDate(folder.date || "Dec 2026");
     setFolderDesc(folder.description || "");
-    setFolderEventId(folder.eventId || "");
+    setFolderEventIds(
+      folder.eventIds?.length
+        ? folder.eventIds
+        : folder.eventId
+          ? [folder.eventId]
+          : [],
+    );
     setSelectedGalleryIds([]);
   };
 
@@ -4410,18 +4462,29 @@ export default function AdminDashboardPage() {
                   </div>
 
                   <form onSubmit={handleSaveEvent} className="space-y-3.5">
-                    <div>
-                      <label
-                        htmlFor="ev-file"
-                        className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#161616] px-4 py-2 text-xs font-bold text-white"
-                      >
-                        <Upload className="h-3.5 w-3.5" />
-                        <span>
-                          {evPhotoData
-                            ? "Cover Photo Ready ✓"
-                            : "Upload Event Cover Photo"}
-                        </span>
-                      </label>
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <label
+                          htmlFor="ev-file"
+                          className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#161616] px-4 py-2 text-xs font-bold text-white"
+                        >
+                          <Upload className="h-3.5 w-3.5" />
+                          <span>
+                            {evPhotoData
+                              ? "Cover Photo Ready ✓"
+                              : evImageSrc
+                                ? "Change Cover Photo"
+                                : "Upload Event Cover Photo"}
+                          </span>
+                        </label>
+                        {(evPhotoData || evImageSrc) && (
+                          <img
+                            src={evPhotoData || evImageSrc}
+                            alt="Event cover preview"
+                            className="h-10 w-16 rounded-lg border border-slate-200 object-cover"
+                          />
+                        )}
+                      </div>
                       <input
                         id="ev-file"
                         type="file"
@@ -4618,6 +4681,8 @@ export default function AdminDashboardPage() {
                             setEvOverview(ev.report.overview);
                             setEvOutcomes(ev.report.outcomes.join("\n"));
                             setEvCoordinator(ev.report.coordinator);
+                            setEvImageSrc(ev.imageSrc || "");
+                            setEvPhotoData(undefined);
                           }}
                           className="h-auto rounded-full border-slate-300 px-3 py-1.5 text-xs font-semibold hover:bg-slate-100"
                         >
@@ -5238,19 +5303,55 @@ export default function AdminDashboardPage() {
                           placeholder="Short description (optional)"
                           className="h-auto rounded-xl border-slate-300 px-3.5 py-2 text-xs"
                         />
-                        <select
-                          value={folderEventId}
-                          onChange={(e) => setFolderEventId(e.target.value)}
-                          aria-label="Connect gallery folder to event (optional)"
-                          className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs"
-                        >
-                          <option value="">Connect to an event (Optional)</option>
-                          {cms.events.map((event) => (
-                            <option key={event.id} value={event.id}>
-                              {event.title}
-                            </option>
-                          ))}
-                        </select>
+                        <div className="rounded-xl border border-slate-300 bg-white p-2.5">
+                          <div className="mb-1.5 flex items-center justify-between">
+                            <span className="text-[11px] font-semibold text-slate-600">
+                              Connect to Events (Optional)
+                            </span>
+                            {folderEventIds.length > 0 && (
+                              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                                {folderEventIds.length} selected
+                              </span>
+                            )}
+                          </div>
+                          {cms.events.length === 0 ? (
+                            <p className="text-[11px] text-slate-400">
+                              No events available yet.
+                            </p>
+                          ) : (
+                            <div className="max-h-32 space-y-1 overflow-y-auto pr-1">
+                              {cms.events.map((event) => {
+                                const checked = folderEventIds.includes(event.id);
+                                return (
+                                  <label
+                                    key={event.id}
+                                    className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-xs text-slate-700 hover:bg-slate-50"
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={checked}
+                                      onChange={(e) => {
+                                        if (e.target.checked) {
+                                          setFolderEventIds((prev) =>
+                                            prev.includes(event.id)
+                                              ? prev
+                                              : [...prev, event.id],
+                                          );
+                                        } else {
+                                          setFolderEventIds((prev) =>
+                                            prev.filter((id) => id !== event.id),
+                                          );
+                                        }
+                                      }}
+                                      className="h-3.5 w-3.5 rounded border-slate-300 text-[#056037] focus:ring-[#056037]"
+                                    />
+                                    <span className="truncate">{event.title}</span>
+                                  </label>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
                         <div className="flex gap-2">
                           {editingFolderId && (
                             <Button
@@ -5262,7 +5363,7 @@ export default function AdminDashboardPage() {
                                 setFolderLocation("Malappuram");
                                 setFolderDate("Dec 2026");
                                 setFolderDesc("");
-                                setFolderEventId("");
+                                setFolderEventIds([]);
                               }}
                               className="h-auto flex-1 rounded-full px-4 py-2.5 text-xs font-bold"
                             >
