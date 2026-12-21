@@ -246,6 +246,16 @@ export function ConstituencyPortalClient() {
       "Constituency committee saved and synced to the public Committee page.",
     );
     if (res) {
+      const nextPanchayaths = res.snapshot?.panchayaths ?? [];
+      if (nextPanchayaths.length > 0) {
+        setLocalBodiesDraft(
+          nextPanchayaths.map((p: PanchayathRecord) => ({
+            name: p.name,
+            kind: p.kind,
+            targetUnits: p.targetUnits,
+          })),
+        );
+      }
       if (!res.snapshot?.account?.setupCompleted) {
         setSetupStep(2);
       } else {
