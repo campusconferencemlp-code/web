@@ -5,10 +5,15 @@ import {
   Calendar,
   CalendarPlus,
   Clock,
+  Download,
   MapPin,
   Trash2,
 } from "lucide-react";
-import type { UpcomingScheduleItem } from "@/data/msf-data";
+import type {
+  UnitTemplateSettings,
+  UpcomingScheduleItem,
+} from "@/data/msf-data";
+import { downloadSchedulePosterPng } from "@/lib/unit-document-generator";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -41,12 +46,14 @@ export function OrgScheduleUnitSection({
   saving,
   onScheduleUnit,
   onDeleteScheduledUnit,
+  unitTemplates,
 }: {
   role: "constituency" | "localbody";
   scopeTitle: string;
   fixedPanchayathName?: string;
   panchayathOptions?: string[];
   scheduledUnits: UpcomingScheduleItem[];
+  unitTemplates?: UnitTemplateSettings;
   saving?: boolean;
   onScheduleUnit: (payload: {
     unitName: string;
@@ -181,17 +188,42 @@ export function OrgScheduleUnitSection({
                 )}
               </div>
 
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                disabled={saving}
-                aria-label={`Remove scheduled unit ${item.title}`}
-                onClick={() => onDeleteScheduledUnit(item.id, item.title)}
-                className="shrink-0 rounded-full text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </Button>
+              <div className="flex shrink-0 items-center gap-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={`Download poster for ${item.title}`}
+                  title="Download Unit Conference Poster"
+                  onClick={() =>
+                    void downloadSchedulePosterPng(
+                      {
+                        unitName: item.title,
+                        date: item.date,
+                        time: item.time,
+                        venue: item.venue,
+                        panchayath: item.panchayath,
+                        constituency: item.constituency || scopeTitle,
+                      },
+                      unitTemplates,
+                    )
+                  }
+                  className="shrink-0 rounded-full text-slate-500 hover:bg-emerald-50 hover:text-[#056037]"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  disabled={saving}
+                  aria-label={`Remove scheduled unit ${item.title}`}
+                  onClick={() => onDeleteScheduledUnit(item.id, item.title)}
+                  className="shrink-0 rounded-full text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              </div>
             </div>
           ))}
         </div>

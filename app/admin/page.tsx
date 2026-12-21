@@ -1115,11 +1115,18 @@ export default function AdminDashboardPage() {
       setEvImageSrc("");
       setEvExtraPhotos([]);
       if (completingUpcomingId) {
-        await deleteCms(
-          "upcomingEvent",
-          completingUpcomingId,
-          evTitle || "Scheduled Event",
-        );
+        const delRes = await fetch("/api/cms", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            type: "upcomingEvent",
+            id: completingUpcomingId,
+          }),
+        });
+        if (delRes.ok) {
+          const delPayload = (await delRes.json()) as CmsSnapshot;
+          setCms(delPayload);
+        }
         setCompletingUpcomingId(null);
       }
     }

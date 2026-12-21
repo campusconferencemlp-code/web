@@ -926,6 +926,7 @@ export function LocalBodyPortalClient() {
                 {/* Schedule an Unit Conference (Published to Home Upcoming Events) */}
                 <OrgScheduleUnitSection
                   role="localbody"
+                  unitTemplates={snapshot.unitTemplates}
                   scopeTitle={account.panchayathName || account.constituencyName}
                   fixedPanchayathName={account.panchayathName || ""}
                   scheduledUnits={snapshot.scheduledUnits ?? []}

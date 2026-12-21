@@ -621,3 +621,92 @@ export async function bulkDownloadUnitAssetsZip(
     zipFileName.endsWith(".zip") ? zipFileName : `${zipFileName}.zip`,
   );
 }
+
+import { mergeSchedulePosterLayout } from "@/lib/unit-template-defaults";
+
+export interface SchedulePosterInput {
+  unitName: string;
+  date: string;
+  time?: string;
+  venue: string;
+  panchayath?: string;
+  constituency?: string;
+}
+
+export async function downloadSchedulePosterPng(
+  input: SchedulePosterInput,
+  templates?: UnitTemplateSettings,
+): Promise<void> {
+  const layout = mergeSchedulePosterLayout(templates?.schedulePosterLayout);
+  const templateSrc = templates?.schedulePosterTemplateSrc?.trim();
+
+  let width = 1080;
+  let height = 1350;
+  let bgImg: HTMLImageElement | null = null;
+
+  if (templateSrc) {
+    bgImg = await new Promise<HTMLImageElement | null>((resolve) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = templateSrc;
+    });
+    if (bgImg && bgImg.naturalWidth > 0 && bgImg.naturalHeight > 0) {
+      width = bgImg.naturalWidth;
+      height = bgImg.naturalHeight;
+    }
+  }
+
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+
+  if (bgImg) {
+    ctx.drawImage(bgImg, 0, 0, width, height);
+  } else {
+    const grad = ctx.createLinearGradient(0, 0, 0, height);
+    grad.addColorStop(0, "#056037");
+    grad.addColorStop(1, "#022c19");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+  }
+
+  const fields: Array<{
+    key: keyof typeof layout;
+    text: string;
+  }> = [
+    { key: "unitName", text: input.unitName || "" },
+    { key: "date", text: input.date || "" },
+    { key: "time", text: input.time || "" },
+    { key: "venue", text: input.venue || "" },
+    { key: "panchayath", text: input.panchayath || "" },
+    { key: "constituency", text: input.constituency || "" },
+  ];
+
+  for (const { key, text } of fields) {
+    if (!text.trim()) continue;
+    const cfg = layout[key];
+    ctx.save();
+    ctx.font = `700 ${cfg.fontSize}px "${cfg.fontFamily || "Anek Malayalam"}", sans-serif`;
+    ctx.fillStyle = cfg.color || "#ffffff";
+    ctx.textAlign = cfg.align || "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, (cfg.xPct / 100) * width, (cfg.yPct / 100) * height);
+    ctx.restore();
+  }
+
+  const url = canvas.toDataURL("image/png");
+  const a = document.createElement("a");
+  a.href = url;
+  const safeName = (input.unitName || "unit-conference")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  a.download = `${safeName || "unit-conference"}-schedule-poster.png`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}

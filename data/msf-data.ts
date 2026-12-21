@@ -276,15 +276,68 @@ export interface CertificateLayoutConfig {
   fields: TemplateTextFieldConfig[];
 }
 
+export interface SchedulePosterLayoutConfig {
+  unitName: {
+    xPct: number;
+    yPct: number;
+    fontSize: number;
+    color: string;
+    fontFamily: string;
+    align: "left" | "center" | "right";
+  };
+  date: {
+    xPct: number;
+    yPct: number;
+    fontSize: number;
+    color: string;
+    fontFamily: string;
+    align: "left" | "center" | "right";
+  };
+  time: {
+    xPct: number;
+    yPct: number;
+    fontSize: number;
+    color: string;
+    fontFamily: string;
+    align: "left" | "center" | "right";
+  };
+  venue: {
+    xPct: number;
+    yPct: number;
+    fontSize: number;
+    color: string;
+    fontFamily: string;
+    align: "left" | "center" | "right";
+  };
+  panchayath: {
+    xPct: number;
+    yPct: number;
+    fontSize: number;
+    color: string;
+    fontFamily: string;
+    align: "left" | "center" | "right";
+  };
+  constituency: {
+    xPct: number;
+    yPct: number;
+    fontSize: number;
+    color: string;
+    fontFamily: string;
+    align: "left" | "center" | "right";
+  };
+}
+
 export interface UnitTemplateSettings {
   posterTemplateSrc?: string;
   certificateTemplateSrc?: string;
+  schedulePosterTemplateSrc?: string;
   districtPresidentName?: string;
   districtSecretaryName?: string;
   posterAccentColor?: string;
   certificateAccentColor?: string;
   posterLayout?: PosterLayoutConfig;
   certificateLayout?: CertificateLayoutConfig;
+  schedulePosterLayout?: SchedulePosterLayoutConfig;
 }
 
 export type UnitReviewStatus = "pending" | "approved" | "rejected";

@@ -489,3 +489,75 @@ export const SAMPLE_PREVIEW_CONFERENCE: UnitConferenceItem = {
     jointSecretaries: [{ name: "Shakeer" }, { name: "Anfas" }, { name: "Hazoom" }],
   },
 };
+
+import type { SchedulePosterLayoutConfig } from "@/data/msf-data";
+
+export const DEFAULT_SCHEDULE_POSTER_LAYOUT: SchedulePosterLayoutConfig = {
+  unitName: {
+    xPct: 50,
+    yPct: 38,
+    fontSize: 44,
+    color: "#ffffff",
+    fontFamily: "Anek Malayalam",
+    align: "center",
+  },
+  date: {
+    xPct: 50,
+    yPct: 52,
+    fontSize: 28,
+    color: "#fde047",
+    fontFamily: "Anek Malayalam",
+    align: "center",
+  },
+  time: {
+    xPct: 50,
+    yPct: 58,
+    fontSize: 24,
+    color: "#ffffff",
+    fontFamily: "Anek Malayalam",
+    align: "center",
+  },
+  venue: {
+    xPct: 50,
+    yPct: 65,
+    fontSize: 26,
+    color: "#ffffff",
+    fontFamily: "Anek Malayalam",
+    align: "center",
+  },
+  panchayath: {
+    xPct: 50,
+    yPct: 73,
+    fontSize: 22,
+    color: "#e2e8f0",
+    fontFamily: "Anek Malayalam",
+    align: "center",
+  },
+  constituency: {
+    xPct: 50,
+    yPct: 79,
+    fontSize: 20,
+    color: "#cbd5e1",
+    fontFamily: "Anek Malayalam",
+    align: "center",
+  },
+};
+
+export function mergeSchedulePosterLayout(
+  raw?: Partial<SchedulePosterLayoutConfig> | null,
+): SchedulePosterLayoutConfig {
+  return {
+    unitName: { ...DEFAULT_SCHEDULE_POSTER_LAYOUT.unitName, ...(raw?.unitName ?? {}) },
+    date: { ...DEFAULT_SCHEDULE_POSTER_LAYOUT.date, ...(raw?.date ?? {}) },
+    time: { ...DEFAULT_SCHEDULE_POSTER_LAYOUT.time, ...(raw?.time ?? {}) },
+    venue: { ...DEFAULT_SCHEDULE_POSTER_LAYOUT.venue, ...(raw?.venue ?? {}) },
+    panchayath: {
+      ...DEFAULT_SCHEDULE_POSTER_LAYOUT.panchayath,
+      ...(raw?.panchayath ?? {}),
+    },
+    constituency: {
+      ...DEFAULT_SCHEDULE_POSTER_LAYOUT.constituency,
+      ...(raw?.constituency ?? {}),
+    },
+  };
+}

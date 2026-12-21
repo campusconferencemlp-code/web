@@ -1078,6 +1078,7 @@ export function ConstituencyPortalClient() {
                 {/* Schedule an Unit Conference (Published to Home Upcoming Events) */}
                 <OrgScheduleUnitSection
                   role="constituency"
+                  unitTemplates={snapshot.unitTemplates}
                   scopeTitle={`${account.constituencyName} Constituency`}
                   panchayathOptions={panchayaths.map((p) => p.name)}
                   scheduledUnits={snapshot.scheduledUnits ?? []}
