@@ -32,12 +32,7 @@ export function PortalLoginShell({
         {/* Left Brand Panel */}
         <div className="flex flex-col justify-between bg-[#056037] p-7 text-white sm:p-9 md:col-span-5">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#ffd41c]">
-              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{badge}</span>
-            </div>
-
-            <h1 className="mt-5 font-display text-2xl leading-tight font-extrabold tracking-tight sm:text-3xl">
+            <h1 className="font-display text-2xl leading-tight font-extrabold tracking-tight sm:text-3xl">
               {title}
             </h1>
             <p className="mt-2.5 text-xs leading-relaxed text-emerald-100/90 sm:text-sm">
