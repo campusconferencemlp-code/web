@@ -139,11 +139,50 @@ export async function POST(request: Request) {
       }
 
       case "event": {
-        const d = body.data as Partial<EventItem>;
+        const d = body.data as Partial<EventItem> & {
+          extraPhotos?: Array<{
+            id?: string;
+            src?: string;
+            alt?: string;
+            caption?: string;
+            dataUrl?: string;
+          }>;
+        };
         const id = d.id?.trim() || `ev-${Date.now()}`;
         let imageSrc = d.imageSrc || "/images/prog-seminar.jpg";
         if (body.photoDataUrl) {
           imageSrc = await saveCmsImageUpload("events", id, body.photoDataUrl);
+        }
+        const resolvedPhotos: EventItem["photos"] = [
+          {
+            id: `${id}-cover`,
+            src: imageSrc,
+            alt: String(d.title || "Event photo"),
+            caption: String(d.venue || "Malappuram"),
+          },
+        ];
+        if (Array.isArray(d.extraPhotos) && d.extraPhotos.length > 0) {
+          for (let i = 0; i < d.extraPhotos.length; i++) {
+            const p = d.extraPhotos[i];
+            let pSrc = p.src?.trim() || "";
+            if (p.dataUrl) {
+              pSrc = await saveCmsImageUpload("events", `${id}-extra-${i}`, p.dataUrl);
+            }
+            if (pSrc && pSrc !== imageSrc) {
+              resolvedPhotos.push({
+                id: p.id?.trim() || `${id}-photo-${i + 1}`,
+                src: pSrc,
+                alt: String(p.alt || d.title || "Event photo"),
+                caption: String(p.caption || d.venue || "Malappuram"),
+              });
+            }
+          }
+        } else if (Array.isArray(d.photos) && d.photos.length > 0) {
+          for (const p of d.photos) {
+            if (p.src && p.src !== imageSrc) {
+              resolvedPhotos.push(p);
+            }
+          }
         }
         const event: EventItem = {
           id,
@@ -167,17 +206,7 @@ export async function POST(request: Request) {
               d.report?.coordinator || "Malappuram District Secretariat",
             ),
           },
-          photos:
-            Array.isArray(d.photos) && d.photos.length > 0
-              ? d.photos
-              : [
-                  {
-                    id: `${id}-cover`,
-                    src: imageSrc,
-                    alt: String(d.title || "Event photo"),
-                    caption: String(d.venue || "Malappuram"),
-                  },
-                ],
+          photos: resolvedPhotos,
         };
         await upsertEvent(event);
         await writeAuditLog(session.email, "UPSERT", "events", event.title);

@@ -199,6 +199,21 @@ async function fileToDataUrl(file: File): Promise<string> {
   });
 }
 
+function isScheduledEventPassed(dateStr: string, timeStr?: string): boolean {
+  const rawDate = (dateStr || "").trim();
+  if (!rawDate) return false;
+  const combined = timeStr?.trim() ? `${rawDate} ${timeStr.trim()}` : `${rawDate} 23:59:59`;
+  const parsed = Date.parse(combined);
+  if (!Number.isNaN(parsed)) {
+    return parsed < Date.now();
+  }
+  const fallback = Date.parse(rawDate);
+  if (!Number.isNaN(fallback)) {
+    return fallback + 24 * 60 * 60 * 1000 < Date.now();
+  }
+  return false;
+}
+
 function toggleSelectionId(prev: string[], id: string): string[] {
   return prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id];
 }
@@ -380,6 +395,12 @@ export default function AdminDashboardPage() {
   );
   const [evPhotoData, setEvPhotoData] = React.useState<string | undefined>();
   const [evImageSrc, setEvImageSrc] = React.useState("");
+  const [evExtraPhotos, setEvExtraPhotos] = React.useState<
+    Array<{ id?: string; src: string; dataUrl?: string }>
+  >([]);
+  const [editingUpcomingId, setEditingUpcomingId] = React.useState<string | null>(
+    null,
+  );
   const [eventSaving, setEventSaving] = React.useState(false);
 
   // Upcoming Events scheduler state (DC Admin)
@@ -1071,6 +1092,7 @@ export default function AdminDashboardPage() {
         attendance: evAttendance,
         subtitle: evSubtitle,
         imageSrc: evImageSrc || undefined,
+        extraPhotos: evExtraPhotos,
         report: {
           overview: evOverview || evSubtitle,
           outcomes: outcomes.length ? outcomes : ["District unit resolution passed"],
@@ -1088,6 +1110,7 @@ export default function AdminDashboardPage() {
       setEvOutcomes("");
       setEvPhotoData(undefined);
       setEvImageSrc("");
+      setEvExtraPhotos([]);
     }
     } finally {
       setEventSaving(false);
@@ -1113,6 +1136,7 @@ export default function AdminDashboardPage() {
       const ok = await postCms(
         "upcomingEvent",
         {
+          id: editingUpcomingId ?? undefined,
           title: upEvTitle.trim(),
           date: readableDate,
           time: upEvTime.trim() || undefined,
@@ -4402,6 +4426,50 @@ export default function AdminDashboardPage() {
                               <p className="truncate font-mono text-[10px] text-slate-400">
                                 {item.organizerLabel}
                               </p>
+                              {item.kind !== "unit" &&
+                                isScheduledEventPassed(item.date, item.time) && (
+                                  <div className="flex flex-wrap items-center gap-1.5 pt-1.5">
+                                    <Button
+                                      type="button"
+                                      size="xs"
+                                      onClick={() => {
+                                        setEditingEventId(null);
+                                        setEvTitle(item.title);
+                                        setEvDate(item.date);
+                                        setEvVenue(item.venue);
+                                        setEvSubtitle(item.description || "");
+                                        setEvOverview(item.description || "");
+                                        setEvImageSrc(item.posterSrc || "");
+                                        setEvPhotoData(undefined);
+                                        setEvExtraPhotos([]);
+                                        document
+                                          .getElementById("create-event-card")
+                                          ?.scrollIntoView({ behavior: "smooth" });
+                                      }}
+                                      className="rounded-full bg-[#056037] text-[10.5px] font-bold text-white hover:bg-[#044d2b]"
+                                    >
+                                      Completed
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      size="xs"
+                                      variant="outline"
+                                      onClick={() => {
+                                        setEditingUpcomingId(item.id);
+                                        setUpEvTitle(item.title);
+                                        setUpEvDate(item.date);
+                                        setUpEvTime(item.time || "");
+                                        setUpEvVenue(item.venue);
+                                        setUpEvDesc(item.description || "");
+                                        setUpEvPosterData(undefined);
+                                        setScheduleEventOpen(true);
+                                      }}
+                                      className="rounded-full border-amber-300 bg-amber-50 text-[10.5px] font-bold text-amber-900 hover:bg-amber-100"
+                                    >
+                                      Rescheduled
+                                    </Button>
+                                  </div>
+                                )}
                             </div>
 
                             {item.posterSrc && (
@@ -4495,6 +4563,70 @@ export default function AdminDashboardPage() {
                         }}
                         className="sr-only"
                       />
+                    </div>
+
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <label
+                          htmlFor="ev-extra-files"
+                          className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          <span>Add Multiple Event Images</span>
+                        </label>
+                        {evExtraPhotos.length > 0 && (
+                          <span className="font-mono text-[11px] text-slate-500">
+                            {evExtraPhotos.length} image(s)
+                          </span>
+                        )}
+                      </div>
+                      <input
+                        id="ev-extra-files"
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        onChange={async (e) => {
+                          const files = Array.from(e.target.files ?? []);
+                          if (files.length === 0) return;
+                          const converted = await Promise.all(
+                            files.map(async (f) => {
+                              const dataUrl = await fileToDataUrl(f);
+                              return { src: dataUrl, dataUrl };
+                            }),
+                          );
+                          setEvExtraPhotos((prev) => [...prev, ...converted]);
+                          e.target.value = "";
+                        }}
+                        className="sr-only"
+                      />
+                      {evExtraPhotos.length > 0 && (
+                        <div className="flex flex-wrap gap-2">
+                          {evExtraPhotos.map((p, idx) => (
+                            <div
+                              key={`${p.id || "new"}-${idx}`}
+                              className="relative h-14 w-20 overflow-hidden rounded-lg border border-slate-200"
+                            >
+                              <img
+                                src={p.src}
+                                alt={`Event photo ${idx + 1}`}
+                                className="h-full w-full object-cover"
+                              />
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setEvExtraPhotos((prev) =>
+                                    prev.filter((_, i) => i !== idx),
+                                  )
+                                }
+                                aria-label="Remove event image"
+                                className="absolute top-0.5 right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-black/70 text-[10px] text-white hover:bg-black"
+                              >
+                                ×
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
 
                     <Input
@@ -4683,6 +4815,11 @@ export default function AdminDashboardPage() {
                             setEvCoordinator(ev.report.coordinator);
                             setEvImageSrc(ev.imageSrc || "");
                             setEvPhotoData(undefined);
+                            setEvExtraPhotos(
+                              (ev.photos ?? [])
+                                .filter((p) => p.src && p.src !== ev.imageSrc)
+                                .map((p) => ({ id: p.id, src: p.src })),
+                            );
                           }}
                           className="h-auto rounded-full border-slate-300 px-3 py-1.5 text-xs font-semibold hover:bg-slate-100"
                         >
@@ -5266,7 +5403,10 @@ export default function AdminDashboardPage() {
                 <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
                   {/* Left: Create Folder + Bulk Upload Inside Selected Folder */}
                   <div className="space-y-6 lg:col-span-5">
-                    <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-6 shadow-none">
+                    <Card
+                  id="create-event-card"
+                  className="gap-0 rounded-3xl border-slate-200 bg-white p-6 shadow-none"
+                >
                       <h2 className="inline-flex items-center gap-2 font-display text-xl font-bold">
                         <FolderPlus className="h-5 w-5 text-[#056037]" />
                         <span>{editingFolderId ? "Edit Gallery Folder / Event" : "1. Create Gallery Folder / Event"}</span>
@@ -5381,7 +5521,10 @@ export default function AdminDashboardPage() {
                       </form>
                     </Card>
 
-                    <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-6 shadow-none">
+                    <Card
+                  id="create-event-card"
+                  className="gap-0 rounded-3xl border-slate-200 bg-white p-6 shadow-none"
+                >
                       <h2 className="inline-flex items-center gap-2 font-display text-xl font-bold">
                         <FolderOpen className="h-5 w-5 text-[#1453d4]" />
                         <span>2. Upload Photos Inside Folder</span>
@@ -5477,7 +5620,10 @@ export default function AdminDashboardPage() {
 
                   {/* Right: Folder Cards & Organized Photos */}
                   <div className="space-y-6 lg:col-span-7">
-                    <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-6 shadow-none">
+                    <Card
+                  id="create-event-card"
+                  className="gap-0 rounded-3xl border-slate-200 bg-white p-6 shadow-none"
+                >
                       <h2 className="mb-4 font-display text-2xl font-bold">
                         Event Folders ({folders.length})
                       </h2>
@@ -5913,7 +6059,10 @@ export default function AdminDashboardPage() {
                 </Card>
 
                 {/* Panchayath & Unit Performance Monitor Table */}
-                <Card className="gap-0 rounded-3xl border-slate-200 bg-white p-6 shadow-none">
+                <Card
+                  id="create-event-card"
+                  className="gap-0 rounded-3xl border-slate-200 bg-white p-6 shadow-none"
+                >
                   <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
                     <div>
                       <h2 className="inline-flex items-center gap-2 font-display text-2xl font-bold">
