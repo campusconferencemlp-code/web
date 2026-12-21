@@ -18,7 +18,7 @@ export function SiteFooter() {
 
   return (
     <>
-      <footer className="bg-[#161616] text-white">
+      <footer id="site-footer" className="bg-[#161616] text-white">
         {/* Kerala Heritage Panorama seated flush on top of the dark footer box */}
         <div className="relative w-full bg-white">
           <img

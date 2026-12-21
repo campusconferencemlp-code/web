@@ -293,34 +293,6 @@ export function MemberProfileModal({
                 ) : null}
               </div>
 
-              {/* Unique QR Code Card */}
-              <Card className="items-center justify-center gap-0 rounded-2xl border-slate-200 bg-[#faf7ec] p-5 text-center shadow-none sm:col-span-5">
-                <div className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-widest text-slate-600">
-                  <QrCode className="h-3.5 w-3.5 text-[#056037]" aria-hidden="true" />
-                  <span>Unique Digital ID</span>
-                </div>
-
-                <Card className="mt-3 h-40 w-40 items-center justify-center gap-0 rounded-2xl border-slate-200 bg-white p-2.5 shadow-2xs">
-                  {qrUrl ? (
-                    <img
-                      src={qrUrl}
-                      alt={`Unique QR code for ${member.name}`}
-                      className="h-full w-full object-contain"
-                    />
-                  ) : (
-                    <span className="font-mono text-xs text-slate-400">
-                      Generating QR...
-                    </span>
-                  )}
-                </Card>
-
-                <p className="mt-3 font-mono text-xs font-bold tracking-wider text-[#141414]">
-                  {member.qrCodeId}
-                </p>
-                <p className="mt-1 text-[11px] leading-snug text-slate-600">
-                  Scan to save phone, email, blood group &amp; constituency contact
-                </p>
-              </Card>
             </div>
           </div>
         )}

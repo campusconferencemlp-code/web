@@ -338,10 +338,10 @@ export function CommitteeClient({
             {/* Postmark Stamp Overlay Seal */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute top-[46%] left-1/2 flex h-24 w-24 -translate-x-1/2 -translate-y-1/2 -rotate-12 items-center justify-center rounded-full border-[3px] border-dotted border-[#475569]/55 bg-[#faf7ec]/95 text-center text-[#334155] shadow-[0_4px_12px_rgba(15,23,42,0.22)] sm:h-28 sm:w-28"
+              className="pointer-events-none absolute top-[35%] left-1/2 flex h-20 w-20 -translate-x-1/2 -translate-y-1/2 -rotate-12 items-center justify-center rounded-full border-[3px] border-dotted border-blue-600/80 bg-transparent text-center text-blue-700 sm:top-[46%] sm:h-28 sm:w-28"
             >
-              <span className="absolute inset-[7px] rounded-full border border-dashed border-[#475569]/45" />
-              <span className="relative max-w-[72px] font-serif text-[8px] leading-[1.35] font-bold normal-case tracking-[0.12em] sm:max-w-[82px] sm:text-[9px]">
+              <span className="absolute inset-[6px] rounded-full border border-dashed border-blue-600/60 sm:inset-[7px]" />
+              <span className="relative max-w-[64px] font-serif text-[7.5px] leading-[1.3] font-bold normal-case tracking-[0.1em] sm:max-w-[82px] sm:text-[9px] sm:leading-[1.35] sm:tracking-[0.12em]">
                 msf<br />Malappuram<br />DC
               </span>
             </div>
@@ -590,7 +590,7 @@ export function CommitteeClient({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
                   {executiveMembers.map((member) => (
                     <StampCard
                       key={member.id}
@@ -599,24 +599,28 @@ export function CommitteeClient({
                     />
                   ))}
 
-                  <Card className="col-span-2 justify-between gap-0 rounded-2xl border-transparent bg-[#d92d20] p-6 text-white shadow-sm lg:col-span-3">
+                  <Card className="justify-between gap-0 rounded-2xl border-transparent bg-[#d92d20] p-4 text-white shadow-sm sm:p-5">
                     <div>
-                      <p className="font-serif text-[10px] font-bold tracking-[0.18em] text-white/80">
+                      <p className="font-serif text-[9px] font-bold tracking-[0.16em] text-white/80 sm:text-[10px]">
                         msf Malappuram Secretariat
                       </p>
-                      <h3 className="mt-2 font-display text-2xl leading-tight font-extrabold sm:text-3xl">
+                      <h3 className="mt-1.5 font-display text-lg leading-tight font-extrabold sm:mt-2 sm:text-xl">
                         Meet &amp; connect in person.
                       </h3>
-                      <p className="mt-1.5 text-xs text-white/85">
-                        Tap any stamp card to view full contact, blood group &amp; unique QR ID.
+                      <p className="mt-1 text-[11px] text-white/85 sm:text-xs">
+                        Tap any stamp card to view full contact &amp; blood group.
                       </p>
                     </div>
 
-                    <div className="mt-5 flex flex-wrap items-center gap-2.5">
+                    <div className="mt-4 flex flex-wrap items-center gap-2">
                       <Button
                         type="button"
-                        onClick={() => setJoinOpen(true)}
-                        className="h-auto rounded-full bg-white px-4 py-2 text-xs font-bold text-[#141414] hover:bg-white/90"
+                        onClick={() => {
+                          document
+                            .getElementById("site-footer")
+                            ?.scrollIntoView({ behavior: "smooth" });
+                        }}
+                        className="h-auto rounded-full bg-white px-3.5 py-1.5 text-[11px] font-bold text-[#141414] hover:bg-white/90 sm:px-4 sm:py-2 sm:text-xs"
                       >
                         <span>Register now</span>
                         <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -696,7 +700,7 @@ export function CommitteeClient({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
                   {constituencyMembers.map((member) => (
                     <StampCard
                       key={member.id}

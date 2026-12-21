@@ -401,6 +401,9 @@ export default function AdminDashboardPage() {
   const [editingUpcomingId, setEditingUpcomingId] = React.useState<string | null>(
     null,
   );
+  const [completingUpcomingId, setCompletingUpcomingId] = React.useState<
+    string | null
+  >(null);
   const [eventSaving, setEventSaving] = React.useState(false);
 
   // Upcoming Events scheduler state (DC Admin)
@@ -1111,6 +1114,14 @@ export default function AdminDashboardPage() {
       setEvPhotoData(undefined);
       setEvImageSrc("");
       setEvExtraPhotos([]);
+      if (completingUpcomingId) {
+        await deleteCms(
+          "upcomingEvent",
+          completingUpcomingId,
+          evTitle || "Scheduled Event",
+        );
+        setCompletingUpcomingId(null);
+      }
     }
     } finally {
       setEventSaving(false);
@@ -4434,6 +4445,7 @@ export default function AdminDashboardPage() {
                                       size="xs"
                                       onClick={() => {
                                         setEditingEventId(null);
+                                        setCompletingUpcomingId(item.id);
                                         setEvTitle(item.title);
                                         setEvDate(item.date);
                                         setEvVenue(item.venue);
