@@ -55,6 +55,7 @@ import {
   listAllOrgAccountsSummary,
   listAllUnitsWards,
   resetSingleOrgAccountPassword,
+  clearConstituencyData,
   type GeneratedCredentialRow,
 } from "@/lib/org-portal-db";
 
@@ -116,7 +117,8 @@ export async function POST(request: Request) {
         | "reviewUnitConference"
         | "unitTemplates"
         | "generateBulkConstituencyAccounts"
-        | "resetConstituencyPassword";
+        | "resetConstituencyPassword"
+        | "clearConstituencyData";
       data: Record<string, unknown>;
       photoDataUrl?: string;
     };
@@ -688,6 +690,44 @@ export async function POST(request: Request) {
           ...snapshot,
           orgAccounts,
           generatedCredentials: [cred],
+        });
+      }
+
+      case "clearConstituencyData": {
+        const d = body.data as {
+          constituencyId?: string;
+          constituencyName?: string;
+        };
+        const constituencyId = String(d.constituencyId || "").trim();
+        const constituencyName = String(d.constituencyName || "").trim();
+        if (!constituencyId || !constituencyName) {
+          return NextResponse.json(
+            { error: "constituencyId and constituencyName are required" },
+            { status: 400 },
+          );
+        }
+        await clearConstituencyData(constituencyId, constituencyName);
+        await writeAuditLog(
+          session.email,
+          "CLEAR_CONSTITUENCY_DATA",
+          "constituencies",
+          `Cleared all data for ${constituencyName} (${constituencyId})`,
+        );
+        const [snapshot, orgAccounts, unitsWards] = await Promise.all([
+          getCmsSnapshot(),
+          listAllOrgAccountsSummary(),
+          listAllUnitsWards(),
+        ]);
+        revalidatePath("/");
+        revalidatePath("/units");
+        revalidatePath("/committee");
+        revalidatePath("/campaigns");
+        revalidatePath("/constituency");
+        revalidatePath("/localbodies");
+        return NextResponse.json({
+          ...snapshot,
+          orgAccounts,
+          unitsWards,
         });
       }
 

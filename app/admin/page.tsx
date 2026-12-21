@@ -741,6 +741,46 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const handleClearConstituencyData = async (
+    constituencyId: string,
+    constituencyName: string,
+  ) => {
+    if (
+      typeof window !== "undefined" &&
+      !window.confirm(
+        `Clear all data for ${constituencyName}? This will remove its local bodies, localbody logins, units/wards, unit conferences, committee members, and reset its constituency setup so it can start fresh.`,
+      )
+    ) {
+      return;
+    }
+    setCredBusy(true);
+    try {
+      const res = await fetch("/api/cms", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "clearConstituencyData",
+          data: { constituencyId, constituencyName },
+        }),
+      });
+      const payload = await res.json();
+      if (!res.ok) {
+        notify("err", payload.error || "Could not clear constituency data.");
+        return;
+      }
+      setCms(payload as CmsSnapshot);
+      if (Array.isArray(payload.orgAccounts)) {
+        setOrgAccounts(payload.orgAccounts);
+      }
+      if (Array.isArray(payload.unitsWards)) {
+        setUnitsWards(payload.unitsWards);
+      }
+      notify("ok", `Cleared all data for ${constituencyName}.`);
+    } finally {
+      setCredBusy(false);
+    }
+  };
+
   const deleteCms = async (
     type:
       | "event"
@@ -5636,23 +5676,38 @@ export default function AdminDashboardPage() {
                                   : "Not created"}
                             </p>
                           </div>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="xs"
-                            disabled={credBusy}
-                            onClick={() =>
-                              handleResetConstituencyPassword(
-                                c.id,
-                                c.name,
-                                acc?.id,
-                              )
-                            }
-                            className="shrink-0 rounded-full bg-white"
-                          >
-                            <RotateCcw className="h-3 w-3" />
-                            <span>{acc ? "Reset" : "Create"}</span>
-                          </Button>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="xs"
+                              disabled={credBusy}
+                              onClick={() =>
+                                handleResetConstituencyPassword(
+                                  c.id,
+                                  c.name,
+                                  acc?.id,
+                                )
+                              }
+                              className="shrink-0 rounded-full bg-white"
+                            >
+                              <RotateCcw className="h-3 w-3" />
+                              <span>{acc ? "Reset" : "Create"}</span>
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="xs"
+                              disabled={credBusy}
+                              onClick={() =>
+                                handleClearConstituencyData(c.id, c.name)
+                              }
+                              className="shrink-0 rounded-full border-red-200 bg-white text-red-600 hover:bg-red-50 hover:text-red-700"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                              <span>Clear Data</span>
+                            </Button>
+                          </div>
                         </div>
                       );
                     })}
@@ -5713,25 +5768,40 @@ export default function AdminDashboardPage() {
                                 )}
                               </td>
                               <td className="px-4 py-2.5 text-right">
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="xs"
-                                  disabled={credBusy}
-                                  onClick={() =>
-                                    handleResetConstituencyPassword(
-                                      c.id,
-                                      c.name,
-                                      acc?.id,
-                                    )
-                                  }
-                                  className="rounded-full"
-                                >
-                                  <RotateCcw className="h-3 w-3" />
-                                  <span>
-                                    {acc ? "Reset Password" : "Create Login"}
-                                  </span>
-                                </Button>
+                                <div className="inline-flex items-center justify-end gap-1.5">
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="xs"
+                                    disabled={credBusy}
+                                    onClick={() =>
+                                      handleResetConstituencyPassword(
+                                        c.id,
+                                        c.name,
+                                        acc?.id,
+                                      )
+                                    }
+                                    className="rounded-full"
+                                  >
+                                    <RotateCcw className="h-3 w-3" />
+                                    <span>
+                                      {acc ? "Reset Password" : "Create Login"}
+                                    </span>
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="xs"
+                                    disabled={credBusy}
+                                    onClick={() =>
+                                      handleClearConstituencyData(c.id, c.name)
+                                    }
+                                    className="rounded-full border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700"
+                                  >
+                                    <Trash2 className="h-3 w-3" />
+                                    <span>Clear Data</span>
+                                  </Button>
+                                </div>
                               </td>
                             </tr>
                           );

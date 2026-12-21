@@ -1436,3 +1436,102 @@ export async function getLocalBodyPortalSnapshot(accountId: string) {
     scheduledUnits,
   };
 }
+
+export async function clearConstituencyData(
+  constituencyId: string,
+  constituencyName: string,
+): Promise<void> {
+  const normName = constituencyName.trim().toLowerCase();
+  const [ucRows, cmRows, ueRows] = await Promise.all([
+    dbQuery<{ id: string; payload: string }>(
+      "SELECT id, payload FROM unit_conferences",
+    ),
+    dbQuery<{ id: string; payload: string }>(
+      "SELECT id, payload FROM committee_members",
+    ),
+    dbQuery<{ id: string; payload: string }>(
+      "SELECT id, payload FROM upcoming_events",
+    ),
+  ]);
+
+  const stmts: D1Statement[] = [
+    {
+      sql: "DELETE FROM org_accounts WHERE role = 'localbody' AND constituency_id = ?",
+      params: [constituencyId],
+    },
+    {
+      sql: "UPDATE org_accounts SET setup_completed = 0, committee_json = NULL WHERE role = 'constituency' AND constituency_id = ?",
+      params: [constituencyId],
+    },
+    {
+      sql: "DELETE FROM panchayaths WHERE constituency_id = ?",
+      params: [constituencyId],
+    },
+    {
+      sql: "DELETE FROM units_wards WHERE constituency_id = ?",
+      params: [constituencyId],
+    },
+    {
+      sql: "UPDATE constituencies SET chartered_units = 0, target_units = 0 WHERE id = ?",
+      params: [constituencyId],
+    },
+  ];
+
+  for (const row of ucRows) {
+    try {
+      const uc = JSON.parse(row.payload) as { constituency?: string };
+      if ((uc.constituency || "").trim().toLowerCase() === normName) {
+        stmts.push({
+          sql: "DELETE FROM unit_conferences WHERE id = ?",
+          params: [row.id],
+        });
+      }
+    } catch {
+      // ignore malformed payload
+    }
+  }
+
+  for (const row of cmRows) {
+    try {
+      const cm = JSON.parse(row.payload) as {
+        level?: string;
+        constituency?: string;
+      };
+      if (
+        row.id.startsWith(`const-${constituencyId}-`) ||
+        (cm.level === "constituency" &&
+          (cm.constituency || "").trim().toLowerCase() === normName)
+      ) {
+        stmts.push({
+          sql: "DELETE FROM committee_members WHERE id = ?",
+          params: [row.id],
+        });
+      }
+    } catch {
+      // ignore malformed payload
+    }
+  }
+
+  for (const row of ueRows) {
+    try {
+      const ue = JSON.parse(row.payload) as {
+        kind?: string;
+        constituency?: string;
+      };
+      if (
+        ue.kind === "unit" &&
+        (ue.constituency || "").trim().toLowerCase() === normName
+      ) {
+        stmts.push({
+          sql: "DELETE FROM upcoming_events WHERE id = ?",
+          params: [row.id],
+        });
+      }
+    } catch {
+      // ignore malformed payload
+    }
+  }
+
+  await dbBatch(stmts);
+  invalidateCmsCache();
+}
