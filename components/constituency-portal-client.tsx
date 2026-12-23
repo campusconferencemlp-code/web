@@ -632,12 +632,12 @@ export function ConstituencyPortalClient() {
                   ))}
                 </div>
 
-                <div className="flex justify-end gap-3">
+                <div className="flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end sm:gap-3">
                   <Button
                     type="button"
                     variant="outline"
                     onClick={() => setSetupStep(1)}
-                    className="rounded-full"
+                    className="w-full rounded-full sm:w-auto"
                   >
                     Back to Committee
                   </Button>
@@ -645,7 +645,7 @@ export function ConstituencyPortalClient() {
                     type="submit"
                     loading={saving}
                     disabled={saving}
-                    className="h-auto rounded-full bg-[#056037] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#044d2c]"
+                    className="h-auto w-full rounded-full bg-[#056037] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#044d2c] sm:w-auto"
                   >
                     {saving
                       ? "Completing Setup..."
