@@ -14,9 +14,12 @@ import type {
   UpcomingScheduleItem,
 } from "@/data/msf-data";
 import {
-  downloadSchedulePosterPng,
   renderSchedulePosterDataUrl,
 } from "@/lib/unit-document-generator";
+import {
+  PosterPreviewDialog,
+  type PosterPreviewState,
+} from "@/components/poster-preview-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -83,6 +86,52 @@ export function OrgScheduleUnitSection({
   const [locationLink, setLocationLink] = React.useState("");
   const [description, setDescription] = React.useState("");
   const downloadOnSaveRef = React.useRef(false);
+  const [posterPreview, setPosterPreview] =
+    React.useState<PosterPreviewState | null>(null);
+  const [draftPosterUrl, setDraftPosterUrl] = React.useState<string | null>(
+    null,
+  );
+
+  React.useEffect(() => {
+    if (!open) {
+      setDraftPosterUrl(null);
+      return;
+    }
+    const cleanPanchayath = fixedPanchayathName || panchayath.trim();
+    if (!unitName.trim() && !venue.trim() && !rawDate.trim()) {
+      setDraftPosterUrl(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      const url = await renderSchedulePosterDataUrl(
+        {
+          unitName: unitName.trim() || "Unit Conference",
+          date: rawDate.trim() ? formatIsoToReadable(rawDate.trim()) : "",
+          time: time.trim() || undefined,
+          venue: venue.trim() || "",
+          panchayath: cleanPanchayath,
+          constituency: scopeTitle,
+        },
+        unitTemplates,
+      );
+      if (!cancelled) setDraftPosterUrl(url);
+    }, 220);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [
+    open,
+    unitName,
+    panchayath,
+    fixedPanchayathName,
+    rawDate,
+    time,
+    venue,
+    scopeTitle,
+    unitTemplates,
+  ]);
 
   React.useEffect(() => {
     if (fixedPanchayathName) {
@@ -228,8 +277,19 @@ export function OrgScheduleUnitSection({
                   variant="outline"
                   size="sm"
                   aria-label={`Download poster for ${item.title}`}
-                  onClick={() =>
-                    void downloadSchedulePosterPng(
+                  onClick={async () => {
+                    const safeName =
+                      item.title
+                        .toLowerCase()
+                        .replace(/[^a-z0-9]+/g, "-")
+                        .replace(/^-+|-+$/g, "") || "unit-conference";
+                    setPosterPreview({
+                      title: `${item.title} — Schedule Poster`,
+                      fileName: `${safeName}-schedule-poster.png`,
+                      dataUrl: null,
+                      loading: true,
+                    });
+                    const dataUrl = await renderSchedulePosterDataUrl(
                       {
                         unitName: item.title,
                         date: item.date,
@@ -239,8 +299,14 @@ export function OrgScheduleUnitSection({
                         constituency: item.constituency || scopeTitle,
                       },
                       unitTemplates,
-                    )
-                  }
+                    );
+                    setPosterPreview({
+                      title: `${item.title} — Schedule Poster`,
+                      fileName: `${safeName}-schedule-poster.png`,
+                      dataUrl,
+                      loading: false,
+                    });
+                  }}
                   className="h-8 rounded-full border-[#056037]/30 bg-emerald-50 px-3 text-xs font-semibold text-[#056037] hover:bg-emerald-100"
                 >
                   <Download className="h-3.5 w-3.5" />
@@ -398,6 +464,24 @@ export function OrgScheduleUnitSection({
               />
             </div>
 
+            {draftPosterUrl && (
+              <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50/80 p-2.5">
+                <img
+                  src={draftPosterUrl}
+                  alt="Schedule poster preview"
+                  className="h-20 w-16 shrink-0 rounded-lg border border-slate-200 object-cover shadow-2xs"
+                />
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-[#111827]">
+                    Live Schedule Poster Preview
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    This poster will be used as the Home thumbnail and PNG download.
+                  </p>
+                </div>
+              </div>
+            )}
+
             <div className="flex flex-wrap justify-end gap-2 pt-1">
               <Button
                 type="button"
@@ -435,6 +519,11 @@ export function OrgScheduleUnitSection({
           </form>
         </DialogContent>
       </Dialog>
+
+      <PosterPreviewDialog
+        preview={posterPreview}
+        onClose={() => setPosterPreview(null)}
+      />
     </Card>
   );
 }

@@ -95,7 +95,12 @@ import {
   bulkDownloadUnitAssetsZip,
   downloadAffiliationCertificate,
   downloadUnitCommitteePoster,
+  renderUnitCommitteePosterDataUrl,
 } from "@/lib/unit-document-generator";
+import {
+  PosterPreviewDialog,
+  type PosterPreviewState,
+} from "@/components/poster-preview-dialog";
 import type {
   GeneratedCredentialRow,
   PublicOrgAccount,
@@ -198,6 +203,18 @@ async function fileToDataUrl(file: File): Promise<string> {
     img.onerror = () => resolve(raw);
     img.src = raw;
   });
+}
+
+function toDateInputValue(dateStr: string): string {
+  const trimmed = (dateStr || "").trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  const parsed = Date.parse(trimmed);
+  if (Number.isNaN(parsed)) return "";
+  const d = new Date(parsed);
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
 }
 
 function isScheduledEventPassed(dateStr: string, timeStr?: string): boolean {
@@ -421,6 +438,7 @@ export default function AdminDashboardPage() {
   const [upEvPosterData, setUpEvPosterData] = React.useState<
     string | undefined
   >();
+  const [upEvPosterSrc, setUpEvPosterSrc] = React.useState("");
   const [upEvSaving, setUpEvSaving] = React.useState(false);
 
   // Committee form state
@@ -508,6 +526,8 @@ export default function AdminDashboardPage() {
   const [downloadingUnitAsset, setDownloadingUnitAsset] = React.useState<
     string | null
   >(null);
+  const [posterPreview, setPosterPreview] =
+    React.useState<PosterPreviewState | null>(null);
   const [reviewingUnitId, setReviewingUnitId] = React.useState<string | null>(
     null,
   );
@@ -1167,17 +1187,22 @@ export default function AdminDashboardPage() {
           organizerLabel:
             upEvOrganizer.trim() || "msf Malappuram District Committee",
           description: upEvDesc.trim() || undefined,
+          posterSrc: upEvPosterSrc || undefined,
         },
         upEvPosterData,
-        `Scheduled "${upEvTitle.trim()}" on Home Upcoming Events.`,
+        editingUpcomingId
+          ? `Updated scheduled event "${upEvTitle.trim()}".`
+          : `Scheduled "${upEvTitle.trim()}" on Home Upcoming Events.`,
       );
       if (ok) {
+        setEditingUpcomingId(null);
         setUpEvTitle("");
         setUpEvDate("");
         setUpEvVenue("");
         setUpEvLocationLink("");
         setUpEvDesc("");
         setUpEvPosterData(undefined);
+        setUpEvPosterSrc("");
         setScheduleEventOpen(false);
       }
     } finally {
@@ -4389,7 +4414,19 @@ export default function AdminDashboardPage() {
                       </Button>
                       <Button
                         type="button"
-                        onClick={() => setScheduleEventOpen(true)}
+                        onClick={() => {
+                          setEditingUpcomingId(null);
+                          setUpEvTitle("");
+                          setUpEvDate("");
+                          setUpEvTime("10:00 AM");
+                          setUpEvVenue("");
+                          setUpEvLocationLink("");
+                          setUpEvOrganizer("msf Malappuram District Committee");
+                          setUpEvDesc("");
+                          setUpEvPosterData(undefined);
+                          setUpEvPosterSrc("");
+                          setScheduleEventOpen(true);
+                        }}
                         className="h-auto rounded-full bg-[#056037] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#0a7f4b]"
                       >
                         <CalendarPlus className="h-4 w-4" />
@@ -4478,10 +4515,16 @@ export default function AdminDashboardPage() {
                                       onClick={() => {
                                         setEditingUpcomingId(item.id);
                                         setUpEvTitle(item.title);
-                                        setUpEvDate(item.date);
+                                        setUpEvDate(toDateInputValue(item.date));
                                         setUpEvTime(item.time || "");
                                         setUpEvVenue(item.venue);
+                                        setUpEvLocationLink(item.locationLink || "");
+                                        setUpEvOrganizer(
+                                          item.organizerLabel ||
+                                            "msf Malappuram District Committee",
+                                        );
                                         setUpEvDesc(item.description || "");
+                                        setUpEvPosterSrc(item.posterSrc || "");
                                         setUpEvPosterData(undefined);
                                         setScheduleEventOpen(true);
                                       }}
@@ -4502,22 +4545,51 @@ export default function AdminDashboardPage() {
                               />
                             )}
 
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon-xs"
-                              aria-label={`Remove ${item.title}`}
-                              onClick={() =>
-                                deleteCms(
-                                  "upcomingEvent",
-                                  item.id,
-                                  item.title,
-                                )
-                              }
-                              className="shrink-0 rounded-full text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
+                            <div className="flex shrink-0 items-center gap-1">
+                              {item.kind !== "unit" && (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon-xs"
+                                  aria-label={`Edit ${item.title}`}
+                                  onClick={() => {
+                                    setEditingUpcomingId(item.id);
+                                    setUpEvTitle(item.title);
+                                    setUpEvDate(toDateInputValue(item.date));
+                                    setUpEvTime(item.time || "");
+                                    setUpEvVenue(item.venue);
+                                    setUpEvLocationLink(item.locationLink || "");
+                                    setUpEvOrganizer(
+                                      item.organizerLabel ||
+                                        "msf Malappuram District Committee",
+                                    );
+                                    setUpEvDesc(item.description || "");
+                                    setUpEvPosterSrc(item.posterSrc || "");
+                                    setUpEvPosterData(undefined);
+                                    setScheduleEventOpen(true);
+                                  }}
+                                  className="shrink-0 rounded-full text-slate-500 hover:bg-emerald-50 hover:text-[#056037]"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </Button>
+                              )}
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-xs"
+                                aria-label={`Remove ${item.title}`}
+                                onClick={() =>
+                                  deleteCms(
+                                    "upcomingEvent",
+                                    item.id,
+                                    item.title,
+                                  )
+                                }
+                                className="shrink-0 rounded-full text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
                           </div>
                         ),
                       )}
@@ -6798,11 +6870,29 @@ export default function AdminDashboardPage() {
                                 }
                                 onClick={async () => {
                                   setDownloadingUnitAsset(`${uc.id}-poster`);
+                                  const safeName =
+                                    uc.unitName
+                                      .toLowerCase()
+                                      .replace(/[^a-z0-9]+/g, "-")
+                                      .replace(/^-+|-+$/g, "") || "unit";
+                                  setPosterPreview({
+                                    title: `${uc.unitName} — Committee Poster`,
+                                    fileName: `${safeName}-committee-poster.png`,
+                                    dataUrl: null,
+                                    loading: true,
+                                  });
                                   try {
-                                    await downloadUnitCommitteePoster(
-                                      uc,
-                                      cms.unitTemplates,
-                                    );
+                                    const dataUrl =
+                                      await renderUnitCommitteePosterDataUrl(
+                                        uc,
+                                        cms.unitTemplates,
+                                      );
+                                    setPosterPreview({
+                                      title: `${uc.unitName} — Committee Poster`,
+                                      fileName: `${safeName}-committee-poster.png`,
+                                      dataUrl,
+                                      loading: false,
+                                    });
                                   } finally {
                                     setDownloadingUnitAsset(null);
                                   }
@@ -7043,7 +7133,9 @@ export default function AdminDashboardPage() {
         <DialogContent className="w-[calc(100%-2rem)] max-w-md rounded-3xl border-slate-200 bg-white p-6 text-[#111827]">
           <DialogHeader>
             <DialogTitle className="font-display text-xl font-bold">
-              Schedule an Upcoming Event
+              {editingUpcomingId
+                ? "Edit Scheduled Event"
+                : "Schedule an Upcoming Event"}
             </DialogTitle>
           </DialogHeader>
 
@@ -7149,19 +7241,22 @@ export default function AdminDashboardPage() {
                     }
                   }}
                 />
-                {upEvPosterData && (
+                {(upEvPosterData || upEvPosterSrc) && (
                   <img
-                    src={upEvPosterData}
+                    src={upEvPosterData || upEvPosterSrc}
                     alt="Event poster preview"
                     className="h-16 w-24 rounded-lg border border-slate-200 object-cover"
                   />
                 )}
-                {upEvPosterData && (
+                {(upEvPosterData || upEvPosterSrc) && (
                   <Button
                     type="button"
                     variant="ghost"
                     size="xs"
-                    onClick={() => setUpEvPosterData(undefined)}
+                    onClick={() => {
+                      setUpEvPosterData(undefined);
+                      setUpEvPosterSrc("");
+                    }}
                     className="rounded-full text-xs text-slate-500"
                   >
                     Remove
@@ -7201,7 +7296,11 @@ export default function AdminDashboardPage() {
                 disabled={upEvSaving}
                 className="rounded-full bg-[#056037] px-5 text-xs font-bold text-white hover:bg-[#0a7f4b]"
               >
-                {upEvSaving ? "Scheduling..." : "Publish Upcoming Event"}
+                {upEvSaving
+                  ? "Saving..."
+                  : editingUpcomingId
+                    ? "Update Scheduled Event"
+                    : "Publish Upcoming Event"}
               </Button>
             </div>
           </form>
@@ -7215,6 +7314,10 @@ export default function AdminDashboardPage() {
           setMPhotoPreview(cropped);
           setMCropModalSrc(null);
         }}
+      />
+      <PosterPreviewDialog
+        preview={posterPreview}
+        onClose={() => setPosterPreview(null)}
       />
     </div>
   );

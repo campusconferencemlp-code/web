@@ -441,6 +441,24 @@ async function renderUnitCommitteePosterCanvas(
   return canvas;
 }
 
+export function downloadDataUrlPng(dataUrl: string, fileName: string): void {
+  const link = document.createElement("a");
+  link.href = dataUrl;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+
+export async function renderUnitCommitteePosterDataUrl(
+  conference: UnitConferenceItem,
+  templates?: UnitTemplateSettings,
+): Promise<string | null> {
+  const canvas = await renderUnitCommitteePosterCanvas(conference, templates);
+  if (!canvas) return null;
+  return canvas.toDataURL("image/png");
+}
+
 export async function downloadUnitCommitteePoster(
   conference: UnitConferenceItem,
   templates?: UnitTemplateSettings,

@@ -918,6 +918,31 @@ export async function getGalleryPageData(): Promise<{
   };
 }
 
+export async function getPostersPageData(): Promise<{
+  feedPosts: InstagramPost[];
+  heroImageSrc?: string;
+}> {
+  if (cachedSnapshot && Date.now() < cacheExpiresAt) {
+    return {
+      feedPosts: cachedSnapshot.feedPosts,
+      heroImageSrc: cachedSnapshot.gallery[0]?.src,
+    };
+  }
+  const [feedRows, photoRows] = await dbReadBatch([
+    { sql: "SELECT payload FROM feed_posts ORDER BY sort_order ASC" },
+    { sql: "SELECT payload FROM gallery_photos ORDER BY sort_order ASC LIMIT 1" },
+  ]);
+  const firstPhoto = photoRows[0]
+    ? (JSON.parse(String(photoRows[0].payload)) as GalleryPhoto)
+    : undefined;
+  return {
+    feedPosts: feedRows.map(
+      (r) => JSON.parse(String(r.payload)) as InstagramPost,
+    ),
+    heroImageSrc: firstPhoto?.src,
+  };
+}
+
 export function computeTotalUnitTarget(
   panchayaths: Array<{ targetUnits: number; constituencyId?: string }>,
   constituencies: Array<{ targetUnits: number; id?: string }>,

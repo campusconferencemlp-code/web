@@ -19,8 +19,12 @@ import type {
 } from "@/data/msf-data";
 import {
   downloadAffiliationCertificate,
-  downloadUnitCommitteePoster,
+  renderUnitCommitteePosterDataUrl,
 } from "@/lib/unit-document-generator";
+import {
+  PosterPreviewDialog,
+  type PosterPreviewState,
+} from "@/components/poster-preview-dialog";
 import { getUnitQrPayload } from "@/lib/unit-template-defaults";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -50,6 +54,8 @@ export function UnitConferenceDetailDialog({
     "poster" | "certificate" | null
   >(null);
   const [unitQrSrc, setUnitQrSrc] = React.useState<string>("");
+  const [posterPreview, setPosterPreview] =
+    React.useState<PosterPreviewState | null>(null);
 
   React.useEffect(() => {
     setPhotoTab("venue");
@@ -120,6 +126,7 @@ export function UnitConferenceDetailDialog({
     .join(" · ");
 
   return (
+    <>
     <Dialog
       open={Boolean(conference)}
       onOpenChange={(open) => {
@@ -348,8 +355,28 @@ export function UnitConferenceDetailDialog({
               disabled={downloading === "poster"}
               onClick={async () => {
                 setDownloading("poster");
+                const safeName =
+                  conference.unitName
+                    .toLowerCase()
+                    .replace(/[^a-z0-9]+/g, "-")
+                    .replace(/^-+|-+$/g, "") || "unit";
+                setPosterPreview({
+                  title: `${conference.unitName} — Committee Poster`,
+                  fileName: `${safeName}-committee-poster.png`,
+                  dataUrl: null,
+                  loading: true,
+                });
                 try {
-                  await downloadUnitCommitteePoster(conference, templates);
+                  const dataUrl = await renderUnitCommitteePosterDataUrl(
+                    conference,
+                    templates,
+                  );
+                  setPosterPreview({
+                    title: `${conference.unitName} — Committee Poster`,
+                    fileName: `${safeName}-committee-poster.png`,
+                    dataUrl,
+                    loading: false,
+                  });
                 } finally {
                   setDownloading(null);
                 }
@@ -390,5 +417,11 @@ export function UnitConferenceDetailDialog({
         </div>
       </DialogContent>
     </Dialog>
+
+    <PosterPreviewDialog
+      preview={posterPreview}
+      onClose={() => setPosterPreview(null)}
+    />
+    </>
   );
 }

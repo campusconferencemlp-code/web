@@ -796,6 +796,7 @@ export async function POST(request: Request) {
     revalidatePath("/events");
     revalidatePath("/campaigns");
     revalidatePath("/gallery");
+    revalidatePath("/posters");
     revalidatePath("/units");
     revalidatePath("/committee");
     return NextResponse.json({ ...snapshot, orgAccounts, unitsWards });

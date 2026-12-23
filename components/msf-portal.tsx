@@ -1131,7 +1131,17 @@ export function MsfPortal({
                 </h2>
               </div>
 
-              <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Button
+                  asChild
+                  variant="outline"
+                  className="h-auto rounded-full border-[var(--surface-border)] bg-[var(--surface-card)] px-4 py-2 text-xs font-semibold text-[var(--ink-primary)] hover:border-[var(--ink-primary)]"
+                >
+                  <Link href="/posters">
+                    <span>View All Posters</span>
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                </Button>
                 <Button
                   asChild
                   variant="outline"

@@ -422,44 +422,71 @@ function allocateUniqueUsername(base: string, used: Set<string>): string {
 export async function generateBulkConstituencyAccounts(): Promise<
   GeneratedCredentialRow[]
 > {
-  const [constRows, existingRows, usedUsernames] = await Promise.all([
+  const [constRows, existingRows, allAccountRows] = await Promise.all([
     dbQuery<{ id: string; name: string }>(
       "SELECT id, name FROM constituencies ORDER BY name ASC",
     ),
     dbQuery("SELECT * FROM org_accounts WHERE role = ?", ["constituency"]),
-    getAllUsedUsernames(),
+    dbQuery<{ id: string; username: string }>(
+      "SELECT id, username FROM org_accounts",
+    ),
   ]);
-  const existingByConst = new Map<string, OrgAccountRecord>();
+  const existingByConstId = new Map<string, OrgAccountRecord>();
+  const existingByConstName = new Map<string, OrgAccountRecord>();
   for (const r of existingRows) {
     const mapped = mapOrgRow(r);
-    existingByConst.set(mapped.constituencyId, mapped);
+    existingByConstId.set(mapped.constituencyId, mapped);
+    existingByConstName.set(
+      mapped.constituencyName.trim().toLowerCase(),
+      mapped,
+    );
   }
+  const usedIds = new Set(allAccountRows.map((r) => String(r.id)));
+  const usedUsernames = new Set(
+    allAccountRows.map((r) => String(r.username || "").toLowerCase()),
+  );
 
   const now = new Date().toISOString();
   const stmts: D1Statement[] = [];
   const generated: GeneratedCredentialRow[] = [];
 
   for (const c of constRows) {
-    const existing = existingByConst.get(c.id);
-    const id = existing?.id || `acc-const-${c.id}`;
-    const username =
-      existing?.username ||
-      allocateUniqueUsername(`${toUsernameSlug(c.name)}.const`, usedUsernames);
+    const existing =
+      existingByConstId.get(c.id) ||
+      existingByConstName.get(c.name.trim().toLowerCase());
     const plainPassword = generateReadablePassword("Const");
     const hash = hashPasswordScrypt(plainPassword);
 
+    if (existing) {
+      stmts.push({
+        sql: "UPDATE org_accounts SET password_hash = ?, constituency_id = ?, constituency_name = ? WHERE id = ?",
+        params: [hash, c.id, c.name, existing.id],
+      });
+      generated.push({
+        accountId: existing.id,
+        role: "constituency",
+        constituencyId: c.id,
+        constituencyName: c.name,
+        username: existing.username,
+        password: plainPassword,
+      });
+      continue;
+    }
+
+    let id = `acc-const-${c.id}`;
+    if (usedIds.has(id)) {
+      id = `acc-const-${c.id}-${Date.now().toString(36)}`;
+    }
+    usedIds.add(id);
+
+    const username = allocateUniqueUsername(
+      `${toUsernameSlug(c.name)}.const`,
+      usedUsernames,
+    );
+
     stmts.push({
-      sql: "INSERT INTO org_accounts (id, role, username, password_hash, constituency_id, constituency_name, panchayath_id, panchayath_name, panchayath_kind, setup_completed, committee_json, created_at) VALUES (?, 'constituency', ?, ?, ?, ?, NULL, NULL, NULL, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET password_hash = excluded.password_hash",
-      params: [
-        id,
-        username,
-        hash,
-        c.id,
-        c.name,
-        existing?.setupCompleted ? 1 : 0,
-        existing?.committee ? JSON.stringify(existing.committee) : null,
-        existing?.createdAt || now,
-      ],
+      sql: "INSERT INTO org_accounts (id, role, username, password_hash, constituency_id, constituency_name, panchayath_id, panchayath_name, panchayath_kind, setup_completed, committee_json, created_at) VALUES (?, 'constituency', ?, ?, ?, ?, NULL, NULL, NULL, 0, NULL, ?) ON CONFLICT(username) DO UPDATE SET password_hash = excluded.password_hash, constituency_id = excluded.constituency_id, constituency_name = excluded.constituency_name",
+      params: [id, username, hash, c.id, c.name, now],
     });
 
     generated.push({
@@ -495,11 +522,31 @@ export async function resetSingleOrgAccountPassword(
     }
   }
 
+  if (!existing && constituencyName?.trim()) {
+    const byName = await dbQuery(
+      "SELECT * FROM org_accounts WHERE role = 'constituency' AND LOWER(constituency_name) = ? LIMIT 1",
+      [constituencyName.trim().toLowerCase()],
+    );
+    if (byName[0]) {
+      existing = mapOrgRow(byName[0]);
+    }
+  }
+
   if (!existing && constituencyId?.trim() && constituencyName?.trim()) {
     const cleanConstId = constituencyId.trim();
     const cleanConstName = constituencyName.trim();
-    const id = accountId.trim() || `acc-const-${cleanConstId}`;
-    const usedUsernames = await getAllUsedUsernames();
+    const allAccountRows = await dbQuery<{ id: string; username: string }>(
+      "SELECT id, username FROM org_accounts",
+    );
+    const usedIds = new Set(allAccountRows.map((r) => String(r.id)));
+    const usedUsernames = new Set(
+      allAccountRows.map((r) => String(r.username || "").toLowerCase()),
+    );
+
+    let id = accountId.trim() || `acc-const-${cleanConstId}`;
+    if (usedIds.has(id)) {
+      id = `acc-const-${cleanConstId}-${Date.now().toString(36)}`;
+    }
     const username = allocateUniqueUsername(
       `${toUsernameSlug(cleanConstName)}.const`,
       usedUsernames,
@@ -507,7 +554,7 @@ export async function resetSingleOrgAccountPassword(
     const plainPassword = generateReadablePassword("Const");
     const now = new Date().toISOString();
     await dbQuery(
-      "INSERT INTO org_accounts (id, role, username, password_hash, constituency_id, constituency_name, setup_completed, created_at) VALUES (?, 'constituency', ?, ?, ?, ?, 0, ?) ON CONFLICT(id) DO UPDATE SET username = excluded.username, password_hash = excluded.password_hash, constituency_name = excluded.constituency_name",
+      "INSERT INTO org_accounts (id, role, username, password_hash, constituency_id, constituency_name, setup_completed, created_at) VALUES (?, 'constituency', ?, ?, ?, ?, 0, ?) ON CONFLICT(username) DO UPDATE SET password_hash = excluded.password_hash, constituency_id = excluded.constituency_id, constituency_name = excluded.constituency_name",
       [
         id,
         username,
@@ -569,18 +616,24 @@ export async function generateBulkLocalBodyAccounts(
     );
   }
 
-  const [existingRows, usedUsernames] = await Promise.all([
+  const [existingRows, allAccountRows] = await Promise.all([
     dbQuery(
       "SELECT * FROM org_accounts WHERE role = 'localbody' AND constituency_id = ?",
       [constituencyId],
     ),
-    getAllUsedUsernames(),
+    dbQuery<{ id: string; username: string }>(
+      "SELECT id, username FROM org_accounts",
+    ),
   ]);
   const existingByPan = new Map<string, OrgAccountRecord>();
   for (const r of existingRows) {
     const mapped = mapOrgRow(r);
     if (mapped.panchayathId) existingByPan.set(mapped.panchayathId, mapped);
   }
+  const usedIds = new Set(allAccountRows.map((r) => String(r.id)));
+  const usedUsernames = new Set(
+    allAccountRows.map((r) => String(r.username || "").toLowerCase()),
+  );
 
   const now = new Date().toISOString();
   const stmts: D1Statement[] = [];
@@ -588,19 +641,42 @@ export async function generateBulkLocalBodyAccounts(
 
   for (const p of localRows) {
     const existing = existingByPan.get(p.id);
-    const id = existing?.id || `acc-lb-${p.id}`;
-    const suffix = p.kind === "Municipality" ? "mun" : "gp";
-    const username =
-      existing?.username ||
-      allocateUniqueUsername(
-        `${toUsernameSlug(p.name)}.${toUsernameSlug(p.constituency_name).slice(0, 4)}.${suffix}`,
-        usedUsernames,
-      );
     const plainPassword = generateReadablePassword("Unit");
     const hash = hashPasswordScrypt(plainPassword);
 
+    if (existing) {
+      stmts.push({
+        sql: "UPDATE org_accounts SET password_hash = ?, panchayath_name = ?, panchayath_kind = ? WHERE id = ?",
+        params: [hash, p.name, p.kind, existing.id],
+      });
+      generated.push({
+        accountId: existing.id,
+        role: "localbody",
+        constituencyId: p.constituency_id,
+        constituencyName: p.constituency_name,
+        panchayathId: p.id,
+        panchayathName: p.name,
+        panchayathKind: p.kind,
+        username: existing.username,
+        password: plainPassword,
+      });
+      continue;
+    }
+
+    let id = `acc-lb-${p.id}`;
+    if (usedIds.has(id)) {
+      id = `acc-lb-${p.id}-${Date.now().toString(36)}`;
+    }
+    usedIds.add(id);
+
+    const suffix = p.kind === "Municipality" ? "mun" : "gp";
+    const username = allocateUniqueUsername(
+      `${toUsernameSlug(p.name)}.${toUsernameSlug(p.constituency_name).slice(0, 4)}.${suffix}`,
+      usedUsernames,
+    );
+
     stmts.push({
-      sql: "INSERT INTO org_accounts (id, role, username, password_hash, constituency_id, constituency_name, panchayath_id, panchayath_name, panchayath_kind, setup_completed, committee_json, created_at) VALUES (?, 'localbody', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET password_hash = excluded.password_hash",
+      sql: "INSERT INTO org_accounts (id, role, username, password_hash, constituency_id, constituency_name, panchayath_id, panchayath_name, panchayath_kind, setup_completed, committee_json, created_at) VALUES (?, 'localbody', ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?) ON CONFLICT(username) DO UPDATE SET password_hash = excluded.password_hash, panchayath_id = excluded.panchayath_id, panchayath_name = excluded.panchayath_name, panchayath_kind = excluded.panchayath_kind",
       params: [
         id,
         username,
@@ -610,9 +686,7 @@ export async function generateBulkLocalBodyAccounts(
         p.id,
         p.name,
         p.kind,
-        existing?.setupCompleted ? 1 : 0,
-        existing?.committee ? JSON.stringify(existing.committee) : null,
-        existing?.createdAt || now,
+        now,
       ],
     });
 

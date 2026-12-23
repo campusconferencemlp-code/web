@@ -23,7 +23,11 @@ import { JoinModal } from "@/components/join-modal";
 import { EditorialPageHero } from "@/components/editorial-page-hero";
 import { ReportUnitConferenceDialog } from "@/components/report-unit-conference-dialog";
 import { UnitConferenceDetailDialog } from "@/components/unit-conference-detail-dialog";
-import { downloadUnitCommitteePoster } from "@/lib/unit-document-generator";
+import { renderUnitCommitteePosterDataUrl } from "@/lib/unit-document-generator";
+import {
+  PosterPreviewDialog,
+  type PosterPreviewState,
+} from "@/components/poster-preview-dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -112,6 +116,8 @@ export function UnitsClient({
     [totalUnits, targetGoal],
   );
   const todayLabel = formatMalappuramDate(new Date());
+  const [posterPreview, setPosterPreview] =
+    React.useState<PosterPreviewState | null>(null);
   const completedTodayUnits = React.useMemo(
     () =>
       conferences.filter((conference) => {
@@ -480,7 +486,30 @@ export function UnitsClient({
                         type="button"
                         variant="outline"
                         size="xs"
-                        onClick={() => downloadUnitCommitteePoster(conf, templates)}
+                        onClick={async () => {
+                          const safeName =
+                            conf.unitName
+                              .toLowerCase()
+                              .replace(/[^a-z0-9]+/g, "-")
+                              .replace(/^-+|-+$/g, "") || "unit";
+                          setPosterPreview({
+                            title: `${conf.unitName} — Committee Poster`,
+                            fileName: `${safeName}-committee-poster.png`,
+                            dataUrl: null,
+                            loading: true,
+                          });
+                          const dataUrl =
+                            await renderUnitCommitteePosterDataUrl(
+                              conf,
+                              templates,
+                            );
+                          setPosterPreview({
+                            title: `${conf.unitName} — Committee Poster`,
+                            fileName: `${safeName}-committee-poster.png`,
+                            dataUrl,
+                            loading: false,
+                          });
+                        }}
                         className="h-auto rounded-full border-slate-300 px-3 py-1 font-mono text-[10px] font-semibold text-slate-700 hover:border-[#056037] hover:text-[#056037]"
                       >
                         <Download className="h-3 w-3" aria-hidden="true" />
@@ -649,6 +678,11 @@ export function UnitsClient({
         open={joinOpen}
         onClose={() => setJoinOpen(false)}
         defaultConstituency={joinConstituency}
+      />
+
+      <PosterPreviewDialog
+        preview={posterPreview}
+        onClose={() => setPosterPreview(null)}
       />
     </div>
   );

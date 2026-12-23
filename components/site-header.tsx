@@ -7,6 +7,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   Calendar,
+  FileImage,
   Flag,
   Home,
   Images,
@@ -27,6 +28,7 @@ const PRIMARY_ROUTES = [
   { href: "/committee", label: "Committee", subtitle: "District & Blocks", icon: Users },
   { href: "/events", label: "Events", subtitle: "Reports & Photos", icon: Calendar },
   { href: "/gallery", label: "Gallery", subtitle: "Visual Archives", icon: Images },
+  { href: "/posters", label: "Posters", subtitle: "District Feed", icon: FileImage },
   { href: "/campaigns", label: "Campaigns", subtitle: "Open Drives", icon: Megaphone },
   { href: "/units", label: "Units", subtitle: "Live Tally", icon: Flag },
 ] as const;
