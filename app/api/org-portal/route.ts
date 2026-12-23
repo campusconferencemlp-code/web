@@ -35,14 +35,18 @@ function sanitizeLocationLink(value: unknown): string | undefined {
 }
 
 export async function GET(request: Request) {
-  const session = await getOrgSession();
+  const { searchParams } = new URL(request.url);
+  const requestedRole = searchParams.get("role");
+  const preferredRole =
+    requestedRole === "constituency" || requestedRole === "localbody"
+      ? requestedRole
+      : undefined;
+  const session = await getOrgSession(preferredRole);
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { searchParams } = new URL(request.url);
-  const requestedRole = searchParams.get("role");
-  if (requestedRole && requestedRole !== session.role) {
+  if (preferredRole && preferredRole !== session.role) {
     return NextResponse.json(
       {
         error: `Signed in as ${session.role} (${session.username}). Sign out first to switch portals.`,
@@ -67,18 +71,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const session = await getOrgSession();
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const account = await getOrgAccountById(session.accountId);
-  if (!account) {
-    return NextResponse.json({ error: "Account not found" }, { status: 401 });
-  }
-
   try {
     const body = (await request.json()) as {
+      role?: "constituency" | "localbody";
       action:
         | "saveCommittee"
         | "saveLocalBodies"
@@ -90,6 +85,26 @@ export async function POST(request: Request) {
         | "deleteScheduledUnit";
       data: Record<string, unknown>;
     };
+
+    const preferredRole =
+      body.role === "constituency" || body.role === "localbody"
+        ? body.role
+        : undefined;
+    const session = await getOrgSession(preferredRole);
+    if (!session) {
+      return NextResponse.json(
+        {
+          error:
+            "Session expired or unauthorized. Please sign in again to save.",
+        },
+        { status: 401 },
+      );
+    }
+
+    const account = await getOrgAccountById(session.accountId);
+    if (!account) {
+      return NextResponse.json({ error: "Account not found" }, { status: 401 });
+    }
 
     switch (body.action) {
       case "saveCommittee": {

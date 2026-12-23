@@ -3,7 +3,16 @@ import { cookies } from "next/headers";
 
 export const ADMIN_COOKIE_NAME = "msf_admin_session";
 export const ORG_COOKIE_NAME = "msf_org_session";
+export const CONSTITUENCY_COOKIE_NAME = "msf_const_session";
+export const LOCALBODY_COOKIE_NAME = "msf_lb_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 12; // 12 hours
+export const ORG_SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
+
+export function getOrgCookieName(role: "constituency" | "localbody"): string {
+  return role === "constituency"
+    ? CONSTITUENCY_COOKIE_NAME
+    : LOCALBODY_COOKIE_NAME;
+}
 
 // In-memory login attempt limiter (per IP)
 const failedLogins = new Map<string, { count: number; resetAt: number }>();
@@ -175,7 +184,7 @@ export function signOrgSessionToken(
   const payload: OrgSession = {
     ...session,
     iat: now,
-    exp: now + SESSION_TTL_SECONDS,
+    exp: now + ORG_SESSION_TTL_SECONDS,
   };
   const encoded = Buffer.from(JSON.stringify(payload), "utf-8").toString(
     "base64url",
@@ -215,8 +224,31 @@ export function verifyOrgSessionToken(token?: string | null): OrgSession | null 
   }
 }
 
-export async function getOrgSession(): Promise<OrgSession | null> {
+export async function getOrgSession(
+  preferredRole?: "constituency" | "localbody",
+): Promise<OrgSession | null> {
   const jar = await cookies();
-  const token = jar.get(ORG_COOKIE_NAME)?.value;
-  return verifyOrgSessionToken(token);
+  if (preferredRole) {
+    const roleToken = jar.get(getOrgCookieName(preferredRole))?.value;
+    const roleSession = verifyOrgSessionToken(roleToken);
+    if (roleSession && roleSession.role === preferredRole) {
+      return roleSession;
+    }
+    const legacyToken = jar.get(ORG_COOKIE_NAME)?.value;
+    const legacySession = verifyOrgSessionToken(legacyToken);
+    if (legacySession && legacySession.role === preferredRole) {
+      return legacySession;
+    }
+    return roleSession || legacySession;
+  }
+
+  for (const name of [
+    ORG_COOKIE_NAME,
+    CONSTITUENCY_COOKIE_NAME,
+    LOCALBODY_COOKIE_NAME,
+  ]) {
+    const parsed = verifyOrgSessionToken(jar.get(name)?.value);
+    if (parsed) return parsed;
+  }
+  return null;
 }

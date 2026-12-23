@@ -142,6 +142,7 @@ export function ConstituencyPortalClient() {
   const loadSnapshot = React.useCallback(async () => {
     setWrongRole(null);
     const res = await fetch("/api/org-portal?role=constituency", {
+      credentials: "include",
       cache: "no-store",
     });
     if (res.status === 401) {
@@ -204,7 +205,10 @@ export function ConstituencyPortalClient() {
   };
 
   const handleLogout = async () => {
-    await fetch("/api/org-auth", { method: "DELETE" });
+    await fetch("/api/org-auth?role=constituency", {
+      method: "DELETE",
+      credentials: "include",
+    });
     setSnapshot(null);
     setWrongRole(null);
     setGeneratedCreds([]);
@@ -219,8 +223,9 @@ export function ConstituencyPortalClient() {
     try {
       const res = await fetch("/api/org-portal", {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, data }),
+        body: JSON.stringify({ role: "constituency", action, data }),
       });
       const payload = await res.json();
       if (!res.ok) {

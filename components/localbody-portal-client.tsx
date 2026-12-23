@@ -181,7 +181,10 @@ export function LocalBodyPortalClient() {
   };
 
   const handleLogout = async () => {
-    await fetch("/api/org-auth", { method: "DELETE" });
+    await fetch("/api/org-auth?role=localbody", {
+      method: "DELETE",
+      credentials: "include",
+    });
     setSnapshot(null);
     setWrongRole(null);
   };
@@ -197,7 +200,7 @@ export function LocalBodyPortalClient() {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, data }),
+        body: JSON.stringify({ role: "localbody", action, data }),
       });
       const payload = await res.json();
       if (res.status === 401) {

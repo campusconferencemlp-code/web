@@ -2,8 +2,12 @@ import { NextResponse } from "next/server";
 import {
   checkLoginRateLimit,
   clearFailedLogins,
+  CONSTITUENCY_COOKIE_NAME,
+  getOrgCookieName,
   getOrgSession,
+  LOCALBODY_COOKIE_NAME,
   ORG_COOKIE_NAME,
+  ORG_SESSION_TTL_SECONDS,
   recordFailedLogin,
   signOrgSessionToken,
   verifyPasswordScrypt,
@@ -11,14 +15,26 @@ import {
 import { writeAuditLog } from "@/lib/cms-db";
 import { findOrgAccountByUsername } from "@/lib/org-portal-db";
 
+function isHttpsRequest(request: Request): boolean {
+  const proto = request.headers.get("x-forwarded-proto");
+  if (proto) return proto.split(",")[0].trim().toLowerCase() === "https";
+  return request.url.startsWith("https://");
+}
+
 function clientIp(request: Request): string {
   const fwd = request.headers.get("x-forwarded-for");
   if (fwd) return fwd.split(",")[0].trim();
   return "local";
 }
 
-export async function GET() {
-  const session = await getOrgSession();
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const roleParam = searchParams.get("role");
+  const preferredRole =
+    roleParam === "constituency" || roleParam === "localbody"
+      ? roleParam
+      : undefined;
+  const session = await getOrgSession(preferredRole);
   return NextResponse.json({
     authenticated: Boolean(session),
     session,
@@ -82,18 +98,26 @@ export async function POST(request: Request) {
       account.panchayathName || account.constituencyName,
     );
 
+    const secure = isHttpsRequest(request);
     const response = NextResponse.json({
       authenticated: true,
       session: sessionPayload,
     });
-    response.cookies.set({
-      name: ORG_COOKIE_NAME,
+    const cookieOpts = {
       value: token,
       httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax" as const,
+      secure,
       path: "/",
-      maxAge: 60 * 60 * 12,
+      maxAge: ORG_SESSION_TTL_SECONDS,
+    };
+    response.cookies.set({
+      name: getOrgCookieName(account.role),
+      ...cookieOpts,
+    });
+    response.cookies.set({
+      name: ORG_COOKIE_NAME,
+      ...cookieOpts,
     });
     return response;
   } catch {
@@ -104,16 +128,32 @@ export async function POST(request: Request) {
   }
 }
 
-export async function DELETE() {
+export async function DELETE(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const roleParam = searchParams.get("role");
+  const secure = isHttpsRequest(request);
   const response = NextResponse.json({ authenticated: false });
-  response.cookies.set({
-    name: ORG_COOKIE_NAME,
-    value: "",
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 0,
-  });
+  const clearCookie = (name: string) => {
+    response.cookies.set({
+      name,
+      value: "",
+      httpOnly: true,
+      sameSite: "lax",
+      secure,
+      path: "/",
+      maxAge: 0,
+    });
+  };
+  if (roleParam === "constituency" || roleParam === "localbody") {
+    clearCookie(getOrgCookieName(roleParam));
+    const current = await getOrgSession();
+    if (!current || current.role === roleParam) {
+      clearCookie(ORG_COOKIE_NAME);
+    }
+  } else {
+    clearCookie(ORG_COOKIE_NAME);
+    clearCookie(CONSTITUENCY_COOKIE_NAME);
+    clearCookie(LOCALBODY_COOKIE_NAME);
+  }
   return response;
 }
