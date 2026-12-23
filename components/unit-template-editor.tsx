@@ -10,6 +10,7 @@ import {
   FileImage,
   Move,
   Pencil,
+  Pipette,
   QrCode,
   RotateCcw,
   Type,
@@ -176,6 +177,8 @@ export function UnitTemplateEditor({
   const [sampleQrUrl, setSampleQrUrl] = React.useState<string>("");
   const [testingDownload, setTestingDownload] = React.useState(false);
   const [uploadError, setUploadError] = React.useState<string | null>(null);
+  const [customColorOpen, setCustomColorOpen] = React.useState(false);
+  const customColorInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const stageRef = React.useRef<HTMLDivElement | null>(null);
   const dragStateRef = React.useRef<{
@@ -1314,19 +1317,34 @@ export function UnitTemplateEditor({
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <Label className="mb-1 block text-[11px] font-bold">
-                        Text Color
-                      </Label>
-                      <div className="flex items-center gap-2">
+                      <div className="mb-1 flex items-center justify-between gap-2">
+                        <Label className="block text-[11px] font-bold">
+                          Text Color
+                        </Label>
+                        <button
+                          type="button"
+                          onClick={() => setCustomColorOpen((v) => !v)}
+                          className="font-mono text-[10px] font-bold text-[#056037] hover:underline"
+                        >
+                          {customColorOpen ? "Hide Picker" : "Custom Picker"}
+                        </button>
+                      </div>
+                      <div className="flex items-center gap-1.5">
                         <input
+                          ref={customColorInputRef}
                           type="color"
-                          value={activeTextField.color}
+                          value={
+                            /^#[0-9a-f]{6}$/i.test(activeTextField.color)
+                              ? activeTextField.color
+                              : "#111827"
+                          }
                           onChange={(e) =>
                             patchTextField(activeTextField.id, {
                               color: e.target.value,
                             })
                           }
-                          className="h-9 w-11 cursor-pointer rounded-lg border border-slate-300 bg-white p-0.5"
+                          aria-label="Pick text color"
+                          className="h-9 w-10 shrink-0 cursor-pointer rounded-lg border border-slate-300 bg-white p-0.5"
                         />
                         <Input
                           type="text"
@@ -1336,9 +1354,153 @@ export function UnitTemplateEditor({
                               color: e.target.value,
                             })
                           }
-                          className="h-9 rounded-xl border-slate-300 px-2.5 font-mono text-xs"
+                          placeholder="#111827"
+                          className="h-9 min-w-0 rounded-xl border-slate-300 px-2.5 font-mono text-xs"
                         />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon-xs"
+                          title="Pick custom / screen color"
+                          aria-label="Pick custom or screen color"
+                          onClick={async () => {
+                            const win = window as unknown as {
+                              EyeDropper?: new () => {
+                                open: () => Promise<{ sRGBHex: string }>;
+                              };
+                            };
+                            if (win.EyeDropper) {
+                              try {
+                                const res = await new win.EyeDropper().open();
+                                if (res?.sRGBHex) {
+                                  patchTextField(activeTextField.id, {
+                                    color: res.sRGBHex,
+                                  });
+                                  return;
+                                }
+                              } catch {
+                                // user cancelled eyedropper
+                              }
+                            }
+                            customColorInputRef.current?.click();
+                          }}
+                          className="h-9 w-9 shrink-0 rounded-xl border-slate-300 bg-white text-slate-600 hover:border-[#056037] hover:text-[#056037]"
+                        >
+                          <Pipette className="h-3.5 w-3.5" />
+                        </Button>
                       </div>
+
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                        {[
+                          "#ffffff",
+                          "#111827",
+                          "#056037",
+                          "#ffd41c",
+                          "#dc2626",
+                          "#1d4ed8",
+                          "#475569",
+                        ].map((swatch) => {
+                          const selected =
+                            activeTextField.color.toLowerCase() ===
+                            swatch.toLowerCase();
+                          return (
+                            <button
+                              key={swatch}
+                              type="button"
+                              aria-label={`Set color ${swatch}`}
+                              onClick={() =>
+                                patchTextField(activeTextField.id, {
+                                  color: swatch,
+                                })
+                              }
+                              style={{ backgroundColor: swatch }}
+                              className={`h-5 w-5 rounded-full border transition ${
+                                selected
+                                  ? "scale-110 border-[#056037] ring-2 ring-[#056037]/30"
+                                  : "border-slate-300 hover:scale-105"
+                              }`}
+                            />
+                          );
+                        })}
+                      </div>
+
+                      {customColorOpen && (() => {
+                        const cleanHex = /^#[0-9a-f]{6}$/i.test(
+                          activeTextField.color,
+                        )
+                          ? activeTextField.color
+                          : "#111827";
+                        const r = parseInt(cleanHex.slice(1, 3), 16);
+                        const g = parseInt(cleanHex.slice(3, 5), 16);
+                        const b = parseInt(cleanHex.slice(5, 7), 16);
+                        const setRgb = (nr: number, ng: number, nb: number) => {
+                          const toHex = (n: number) =>
+                            Math.max(0, Math.min(255, n))
+                              .toString(16)
+                              .padStart(2, "0");
+                          patchTextField(activeTextField.id, {
+                            color: `#${toHex(nr)}${toHex(ng)}${toHex(nb)}`,
+                          });
+                        };
+                        return (
+                          <div className="mt-2.5 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-[10px]">
+                            <div className="flex items-center gap-2">
+                              <span className="w-4 font-mono font-bold text-rose-600">
+                                R
+                              </span>
+                              <input
+                                type="range"
+                                min={0}
+                                max={255}
+                                value={r}
+                                onChange={(e) =>
+                                  setRgb(Number(e.target.value), g, b)
+                                }
+                                className="w-full accent-rose-600"
+                              />
+                              <span className="w-6 text-right font-mono">
+                                {r}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="w-4 font-mono font-bold text-emerald-700">
+                                G
+                              </span>
+                              <input
+                                type="range"
+                                min={0}
+                                max={255}
+                                value={g}
+                                onChange={(e) =>
+                                  setRgb(r, Number(e.target.value), b)
+                                }
+                                className="w-full accent-emerald-600"
+                              />
+                              <span className="w-6 text-right font-mono">
+                                {g}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="w-4 font-mono font-bold text-blue-600">
+                                B
+                              </span>
+                              <input
+                                type="range"
+                                min={0}
+                                max={255}
+                                value={b}
+                                onChange={(e) =>
+                                  setRgb(r, g, Number(e.target.value))
+                                }
+                                className="w-full accent-blue-600"
+                              />
+                              <span className="w-6 text-right font-mono">
+                                {b}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })()}
                     </div>
 
                     <div>
