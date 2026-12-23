@@ -287,6 +287,22 @@ export function ConstituencyPortalClient() {
     }
   };
 
+  const handleDeleteLocalBody = async (p: PanchayathRecord) => {
+    if (
+      typeof window !== "undefined" &&
+      !window.confirm(
+        `Delete "${p.name}" (${p.kind})? This will also remove its local body login account and listed wards/units.`,
+      )
+    ) {
+      return;
+    }
+    await postPortal(
+      "deleteLocalBody",
+      { panchayathId: p.id },
+      `Deleted ${p.name}.`,
+    );
+  };
+
   const handleGenerateBulkLocalBodyLogins = async () => {
     const payload = await postPortal(
       "generateBulkLocalBodyAccounts",
@@ -1955,12 +1971,26 @@ export function ConstituencyPortalClient() {
                                   </p>
                                 </div>
                               </div>
-                              <Badge
-                                variant="secondary"
-                                className="shrink-0 font-mono text-[10.5px] font-semibold"
-                              >
-                                Target: {p.targetUnits}
-                              </Badge>
+                              <div className="flex shrink-0 items-center gap-2">
+                                <Badge
+                                  variant="secondary"
+                                  className="shrink-0 font-mono text-[10.5px] font-semibold"
+                                >
+                                  Target: {p.targetUnits}
+                                </Badge>
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="xs"
+                                  disabled={saving}
+                                  aria-label={`Delete ${p.name}`}
+                                  onClick={() => handleDeleteLocalBody(p)}
+                                  className="rounded-full border-rose-200 bg-white text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                  <span>Delete</span>
+                                </Button>
+                              </div>
                             </div>
                           ))}
                         </div>

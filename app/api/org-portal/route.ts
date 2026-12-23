@@ -10,6 +10,7 @@ import {
 } from "@/lib/cms-db";
 import type { UpcomingScheduleItem } from "@/data/msf-data";
 import {
+  deleteConstituencyLocalBody,
   generateBulkLocalBodyAccounts,
   getConstituencyPortalSnapshot,
   getLocalBodyPortalSnapshot,
@@ -77,6 +78,7 @@ export async function POST(request: Request) {
       action:
         | "saveCommittee"
         | "saveLocalBodies"
+        | "deleteLocalBody"
         | "generateBulkLocalBodyAccounts"
         | "resetLocalBodyPassword"
         | "saveUnitsWards"
@@ -152,11 +154,12 @@ export async function POST(request: Request) {
       }
 
       case "saveLocalBodies": {
+        const payloadData = body.data;
         if (account.role !== "constituency") {
           return NextResponse.json({ error: "Forbidden" }, { status: 403 });
         }
-        const rawBodies = Array.isArray(body.data?.bodies)
-          ? (body.data.bodies as Array<{
+        const rawBodies = Array.isArray(payloadData?.bodies)
+          ? (payloadData.bodies as Array<{
               name: string;
               kind: "Municipality" | "Grama Panchayath";
               targetUnits?: number;
@@ -171,6 +174,27 @@ export async function POST(request: Request) {
         );
         revalidatePath("/");
         revalidatePath("/units");
+        break;
+      }
+
+      case "deleteLocalBody": {
+        if (account.role !== "constituency") {
+          return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+        }
+        const panchayathId = String(body.data?.panchayathId || "").trim();
+        const { deletedName } = await deleteConstituencyLocalBody(
+          account,
+          panchayathId,
+        );
+        await writeAuditLog(
+          account.username,
+          "DELETE_LOCAL_BODY",
+          "panchayaths",
+          `${deletedName} under ${account.constituencyName}`,
+        );
+        revalidatePath("/");
+        revalidatePath("/units");
+        revalidatePath("/campaigns");
         break;
       }
 

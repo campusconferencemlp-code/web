@@ -1041,6 +1041,65 @@ export async function saveConstituencyLocalBodies(
   return results;
 }
 
+export async function deleteConstituencyLocalBody(
+  account: OrgAccountRecord,
+  panchayathId: string,
+): Promise<{ deletedName: string }> {
+  const cleanId = panchayathId.trim();
+  if (!cleanId) {
+    throw new Error("Local body ID is required.");
+  }
+  const existing = await dbQuery<{
+    id: string;
+    name: string;
+    constituency_id: string;
+  }>(
+    "SELECT id, name, constituency_id FROM panchayaths WHERE id = ? AND constituency_id = ? LIMIT 1",
+    [cleanId, account.constituencyId],
+  );
+  if (!existing[0]) {
+    throw new Error("Local body not found under this constituency.");
+  }
+  const deletedName = String(existing[0].name);
+
+  await dbBatch([
+    {
+      sql: "DELETE FROM panchayaths WHERE id = ? AND constituency_id = ?",
+      params: [cleanId, account.constituencyId],
+    },
+    {
+      sql: "DELETE FROM org_accounts WHERE role = 'localbody' AND constituency_id = ? AND panchayath_id = ?",
+      params: [account.constituencyId, cleanId],
+    },
+    {
+      sql: "DELETE FROM units_wards WHERE constituency_id = ? AND panchayath_id = ?",
+      params: [account.constituencyId, cleanId],
+    },
+  ]);
+
+  const remaining = await dbQuery<{
+    formed_units: number | string;
+    target_units: number | string;
+  }>(
+    "SELECT formed_units, target_units FROM panchayaths WHERE constituency_id = ?",
+    [account.constituencyId],
+  );
+  const sumTarget = remaining.reduce(
+    (sum, r) => sum + Number(r.target_units ?? 0),
+    0,
+  );
+  const sumFormed = remaining.reduce(
+    (sum, r) => sum + Number(r.formed_units ?? 0),
+    0,
+  );
+  await dbQuery(
+    "UPDATE constituencies SET target_units = ?, chartered_units = ? WHERE id = ?",
+    [sumTarget, sumFormed, account.constituencyId],
+  );
+  invalidateCmsCache();
+  return { deletedName };
+}
+
 export async function saveLocalBodyCommittee(
   account: OrgAccountRecord,
   input: CommitteeSetupPayload,

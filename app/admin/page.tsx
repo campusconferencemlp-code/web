@@ -5102,7 +5102,11 @@ export default function AdminDashboardPage() {
                     <div className="grid grid-cols-2 gap-2.5">
                       <select
                         value={mConstituency}
-                        onChange={(e) => setMConstituency(e.target.value)}
+                        onChange={(e) => {
+                          setMConstituency(e.target.value);
+                          setMPanchayath("");
+                          setMUnitName("");
+                        }}
                         className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
                       >
                         {cms.constituencies.map((c) => (
@@ -5128,58 +5132,142 @@ export default function AdminDashboardPage() {
                       </select>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <div>
-                        <Input
-                          type="text"
-                          list="adm-member-panchayaths"
-                          value={mPanchayath}
-                          onChange={(e) => setMPanchayath(e.target.value)}
-                          placeholder="Panchayath / Municipality"
-                          className="h-auto rounded-xl border-slate-300 px-3 py-2 text-sm"
-                        />
-                        <datalist id="adm-member-panchayaths">
-                          {cms.panchayaths
-                            .filter(
-                              (p) =>
-                                p.constituencyName.toLowerCase() ===
-                                mConstituency.toLowerCase(),
-                            )
-                            .map((p) => (
-                              <option key={p.id} value={p.name} />
-                            ))}
-                        </datalist>
-                      </div>
+                    {(() => {
+                      const normConst = mConstituency.trim().toLowerCase();
+                      const selectedConstRec = cms.constituencies.find(
+                        (c) => c.name.trim().toLowerCase() === normConst,
+                      );
+                      const matchedPanchayaths = cms.panchayaths.filter(
+                        (p) =>
+                          p.constituencyName.trim().toLowerCase() ===
+                            normConst ||
+                          (selectedConstRec &&
+                            p.constituencyId === selectedConstRec.id),
+                      );
+                      const normPan = mPanchayath.trim().toLowerCase();
+                      const unitMap = new Map<string, string>();
+                      for (const w of unitsWards) {
+                        const sameConst =
+                          w.constituencyName.trim().toLowerCase() ===
+                            normConst ||
+                          (selectedConstRec &&
+                            w.constituencyId === selectedConstRec.id);
+                        const samePan =
+                          !normPan ||
+                          w.panchayathName.trim().toLowerCase() === normPan;
+                        if (sameConst && samePan && w.wardName.trim()) {
+                          const key = w.wardName.trim().toLowerCase();
+                          if (!unitMap.has(key)) {
+                            unitMap.set(key, w.wardName.trim());
+                          }
+                        }
+                      }
+                      for (const uc of cms.unitConferences ?? []) {
+                        const sameConst =
+                          uc.constituency.trim().toLowerCase() === normConst;
+                        const samePan =
+                          !normPan ||
+                          (uc.panchayath || "").trim().toLowerCase() === normPan;
+                        if (sameConst && samePan && uc.unitName.trim()) {
+                          const key = uc.unitName.trim().toLowerCase();
+                          if (!unitMap.has(key)) {
+                            unitMap.set(key, uc.unitName.trim());
+                          }
+                        }
+                      }
+                      const matchedUnits = Array.from(unitMap.values()).sort(
+                        (a, b) => a.localeCompare(b),
+                      );
+                      const panExistsInList = matchedPanchayaths.some(
+                        (p) => p.name.trim().toLowerCase() === normPan,
+                      );
+                      const unitExistsInList = matchedUnits.some(
+                        (u) => u.trim().toLowerCase() === mUnitName.trim().toLowerCase(),
+                      );
 
-                      <div>
-                        <Input
-                          type="text"
-                          list="adm-member-units"
-                          value={mUnitName}
-                          onChange={(e) => setMUnitName(e.target.value)}
-                          placeholder="Unit Name (auto-added)"
-                          className="h-auto rounded-xl border-slate-300 px-3 py-2 text-sm"
-                        />
-                        <datalist id="adm-member-units">
-                          {Array.from(
-                            new Set(
-                              unitsWards
-                                .filter(
-                                  (w) =>
-                                    w.constituencyName.toLowerCase() ===
-                                      mConstituency.toLowerCase() &&
-                                    (!mPanchayath.trim() ||
-                                      w.panchayathName.toLowerCase() ===
-                                        mPanchayath.trim().toLowerCase()),
-                                )
-                                .map((w) => w.wardName),
-                            ),
-                          ).map((unit) => (
-                            <option key={unit} value={unit} />
-                          ))}
-                        </datalist>
-                      </div>
-                    </div>
+                      return (
+                        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                          <div className="space-y-1.5">
+                            {matchedPanchayaths.length > 0 && (
+                              <select
+                                value={panExistsInList ? mPanchayath : "__custom__"}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  if (val === "__custom__") {
+                                    setMPanchayath("");
+                                  } else {
+                                    setMPanchayath(val);
+                                    setMUnitName("");
+                                  }
+                                }}
+                                aria-label="Select Panchayath / Municipality"
+                                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                              >
+                                <option value="__custom__">
+                                  Select Panchayath / Municipality ({matchedPanchayaths.length}) or type below
+                                </option>
+                                {matchedPanchayaths.map((p) => (
+                                  <option key={p.id} value={p.name}>
+                                    {p.name} ({p.kind})
+                                  </option>
+                                ))}
+                              </select>
+                            )}
+                            {(!panExistsInList || matchedPanchayaths.length === 0) && (
+                              <Input
+                                type="text"
+                                value={mPanchayath}
+                                onChange={(e) => setMPanchayath(e.target.value)}
+                                placeholder={
+                                  matchedPanchayaths.length > 0
+                                    ? "Or type custom Panchayath / Municipality"
+                                    : "Panchayath / Municipality"
+                                }
+                                className="h-auto rounded-xl border-slate-300 px-3 py-2 text-sm"
+                              />
+                            )}
+                          </div>
+
+                          <div className="space-y-1.5">
+                            {matchedUnits.length > 0 && (
+                              <select
+                                value={
+                                  unitExistsInList ? mUnitName : "__custom__"
+                                }
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setMUnitName(val === "__custom__" ? "" : val);
+                                }}
+                                aria-label="Select Unit Name"
+                                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                              >
+                                <option value="__custom__">
+                                  Select Unit ({matchedUnits.length}) or type below
+                                </option>
+                                {matchedUnits.map((unit) => (
+                                  <option key={unit} value={unit}>
+                                    {unit}
+                                  </option>
+                                ))}
+                              </select>
+                            )}
+                            {(!unitExistsInList || matchedUnits.length === 0) && (
+                              <Input
+                                type="text"
+                                value={mUnitName}
+                                onChange={(e) => setMUnitName(e.target.value)}
+                                placeholder={
+                                  matchedUnits.length > 0
+                                    ? "Or type custom Unit Name (auto-added)"
+                                    : "Unit Name (auto-added)"
+                                }
+                                className="h-auto rounded-xl border-slate-300 px-3 py-2 text-sm"
+                              />
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })()}
 
                     {mLevel === "district" && (
                       <select
