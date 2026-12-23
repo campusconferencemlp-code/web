@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { PortalLoginShell } from "@/components/portal-login-shell";
+import { ConstituencyDetailDialog } from "@/components/constituency-detail-dialog";
 import Link from "next/link";
 import {
   Activity,
@@ -58,6 +59,7 @@ import {
   HIGHER_COMMITTEE_POSITIONS,
   isUnitConferenceApproved,
   STAMP_PALETTE,
+  TEST_CONSTITUENCY_ID,
   type BloodGroup,
   type CampaignItem,
   type CampaignLevel,
@@ -528,6 +530,8 @@ export default function AdminDashboardPage() {
   >(null);
   const [posterPreview, setPosterPreview] =
     React.useState<PosterPreviewState | null>(null);
+  const [inspectingConstituency, setInspectingConstituency] =
+    React.useState<ConstituencyRecord | null>(null);
   const [reviewingUnitId, setReviewingUnitId] = React.useState<string | null>(
     null,
   );
@@ -5997,9 +6001,13 @@ export default function AdminDashboardPage() {
                           className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs"
                         >
                           <div className="min-w-0 space-y-0.5">
-                            <p className="truncate font-bold text-[#111827]">
+                            <button
+                              type="button"
+                              onClick={() => setInspectingConstituency(c)}
+                              className="block truncate text-left font-bold text-[#111827] hover:text-[#056037] hover:underline"
+                            >
                               {c.name}
-                            </p>
+                            </button>
                             <p className="font-mono text-[11px] text-slate-500">
                               {acc ? (
                                 <span className="font-bold text-[#056037]">
@@ -6021,6 +6029,16 @@ export default function AdminDashboardPage() {
                               type="button"
                               variant="outline"
                               size="xs"
+                              onClick={() => setInspectingConstituency(c)}
+                              className="shrink-0 rounded-full bg-white"
+                            >
+                              <Eye className="h-3 w-3" />
+                              <span>Details</span>
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="xs"
                               disabled={credBusy}
                               onClick={() =>
                                 handleResetConstituencyPassword(
@@ -6034,19 +6052,21 @@ export default function AdminDashboardPage() {
                               <RotateCcw className="h-3 w-3" />
                               <span>{acc ? "Reset" : "Create"}</span>
                             </Button>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="xs"
-                              disabled={credBusy}
-                              onClick={() =>
-                                handleClearConstituencyData(c.id, c.name)
-                              }
-                              className="shrink-0 rounded-full border-red-200 bg-white text-red-600 hover:bg-red-50 hover:text-red-700"
-                            >
-                              <Trash2 className="h-3 w-3" />
-                              <span>Clear Data</span>
-                            </Button>
+                            {c.id === TEST_CONSTITUENCY_ID && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="xs"
+                                disabled={credBusy}
+                                onClick={() =>
+                                  handleClearConstituencyData(c.id, c.name)
+                                }
+                                className="shrink-0 rounded-full border-red-200 bg-white text-red-600 hover:bg-red-50 hover:text-red-700"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                                <span>Clear Data</span>
+                              </Button>
+                            )}
                           </div>
                         </div>
                       );
@@ -6074,7 +6094,13 @@ export default function AdminDashboardPage() {
                           return (
                             <tr key={c.id}>
                               <td className="px-4 py-2.5 font-semibold text-[#111827]">
-                                {c.name}
+                                <button
+                                  type="button"
+                                  onClick={() => setInspectingConstituency(c)}
+                                  className="text-left hover:text-[#056037] hover:underline"
+                                >
+                                  {c.name}
+                                </button>
                               </td>
                               <td className="px-4 py-2.5 font-mono text-slate-700">
                                 {acc ? (
@@ -6113,6 +6139,16 @@ export default function AdminDashboardPage() {
                                     type="button"
                                     variant="outline"
                                     size="xs"
+                                    onClick={() => setInspectingConstituency(c)}
+                                    className="rounded-full"
+                                  >
+                                    <Eye className="h-3 w-3" />
+                                    <span>Details</span>
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="xs"
                                     disabled={credBusy}
                                     onClick={() =>
                                       handleResetConstituencyPassword(
@@ -6128,19 +6164,21 @@ export default function AdminDashboardPage() {
                                       {acc ? "Reset Password" : "Create Login"}
                                     </span>
                                   </Button>
-                                  <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="xs"
-                                    disabled={credBusy}
-                                    onClick={() =>
-                                      handleClearConstituencyData(c.id, c.name)
-                                    }
-                                    className="rounded-full border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700"
-                                  >
-                                    <Trash2 className="h-3 w-3" />
-                                    <span>Clear Data</span>
-                                  </Button>
+                                  {c.id === TEST_CONSTITUENCY_ID && (
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="xs"
+                                      disabled={credBusy}
+                                      onClick={() =>
+                                        handleClearConstituencyData(c.id, c.name)
+                                      }
+                                      className="rounded-full border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700"
+                                    >
+                                      <Trash2 className="h-3 w-3" />
+                                      <span>Clear Data</span>
+                                    </Button>
+                                  )}
                                 </div>
                               </td>
                             </tr>
@@ -7318,6 +7356,28 @@ export default function AdminDashboardPage() {
       <PosterPreviewDialog
         preview={posterPreview}
         onClose={() => setPosterPreview(null)}
+      />
+      <ConstituencyDetailDialog
+        constituency={inspectingConstituency}
+        account={
+          inspectingConstituency
+            ? orgAccounts.find(
+                (a) =>
+                  a.role === "constituency" &&
+                  a.constituencyId === inspectingConstituency.id,
+              )
+            : undefined
+        }
+        localBodyAccounts={orgAccounts.filter((a) => a.role === "localbody")}
+        panchayaths={cms?.panchayaths ?? []}
+        unitsWards={unitsWards}
+        conferences={cms?.unitConferences ?? []}
+        committeeMembers={cms?.committeeMembers ?? []}
+        onSelectConference={(uc) => {
+          setInspectingConstituency(null);
+          setSelectedUnitConf(uc);
+        }}
+        onClose={() => setInspectingConstituency(null)}
       />
     </div>
   );

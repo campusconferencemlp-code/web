@@ -39,6 +39,7 @@ import {
 import {
   isPublicConstituency,
   isUnitConferenceApproved,
+  TEST_CONSTITUENCY_ID,
   type CampaignItem,
   type CampaignLevel,
   type CircularItem,
@@ -753,6 +754,12 @@ export async function POST(request: Request) {
           return NextResponse.json(
             { error: "constituencyId and constituencyName are required" },
             { status: 400 },
+          );
+        }
+        if (constituencyId !== TEST_CONSTITUENCY_ID) {
+          return NextResponse.json(
+            { error: "Clear Data is only enabled for the test constituency." },
+            { status: 403 },
           );
         }
         await clearConstituencyData(constituencyId, constituencyName);
