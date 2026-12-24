@@ -46,17 +46,37 @@ async function uploadOptionalPhoto(
   return saveCmsImageUpload("units", prefix, dataUrl);
 }
 
-function cleanSecondaryRoster(list?: OfficerPayload[]): UnitCommitteeMemberInput[] {
+async function cleanSecondaryRoster(
+  prefix: string,
+  list?: OfficerPayload[],
+  allowPhotos = false,
+): Promise<UnitCommitteeMemberInput[]> {
   if (!Array.isArray(list)) return [];
-  return list
+  const filtered = list
     .map((m) => ({
       name: String(m?.name || "").trim(),
       phone: String(m?.phone || "").trim() || undefined,
       bloodGroup: (String(m?.bloodGroup || "").trim() || undefined) as
         | BloodGroup
         | undefined,
+      photoDataUrl: allowPhotos ? m?.photoDataUrl : undefined,
     }))
     .filter((m) => m.name.length > 0);
+
+  return Promise.all(
+    filtered.map(async (m, idx) => {
+      const photoSrc = await uploadOptionalPhoto(
+        `${prefix}-${idx + 1}`,
+        m.photoDataUrl,
+      );
+      return {
+        name: m.name,
+        phone: m.phone,
+        bloodGroup: m.bloodGroup,
+        photoSrc,
+      };
+    }),
+  );
 }
 
 export async function POST(request: Request) {
@@ -107,18 +127,30 @@ export async function POST(request: Request) {
       1000 + Math.random() * 9000,
     )}`;
 
+    const validVpCount = (body.vicePresidents ?? []).filter(
+      (v) => String(v?.name || "").trim().length > 0,
+    ).length;
+    const validJsCount = (body.jointSecretaries ?? []).filter(
+      (j) => String(j?.name || "").trim().length > 0,
+    ).length;
+    const allowSecondaryPhotos = validVpCount === 4 && validJsCount === 4;
+
     const [
       venuePhotoUrl,
       audiencePhotoUrl,
       presPhotoUrl,
       secPhotoUrl,
       treasPhotoUrl,
+      cleanedVps,
+      cleanedJss,
     ] = await Promise.all([
       uploadOptionalPhoto(`${id}-venue`, body.venuePhotoDataUrl),
       uploadOptionalPhoto(`${id}-audience`, body.audiencePhotoDataUrl),
       uploadOptionalPhoto(`${id}-pres`, body.president.photoDataUrl),
       uploadOptionalPhoto(`${id}-sec`, body.generalSecretary.photoDataUrl),
       uploadOptionalPhoto(`${id}-treas`, body.treasurer.photoDataUrl),
+      cleanSecondaryRoster(`${id}-vp`, body.vicePresidents, allowSecondaryPhotos),
+      cleanSecondaryRoster(`${id}-js`, body.jointSecretaries, allowSecondaryPhotos),
     ]);
 
     const matchedConst = CONSTITUENCY_COMMITTEES.find(
@@ -176,8 +208,8 @@ export async function POST(request: Request) {
             | undefined,
           photoSrc: treasPhotoUrl,
         },
-        vicePresidents: cleanSecondaryRoster(body.vicePresidents),
-        jointSecretaries: cleanSecondaryRoster(body.jointSecretaries),
+        vicePresidents: cleanedVps,
+        jointSecretaries: cleanedJss,
       },
     };
 

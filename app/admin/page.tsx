@@ -547,6 +547,9 @@ export default function AdminDashboardPage() {
   const [posterTplDataUrl, setPosterTplDataUrl] = React.useState<
     string | undefined
   >();
+  const [poster2TplDataUrl, setPoster2TplDataUrl] = React.useState<
+    string | undefined
+  >();
   const [certTplDataUrl, setCertTplDataUrl] = React.useState<
     string | undefined
   >();
@@ -1520,14 +1523,16 @@ export default function AdminDashboardPage() {
       {
         ...unitTemplatesForm,
         posterTemplateDataUrl: posterTplDataUrl,
+        posterTemplate2DataUrl: poster2TplDataUrl,
         certificateTemplateDataUrl: certTplDataUrl,
         schedulePosterTemplateDataUrl: schedulePosterTplDataUrl,
       },
       undefined,
-      "Saved Committee Poster, Certificate & Schedule Poster templates.",
+      "Saved Committee Posters, Certificate & Schedule Poster templates.",
     );
     if (ok) {
       setPosterTplDataUrl(undefined);
+      setPoster2TplDataUrl(undefined);
       setCertTplDataUrl(undefined);
       setSchedulePosterTplDataUrl(undefined);
     }
@@ -7189,10 +7194,12 @@ export default function AdminDashboardPage() {
                 <UnitTemplateEditor
                   value={unitTemplatesForm}
                   posterPreviewDataUrl={posterTplDataUrl}
+                  poster2PreviewDataUrl={poster2TplDataUrl}
                   certificatePreviewDataUrl={certTplDataUrl}
                   schedulePosterPreviewDataUrl={schedulePosterTplDataUrl}
                   onChange={setUnitTemplatesForm}
                   onPosterUpload={setPosterTplDataUrl}
+                  onPoster2Upload={setPoster2TplDataUrl}
                   onCertificateUpload={setCertTplDataUrl}
                   onSchedulePosterUpload={setSchedulePosterTplDataUrl}
                   onSubmit={handleSaveUnitTemplates}

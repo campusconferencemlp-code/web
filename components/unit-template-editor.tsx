@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import type {
   CertificateLayoutConfig,
+  Poster2LayoutConfig,
   PosterLayoutConfig,
   SchedulePosterLayoutConfig,
   TemplateFontKey,
@@ -39,12 +40,14 @@ import {
 } from "@/lib/unit-document-generator";
 import {
   DEFAULT_CERTIFICATE_LAYOUT,
+  DEFAULT_POSTER2_LAYOUT,
   DEFAULT_POSTER_LAYOUT,
   DEFAULT_SCHEDULE_POSTER_LAYOUT,
   getTemplateFontCss,
   getUnitQrPayload,
   resolveCertificateLayout,
   resolveFieldSampleOrLiveText,
+  resolvePoster2Layout,
   resolvePosterLayout,
   resolveSchedulePosterFieldText,
   resolveSchedulePosterLayout,
@@ -59,16 +62,30 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-type Mode = "poster" | "certificate" | "schedulePoster";
-type ImageSlotKey = "presidentPhoto" | "secretaryPhoto" | "treasurerPhoto" | "qrBox";
+type Mode = "poster" | "poster2" | "certificate" | "schedulePoster";
+type ImageSlotKey =
+  | "presidentPhoto"
+  | "secretaryPhoto"
+  | "treasurerPhoto"
+  | "vp1Photo"
+  | "vp2Photo"
+  | "vp3Photo"
+  | "vp4Photo"
+  | "js1Photo"
+  | "js2Photo"
+  | "js3Photo"
+  | "js4Photo"
+  | "qrBox";
 
 interface UnitTemplateEditorProps {
   value: UnitTemplateSettings;
   posterPreviewDataUrl?: string;
+  poster2PreviewDataUrl?: string;
   certificatePreviewDataUrl?: string;
   schedulePosterPreviewDataUrl?: string;
   onChange: (next: UnitTemplateSettings) => void;
   onPosterUpload: (dataUrl: string) => void;
+  onPoster2Upload: (dataUrl: string) => void;
   onCertificateUpload: (dataUrl: string) => void;
   onSchedulePosterUpload: (dataUrl: string) => void;
   onSubmit: (e: React.FormEvent) => void;
@@ -79,6 +96,14 @@ const IMAGE_SLOT_LABELS: Record<ImageSlotKey, string> = {
   presidentPhoto: "President Photo",
   secretaryPhoto: "Gen. Secretary Photo",
   treasurerPhoto: "Treasurer Photo",
+  vp1Photo: "Vice President 1",
+  vp2Photo: "Vice President 2",
+  vp3Photo: "Vice President 3",
+  vp4Photo: "Vice President 4",
+  js1Photo: "Joint Secretary 1",
+  js2Photo: "Joint Secretary 2",
+  js3Photo: "Joint Secretary 3",
+  js4Photo: "Joint Secretary 4",
   qrBox: "Unique Unit QR Code",
 };
 
@@ -166,10 +191,12 @@ function FreeNumberInput({
 export function UnitTemplateEditor({
   value,
   posterPreviewDataUrl,
+  poster2PreviewDataUrl,
   certificatePreviewDataUrl,
   schedulePosterPreviewDataUrl,
   onChange,
   onPosterUpload,
+  onPoster2Upload,
   onCertificateUpload,
   onSchedulePosterUpload,
   onSubmit,
@@ -215,6 +242,10 @@ export function UnitTemplateEditor({
     () => resolvePosterLayout(value.posterLayout),
     [value.posterLayout],
   );
+  const poster2Layout = React.useMemo(
+    () => resolvePoster2Layout(value.poster2Layout),
+    [value.poster2Layout],
+  );
   const certificateLayout = React.useMemo(
     () => resolveCertificateLayout(value.certificateLayout),
     [value.certificateLayout],
@@ -248,7 +279,7 @@ export function UnitTemplateEditor({
 
   // Switch active selection sensibly when toggling tabs
   React.useEffect(() => {
-    if (mode === "poster") {
+    if (mode === "poster" || mode === "poster2") {
       setSelectedKind("image");
       setSelectedId("presidentPhoto");
     } else if (mode === "certificate") {
@@ -267,14 +298,25 @@ export function UnitTemplateEditor({
   const activeBgSrc =
     mode === "poster"
       ? posterPreviewDataUrl || value.posterTemplateSrc
-      : mode === "certificate"
-        ? certificatePreviewDataUrl || value.certificateTemplateSrc
-        : schedulePosterPreviewDataUrl || value.schedulePosterTemplateSrc;
+      : mode === "poster2"
+        ? poster2PreviewDataUrl || value.posterTemplate2Src
+        : mode === "certificate"
+          ? certificatePreviewDataUrl || value.certificateTemplateSrc
+          : schedulePosterPreviewDataUrl || value.schedulePosterTemplateSrc;
 
   const updatePosterLayout = (updater: (prev: PosterLayoutConfig) => PosterLayoutConfig) => {
     onChange({
       ...value,
       posterLayout: updater(posterLayout),
+    });
+  };
+
+  const updatePoster2Layout = (
+    updater: (prev: Poster2LayoutConfig) => Poster2LayoutConfig,
+  ) => {
+    onChange({
+      ...value,
+      poster2Layout: updater(poster2Layout),
     });
   };
 
@@ -303,16 +345,32 @@ export function UnitTemplateEditor({
           { key: "secretaryPhoto", box: posterLayout.secretaryPhoto },
           { key: "treasurerPhoto", box: posterLayout.treasurerPhoto },
         ]
-      : mode === "certificate"
-        ? [{ key: "qrBox", box: certificateLayout.qrBox }]
-        : [];
+      : mode === "poster2"
+        ? [
+            { key: "presidentPhoto", box: poster2Layout.presidentPhoto },
+            { key: "secretaryPhoto", box: poster2Layout.secretaryPhoto },
+            { key: "treasurerPhoto", box: poster2Layout.treasurerPhoto },
+            { key: "vp1Photo", box: poster2Layout.vp1Photo },
+            { key: "vp2Photo", box: poster2Layout.vp2Photo },
+            { key: "vp3Photo", box: poster2Layout.vp3Photo },
+            { key: "vp4Photo", box: poster2Layout.vp4Photo },
+            { key: "js1Photo", box: poster2Layout.js1Photo },
+            { key: "js2Photo", box: poster2Layout.js2Photo },
+            { key: "js3Photo", box: poster2Layout.js3Photo },
+            { key: "js4Photo", box: poster2Layout.js4Photo },
+          ]
+        : mode === "certificate"
+          ? [{ key: "qrBox", box: certificateLayout.qrBox }]
+          : [];
 
   const textFields: TemplateTextFieldConfig[] =
     mode === "poster"
       ? posterLayout.fields
-      : mode === "certificate"
-        ? certificateLayout.fields
-        : schedulePosterLayout.fields;
+      : mode === "poster2"
+        ? poster2Layout.fields
+        : mode === "certificate"
+          ? certificateLayout.fields
+          : schedulePosterLayout.fields;
 
   const activeImageSlot =
     selectedKind === "image"
@@ -327,8 +385,18 @@ export function UnitTemplateEditor({
     key: ImageSlotKey,
     patch: Partial<TemplateImageBoxConfig>,
   ) => {
-    if (mode === "poster" && key !== "qrBox") {
+    if (
+      mode === "poster" &&
+      (key === "presidentPhoto" ||
+        key === "secretaryPhoto" ||
+        key === "treasurerPhoto")
+    ) {
       updatePosterLayout((prev) => ({
+        ...prev,
+        [key]: { ...prev[key], ...patch },
+      }));
+    } else if (mode === "poster2" && key !== "qrBox") {
+      updatePoster2Layout((prev) => ({
         ...prev,
         [key]: { ...prev[key], ...patch },
       }));
@@ -346,6 +414,13 @@ export function UnitTemplateEditor({
   ) => {
     if (mode === "poster") {
       updatePosterLayout((prev) => ({
+        ...prev,
+        fields: prev.fields.map((f) =>
+          f.id === fieldId ? { ...f, ...patch } : f,
+        ),
+      }));
+    } else if (mode === "poster2") {
+      updatePoster2Layout((prev) => ({
         ...prev,
         fields: prev.fields.map((f) =>
           f.id === fieldId ? { ...f, ...patch } : f,
@@ -532,6 +607,7 @@ export function UnitTemplateEditor({
   const previewSettings: UnitTemplateSettings = {
     ...value,
     posterTemplateSrc: posterPreviewDataUrl || value.posterTemplateSrc,
+    posterTemplate2Src: poster2PreviewDataUrl || value.posterTemplate2Src,
     certificateTemplateSrc:
       certificatePreviewDataUrl || value.certificateTemplateSrc,
     schedulePosterTemplateSrc:
@@ -584,7 +660,21 @@ export function UnitTemplateEditor({
                 }
               >
                 <FileImage className="h-3.5 w-3.5" />
-                <span>Committee Poster (4:5)</span>
+                <span>Poster 1 (Names)</span>
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={mode === "poster2" ? "default" : "ghost"}
+                onClick={() => setMode("poster2")}
+                className={
+                  mode === "poster2"
+                    ? "rounded-xl bg-[#056037] text-xs font-bold text-white"
+                    : "rounded-xl text-xs font-semibold text-slate-600"
+                }
+              >
+                <FileImage className="h-3.5 w-3.5" />
+                <span>Poster 2 (4+4 Photos)</span>
               </Button>
               <Button
                 type="button"
@@ -631,13 +721,13 @@ export function UnitTemplateEditor({
       </div>
 
       {!isEditing ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
             <div className="flex h-20 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white">
               {previewSettings.posterTemplateSrc ? (
                 <img
                   src={previewSettings.posterTemplateSrc}
-                  alt="Committee Poster template"
+                  alt="Committee Poster 1 template"
                   className="h-full w-full object-cover"
                 />
               ) : (
@@ -646,7 +736,7 @@ export function UnitTemplateEditor({
             </div>
             <div className="min-w-0 space-y-1">
               <Badge className="bg-[#e8f4ee] px-2 py-0.5 font-mono text-[10px] font-bold text-[#056037] hover:bg-[#e8f4ee]">
-                Committee Poster (4:5)
+                Poster 1 (Names)
               </Badge>
               <p className="truncate font-display text-sm font-bold text-[#111827]">
                 {previewSettings.posterTemplateSrc
@@ -654,7 +744,34 @@ export function UnitTemplateEditor({
                   : "Default Emerald Layout"}
               </p>
               <p className="font-mono text-[11px] text-slate-500">
-                {posterLayout.fields.filter((f) => f.visible).length} active text fields · 3 portrait boxes
+                {posterLayout.fields.filter((f) => f.visible).length} fields · VP &amp; JS names
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+            <div className="flex h-20 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white">
+              {previewSettings.posterTemplate2Src ? (
+                <img
+                  src={previewSettings.posterTemplate2Src}
+                  alt="Committee Poster 2 template"
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <FileImage className="h-6 w-6 text-[#056037]" />
+              )}
+            </div>
+            <div className="min-w-0 space-y-1">
+              <Badge className="bg-[#e8f4ee] px-2 py-0.5 font-mono text-[10px] font-bold text-[#056037] hover:bg-[#e8f4ee]">
+                Poster 2 (4+4 Photos)
+              </Badge>
+              <p className="truncate font-display text-sm font-bold text-[#111827]">
+                {previewSettings.posterTemplate2Src
+                  ? "Custom Template Active"
+                  : "Auto when 4 VP & 4 JS"}
+              </p>
+              <p className="font-mono text-[11px] text-slate-500">
+                {poster2Layout.fields.filter((f) => f.visible).length} fields · 11 photo boxes
               </p>
             </div>
           </div>
@@ -733,8 +850,8 @@ export function UnitTemplateEditor({
                   <Upload className="h-3.5 w-3.5" />
                   <span>
                     {activeBgSrc
-                      ? `Change ${mode === "poster" ? "Poster" : mode === "certificate" ? "Certificate" : "Schedule Poster"} Image`
-                      : `Upload ${mode === "poster" ? "Poster" : mode === "certificate" ? "Certificate" : "Schedule Poster"} Template`}
+                      ? `Change ${mode === "poster" ? "Poster 1" : mode === "poster2" ? "Poster 2" : mode === "certificate" ? "Certificate" : "Schedule Poster"} Image`
+                      : `Upload ${mode === "poster" ? "Poster 1" : mode === "poster2" ? "Poster 2" : mode === "certificate" ? "Certificate" : "Schedule Poster"} Template`}
                   </span>
                 </label>
                 <input
@@ -782,6 +899,7 @@ export function UnitTemplateEditor({
                         });
                       }
                       if (mode === "poster") onPosterUpload(url);
+                      else if (mode === "poster2") onPoster2Upload(url);
                       else if (mode === "certificate") onCertificateUpload(url);
                       else onSchedulePosterUpload(url);
                     } catch {
@@ -802,6 +920,11 @@ export function UnitTemplateEditor({
                       onChange({
                         ...value,
                         posterLayout: structuredClone(DEFAULT_POSTER_LAYOUT),
+                      });
+                    } else if (mode === "poster2") {
+                      onChange({
+                        ...value,
+                        poster2Layout: structuredClone(DEFAULT_POSTER2_LAYOUT),
                       });
                     } else if (mode === "certificate") {
                       onChange({
@@ -1103,10 +1226,12 @@ export function UnitTemplateEditor({
                   <div className="pointer-events-none flex h-full w-full flex-col items-center justify-between border-[8px] border-[#056037]/20 bg-gradient-to-br from-white via-slate-50 to-emerald-50/60 p-6 text-center">
                     <span className="rounded-full bg-[#056037]/10 px-3 py-1 font-mono text-[10px] font-bold uppercase text-[#056037]">
                       {mode === "poster"
-                        ? "Default msf Emerald Poster Frame (4:5)"
-                        : mode === "certificate"
-                          ? "Default msf Affiliation Certificate Frame (A4)"
-                          : "Default msf Schedule Poster Frame (4:5)"}
+                        ? "Default msf Poster 1 Frame (4:5)"
+                        : mode === "poster2"
+                          ? "Default msf Poster 2 Frame (4 VP + 4 JS Photos)"
+                          : mode === "certificate"
+                            ? "Default msf Affiliation Certificate Frame (A4)"
+                            : "Default msf Schedule Poster Frame (4:5)"}
                     </span>
                     <p className="font-mono text-[10px] text-slate-400">
                       Upload custom background image or customize placeholder layout directly
@@ -2043,6 +2168,26 @@ export function UnitTemplateEditor({
                     try {
                       if (mode === "poster") {
                         await downloadUnitCommitteePoster(
+                          {
+                            ...SAMPLE_PREVIEW_CONFERENCE,
+                            committee: {
+                              ...SAMPLE_PREVIEW_CONFERENCE.committee!,
+                              vicePresidents:
+                                SAMPLE_PREVIEW_CONFERENCE.committee!.vicePresidents.slice(
+                                  0,
+                                  3,
+                                ),
+                              jointSecretaries:
+                                SAMPLE_PREVIEW_CONFERENCE.committee!.jointSecretaries.slice(
+                                  0,
+                                  3,
+                                ),
+                            },
+                          },
+                          previewSettings,
+                        );
+                      } else if (mode === "poster2") {
+                        await downloadUnitCommitteePoster(
                           SAMPLE_PREVIEW_CONFERENCE,
                           previewSettings,
                         );
@@ -2067,7 +2212,7 @@ export function UnitTemplateEditor({
                   <span>
                     {testingDownload
                       ? "Rendering PNG..."
-                      : `Test ${mode === "poster" ? "Poster" : mode === "certificate" ? "Certificate" : "Schedule Poster"} PNG`}
+                      : `Test ${mode === "poster" ? "Poster 1" : mode === "poster2" ? "Poster 2" : mode === "certificate" ? "Certificate" : "Schedule Poster"} PNG`}
                   </span>
                 </Button>
 

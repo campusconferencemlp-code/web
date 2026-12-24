@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import {
+  Camera,
   CheckCircle2,
   Crop,
   Download,
@@ -56,6 +57,22 @@ interface SecondaryOfficerState {
   name: string;
   phone: string;
   bloodGroup: BloodGroup | "";
+  photoDataUrl?: string;
+}
+
+function resizeRoster(
+  prev: SecondaryOfficerState[],
+  targetCount: number,
+  createEmpty: () => SecondaryOfficerState,
+): SecondaryOfficerState[] {
+  const count = Math.max(1, Math.min(20, targetCount));
+  if (count === prev.length) return prev;
+  if (count < prev.length) return prev.slice(0, count);
+  const next = [...prev];
+  while (next.length < count) {
+    next.push(createEmpty());
+  }
+  return next;
 }
 
 async function compressSingleImage(file: File): Promise<string | undefined> {
@@ -204,18 +221,41 @@ function SecondaryRosterFieldset({
   title,
   addLabel,
   rows,
+  allowPhoto = false,
   onChange,
 }: {
   title: string;
   addLabel: string;
   rows: SecondaryOfficerState[];
+  allowPhoto?: boolean;
   onChange: (next: SecondaryOfficerState[]) => void;
 }) {
+  const [cropState, setCropState] = React.useState<{
+    idx: number;
+    src: string;
+  } | null>(null);
+
   return (
     <div className="space-y-2.5">
+      <PhotoCropModal
+        src={cropState?.src || null}
+        onCancel={() => setCropState(null)}
+        onApply={(croppedDataUrl) => {
+          if (cropState) {
+            const next = [...rows];
+            next[cropState.idx] = {
+              ...next[cropState.idx],
+              photoDataUrl: croppedDataUrl,
+            };
+            onChange(next);
+          }
+          setCropState(null);
+        }}
+      />
+
       <div className="flex items-center justify-between">
         <span className="font-mono text-xs font-bold uppercase tracking-wider text-slate-600">
-          {title}
+          {title} ({rows.length})
         </span>
         <Button
           type="button"
@@ -243,65 +283,95 @@ function SecondaryRosterFieldset({
         {rows.map((row, idx) => (
           <div
             key={row.id}
-            className="grid grid-cols-1 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/40 p-2.5 sm:grid-cols-12"
+            className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/40 p-2.5"
           >
-            <Input
-              type="text"
-              value={row.name}
-              onChange={(e) => {
-                const next = [...rows];
-                next[idx] = { ...row, name: e.target.value };
-                onChange(next);
-              }}
-              placeholder="Name"
-              className="h-auto rounded-lg border-slate-200 bg-white px-3 py-1.5 text-xs sm:col-span-5"
-            />
-            <Input
-              type="tel"
-              required={row.name.trim().length > 0}
-              value={row.phone}
-              onChange={(e) => {
-                const next = [...rows];
-                next[idx] = { ...row, phone: e.target.value };
-                onChange(next);
-              }}
-              placeholder="Phone No. *"
-              className="h-auto rounded-lg border-slate-200 bg-white px-3 py-1.5 font-mono text-xs sm:col-span-4"
-            />
-            <div className="flex items-center gap-1.5 sm:col-span-3">
-              <select
-                aria-label="Blood group (optional)"
-                value={row.bloodGroup}
+            <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-12">
+              <Input
+                type="text"
+                value={row.name}
                 onChange={(e) => {
                   const next = [...rows];
-                  next[idx] = {
-                    ...row,
-                    bloodGroup: e.target.value as BloodGroup | "",
-                  };
+                  next[idx] = { ...row, name: e.target.value };
                   onChange(next);
                 }}
-                className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs"
-              >
-                <option value="">Blood (opt)</option>
-                {BLOOD_GROUPS.map((bg) => (
-                  <option key={bg} value={bg}>
-                    {bg}
-                  </option>
-                ))}
-              </select>
-              {rows.length > 1 && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label="Remove row"
-                  onClick={() => onChange(rows.filter((r) => r.id !== row.id))}
-                  className="shrink-0 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                placeholder="Name"
+                className="h-auto rounded-lg border-slate-200 bg-white px-3 py-1.5 text-xs sm:col-span-5"
+              />
+              <Input
+                type="tel"
+                required={row.name.trim().length > 0}
+                value={row.phone}
+                onChange={(e) => {
+                  const next = [...rows];
+                  next[idx] = { ...row, phone: e.target.value };
+                  onChange(next);
+                }}
+                placeholder="Phone No. *"
+                className="h-auto rounded-lg border-slate-200 bg-white px-3 py-1.5 font-mono text-xs sm:col-span-4"
+              />
+              <div className="flex items-center gap-1.5 sm:col-span-3">
+                <select
+                  aria-label="Blood group (optional)"
+                  value={row.bloodGroup}
+                  onChange={(e) => {
+                    const next = [...rows];
+                    next[idx] = {
+                      ...row,
+                      bloodGroup: e.target.value as BloodGroup | "",
+                    };
+                    onChange(next);
+                  }}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
-              )}
+                  <option value="">Blood (opt)</option>
+                  {BLOOD_GROUPS.map((bg) => (
+                    <option key={bg} value={bg}>
+                      {bg}
+                    </option>
+                  ))}
+                </select>
+                {rows.length > 1 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label="Remove row"
+                    onClick={() => onChange(rows.filter((r) => r.id !== row.id))}
+                    className="shrink-0 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                )}
+              </div>
             </div>
+
+            {allowPhoto && (
+              <div className="flex items-center gap-2.5 border-t border-slate-200/70 pt-2">
+                {row.photoDataUrl && (
+                  <img
+                    src={row.photoDataUrl}
+                    alt={`${row.name || title} photo`}
+                    className="h-10 w-10 shrink-0 rounded-lg border border-slate-200 object-cover"
+                  />
+                )}
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#056037]/30 bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-[#056037] hover:bg-emerald-100">
+                  <Camera className="h-3 w-3" aria-hidden="true" />
+                  <span>{row.photoDataUrl ? "Change Photo" : "Upload Photo"}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="sr-only"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = "";
+                      if (!file) return;
+                      const url = await compressSingleImage(file);
+                      if (url) setCropState({ idx, src: url });
+                    }}
+                  />
+                </label>
+              </div>
+            )}
           </div>
         ))}
       </div>
@@ -463,8 +533,16 @@ export function ReportUnitConferenceDialog({
           president,
           generalSecretary,
           treasurer,
-          vicePresidents,
-          jointSecretaries,
+          vicePresidents:
+            vicePresidents.length === 4 && jointSecretaries.length === 4
+              ? vicePresidents
+              : vicePresidents.map(({ photoDataUrl: _ignored, ...rest }) => rest),
+          jointSecretaries:
+            vicePresidents.length === 4 && jointSecretaries.length === 4
+              ? jointSecretaries
+              : jointSecretaries.map(
+                  ({ photoDataUrl: _ignored, ...rest }) => rest,
+                ),
         }),
       });
       const payload = await res.json();
@@ -819,16 +897,90 @@ export function ReportUnitConferenceDialog({
                 onChange={setTreasurer}
               />
 
+              <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2.5">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <Label
+                      htmlFor="uc-vp-count"
+                      className="text-[11px] font-bold text-slate-700"
+                    >
+                      No. of Vice Presidents *
+                    </Label>
+                    <Input
+                      id="uc-vp-count"
+                      type="number"
+                      min={1}
+                      max={20}
+                      value={vicePresidents.length}
+                      onChange={(e) =>
+                        setVicePresidents((prev) =>
+                          resizeRoster(
+                            prev,
+                            Number(e.target.value) || 1,
+                            createRow,
+                          ),
+                        )
+                      }
+                      className="mt-1 h-auto rounded-xl border-slate-300 bg-white px-3 py-2 text-xs font-bold"
+                    />
+                  </div>
+                  <div>
+                    <Label
+                      htmlFor="uc-js-count"
+                      className="text-[11px] font-bold text-slate-700"
+                    >
+                      No. of Joint Secretaries *
+                    </Label>
+                    <Input
+                      id="uc-js-count"
+                      type="number"
+                      min={1}
+                      max={20}
+                      value={jointSecretaries.length}
+                      onChange={(e) =>
+                        setJointSecretaries((prev) =>
+                          resizeRoster(
+                            prev,
+                            Number(e.target.value) || 1,
+                            createRow,
+                          ),
+                        )
+                      }
+                      className="mt-1 h-auto rounded-xl border-slate-300 bg-white px-3 py-2 text-xs font-bold"
+                    />
+                  </div>
+                </div>
+                <p
+                  className={`text-[11px] font-semibold ${
+                    vicePresidents.length === 4 &&
+                    jointSecretaries.length === 4
+                      ? "text-[#056037]"
+                      : "text-slate-500"
+                  }`}
+                >
+                  {vicePresidents.length === 4 &&
+                  jointSecretaries.length === 4
+                    ? "Both counts are 4 — photo upload enabled (Poster Template 2)."
+                    : "Set both counts to 4 to enable photo upload (Template 2); otherwise standard names-only poster (Template 1) is used."}
+                </p>
+              </div>
+
               <SecondaryRosterFieldset
                 title="Vice Presidents"
                 addLabel="Add Vice President"
                 rows={vicePresidents}
+                allowPhoto={
+                  vicePresidents.length === 4 && jointSecretaries.length === 4
+                }
                 onChange={setVicePresidents}
               />
               <SecondaryRosterFieldset
                 title="Joint Secretaries"
                 addLabel="Add Joint Secretary"
                 rows={jointSecretaries}
+                allowPhoto={
+                  vicePresidents.length === 4 && jointSecretaries.length === 4
+                }
                 onChange={setJointSecretaries}
               />
             </div>

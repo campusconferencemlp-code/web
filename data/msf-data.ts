@@ -272,6 +272,17 @@ export interface PosterLayoutConfig {
   fields: TemplateTextFieldConfig[];
 }
 
+export interface Poster2LayoutConfig extends PosterLayoutConfig {
+  vp1Photo: TemplateImageBoxConfig;
+  vp2Photo: TemplateImageBoxConfig;
+  vp3Photo: TemplateImageBoxConfig;
+  vp4Photo: TemplateImageBoxConfig;
+  js1Photo: TemplateImageBoxConfig;
+  js2Photo: TemplateImageBoxConfig;
+  js3Photo: TemplateImageBoxConfig;
+  js4Photo: TemplateImageBoxConfig;
+}
+
 export interface CertificateLayoutConfig {
   qrBox: TemplateImageBoxConfig;
   fields: TemplateTextFieldConfig[];
@@ -283,6 +294,7 @@ export interface SchedulePosterLayoutConfig {
 
 export interface UnitTemplateSettings {
   posterTemplateSrc?: string;
+  posterTemplate2Src?: string;
   certificateTemplateSrc?: string;
   schedulePosterTemplateSrc?: string;
   districtPresidentName?: string;
@@ -290,8 +302,17 @@ export interface UnitTemplateSettings {
   posterAccentColor?: string;
   certificateAccentColor?: string;
   posterLayout?: PosterLayoutConfig;
+  poster2Layout?: Poster2LayoutConfig;
   certificateLayout?: CertificateLayoutConfig;
   schedulePosterLayout?: SchedulePosterLayoutConfig;
+}
+
+export function shouldUseUnitPoster2(
+  conference?: Pick<UnitConferenceItem, "committee"> | null,
+): boolean {
+  const vps = conference?.committee?.vicePresidents ?? [];
+  const jss = conference?.committee?.jointSecretaries ?? [];
+  return vps.length === 4 && jss.length === 4;
 }
 
 export type UnitReviewStatus = "pending" | "approved" | "rejected";

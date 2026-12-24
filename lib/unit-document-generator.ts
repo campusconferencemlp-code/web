@@ -1,15 +1,17 @@
 import QRCode from "qrcode";
-import type {
-  TemplateImageBoxConfig,
-  TemplateTextFieldConfig,
-  UnitConferenceItem,
-  UnitTemplateSettings,
+import {
+  shouldUseUnitPoster2,
+  type TemplateImageBoxConfig,
+  type TemplateTextFieldConfig,
+  type UnitConferenceItem,
+  type UnitTemplateSettings,
 } from "@/data/msf-data";
 import {
   buildCanvasFont,
   getUnitQrPayload,
   resolveCertificateLayout,
   resolveFieldSampleOrLiveText,
+  resolvePoster2Layout,
   resolvePosterLayout,
 } from "@/lib/unit-template-defaults";
 
@@ -382,13 +384,44 @@ async function renderUnitCommitteePosterCanvas(
   if (!ctx) return null;
 
   const accent = templates?.posterAccentColor || "#056037";
-  const layout = resolvePosterLayout(templates?.posterLayout);
+  const usePoster2 = shouldUseUnitPoster2(conference);
+  const layout2 = usePoster2
+    ? resolvePoster2Layout(templates?.poster2Layout)
+    : null;
+  const layout = layout2 ?? resolvePosterLayout(templates?.posterLayout);
+  const bgSrc = usePoster2
+    ? templates?.posterTemplate2Src || templates?.posterTemplateSrc
+    : templates?.posterTemplateSrc;
 
-  const [bgTemplate, presImg, secImg, treasImg] = await Promise.all([
-    loadImageSafe(templates?.posterTemplateSrc),
+  const vps = conference.committee?.vicePresidents ?? [];
+  const jss = conference.committee?.jointSecretaries ?? [];
+
+  const [
+    bgTemplate,
+    presImg,
+    secImg,
+    treasImg,
+    vp1Img,
+    vp2Img,
+    vp3Img,
+    vp4Img,
+    js1Img,
+    js2Img,
+    js3Img,
+    js4Img,
+  ] = await Promise.all([
+    loadImageSafe(bgSrc),
     loadImageSafe(conference.committee?.president.photoSrc),
     loadImageSafe(conference.committee?.generalSecretary.photoSrc),
     loadImageSafe(conference.committee?.treasurer.photoSrc),
+    usePoster2 ? loadImageSafe(vps[0]?.photoSrc) : Promise.resolve(null),
+    usePoster2 ? loadImageSafe(vps[1]?.photoSrc) : Promise.resolve(null),
+    usePoster2 ? loadImageSafe(vps[2]?.photoSrc) : Promise.resolve(null),
+    usePoster2 ? loadImageSafe(vps[3]?.photoSrc) : Promise.resolve(null),
+    usePoster2 ? loadImageSafe(jss[0]?.photoSrc) : Promise.resolve(null),
+    usePoster2 ? loadImageSafe(jss[1]?.photoSrc) : Promise.resolve(null),
+    usePoster2 ? loadImageSafe(jss[2]?.photoSrc) : Promise.resolve(null),
+    usePoster2 ? loadImageSafe(jss[3]?.photoSrc) : Promise.resolve(null),
     ensureFontsLoaded(layout.fields),
   ]);
 
@@ -432,6 +465,17 @@ async function renderUnitCommitteePosterCanvas(
   drawPortraitSlot(ctx, W, H, layout.presidentPhoto, presImg, presName, accent);
   drawPortraitSlot(ctx, W, H, layout.secretaryPhoto, secImg, secName, accent);
   drawPortraitSlot(ctx, W, H, layout.treasurerPhoto, treasImg, treasName, accent);
+
+  if (layout2) {
+    drawPortraitSlot(ctx, W, H, layout2.vp1Photo, vp1Img, vps[0]?.name || "VP 1", accent);
+    drawPortraitSlot(ctx, W, H, layout2.vp2Photo, vp2Img, vps[1]?.name || "VP 2", accent);
+    drawPortraitSlot(ctx, W, H, layout2.vp3Photo, vp3Img, vps[2]?.name || "VP 3", accent);
+    drawPortraitSlot(ctx, W, H, layout2.vp4Photo, vp4Img, vps[3]?.name || "VP 4", accent);
+    drawPortraitSlot(ctx, W, H, layout2.js1Photo, js1Img, jss[0]?.name || "JS 1", accent);
+    drawPortraitSlot(ctx, W, H, layout2.js2Photo, js2Img, jss[1]?.name || "JS 2", accent);
+    drawPortraitSlot(ctx, W, H, layout2.js3Photo, js3Img, jss[2]?.name || "JS 3", accent);
+    drawPortraitSlot(ctx, W, H, layout2.js4Photo, js4Img, jss[3]?.name || "JS 4", accent);
+  }
 
   for (const field of layout.fields) {
     const value = resolveFieldSampleOrLiveText(field.id, conference, templates);

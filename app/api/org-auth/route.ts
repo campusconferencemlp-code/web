@@ -53,12 +53,21 @@ export async function POST(request: Request) {
     );
   }
 
+  let body: {
+    username?: string;
+    password?: string;
+    expectedRole?: "constituency" | "localbody";
+  };
   try {
-    const body = (await request.json()) as {
-      username?: string;
-      password?: string;
-      expectedRole?: "constituency" | "localbody";
-    };
+    body = (await request.json()) as typeof body;
+  } catch {
+    return NextResponse.json(
+      { error: "Malformed sign-in request." },
+      { status: 400 },
+    );
+  }
+
+  try {
     const username = String(body.username || "").trim().toLowerCase();
     const password = String(body.password || "");
     const expectedRole = body.expectedRole;
@@ -91,12 +100,16 @@ export async function POST(request: Request) {
     };
     const token = signOrgSessionToken(sessionPayload);
 
-    await writeAuditLog(
-      account.username,
-      "LOGIN",
-      account.role === "constituency" ? "constituency_portal" : "localbody_portal",
-      account.panchayathName || account.constituencyName,
-    );
+    try {
+      await writeAuditLog(
+        account.username,
+        "LOGIN",
+        account.role === "constituency" ? "constituency_portal" : "localbody_portal",
+        account.panchayathName || account.constituencyName,
+      );
+    } catch {
+      // Do not fail sign-in if audit logging fails
+    }
 
     const secure = isHttpsRequest(request);
     const response = NextResponse.json({
@@ -120,10 +133,15 @@ export async function POST(request: Request) {
       ...cookieOpts,
     });
     return response;
-  } catch {
+  } catch (err) {
     return NextResponse.json(
-      { error: "Malformed sign-in request." },
-      { status: 400 },
+      {
+        error:
+          err instanceof Error
+            ? err.message
+            : "Portal sign-in temporarily unavailable.",
+      },
+      { status: 500 },
     );
   }
 }

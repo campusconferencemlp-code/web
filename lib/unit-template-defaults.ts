@@ -1,5 +1,6 @@
 import type {
   CertificateLayoutConfig,
+  Poster2LayoutConfig,
   PosterLayoutConfig,
   TemplateFontKey,
   TemplateTextFieldConfig,
@@ -236,6 +237,226 @@ export const DEFAULT_POSTER_LAYOUT: PosterLayoutConfig = {
   ],
 };
 
+export const DEFAULT_POSTER2_LAYOUT: Poster2LayoutConfig = {
+  presidentPhoto: { x: 10, y: 24, w: 20, h: 16, radius: 18, visible: true },
+  secretaryPhoto: { x: 40, y: 24, w: 20, h: 16, radius: 18, visible: true },
+  treasurerPhoto: { x: 70, y: 24, w: 20, h: 16, radius: 18, visible: true },
+  vp1Photo: { x: 8, y: 50, w: 17, h: 13.5, radius: 14, visible: true },
+  vp2Photo: { x: 30, y: 50, w: 17, h: 13.5, radius: 14, visible: true },
+  vp3Photo: { x: 52, y: 50, w: 17, h: 13.5, radius: 14, visible: true },
+  vp4Photo: { x: 74, y: 50, w: 17, h: 13.5, radius: 14, visible: true },
+  js1Photo: { x: 8, y: 71, w: 17, h: 13.5, radius: 14, visible: true },
+  js2Photo: { x: 30, y: 71, w: 17, h: 13.5, radius: 14, visible: true },
+  js3Photo: { x: 52, y: 71, w: 17, h: 13.5, radius: 14, visible: true },
+  js4Photo: { x: 74, y: 71, w: 17, h: 13.5, radius: 14, visible: true },
+  fields: [
+    {
+      id: "unitName",
+      label: "Unit Name",
+      x: 50,
+      y: 13,
+      fontSize: 44,
+      fontFamily: "anek-malayalam",
+      fontWeight: "800",
+      color: "#0f172a",
+      align: "center",
+      visible: true,
+    },
+    {
+      id: "location",
+      label: "Ward · Panchayath · Constituency",
+      x: 50,
+      y: 18.5,
+      fontSize: 20,
+      fontFamily: "anek-malayalam",
+      fontWeight: "600",
+      color: "#475467",
+      align: "center",
+      visible: true,
+    },
+    {
+      id: "presidentName",
+      label: "President Name",
+      x: 20,
+      y: 42.5,
+      fontSize: 20,
+      fontFamily: "anek-malayalam",
+      fontWeight: "700",
+      color: "#0f172a",
+      align: "center",
+      visible: true,
+    },
+    {
+      id: "presidentPhone",
+      label: "President Phone",
+      x: 20,
+      y: 45.5,
+      fontSize: 13,
+      fontFamily: "mono",
+      fontWeight: "600",
+      color: "#475467",
+      align: "center",
+      visible: true,
+    },
+    {
+      id: "secretaryName",
+      label: "General Secretary Name",
+      x: 50,
+      y: 42.5,
+      fontSize: 20,
+      fontFamily: "anek-malayalam",
+      fontWeight: "700",
+      color: "#0f172a",
+      align: "center",
+      visible: true,
+    },
+    {
+      id: "secretaryPhone",
+      label: "General Secretary Phone",
+      x: 50,
+      y: 45.5,
+      fontSize: 13,
+      fontFamily: "mono",
+      fontWeight: "600",
+      color: "#475467",
+      align: "center",
+      visible: true,
+    },
+    {
+      id: "treasurerName",
+      label: "Treasurer Name",
+      x: 80,
+      y: 42.5,
+      fontSize: 20,
+      fontFamily: "anek-malayalam",
+      fontWeight: "700",
+      color: "#0f172a",
+      align: "center",
+      visible: true,
+    },
+    {
+      id: "treasurerPhone",
+      label: "Treasurer Phone",
+      x: 80,
+      y: 45.5,
+      fontSize: 13,
+      fontFamily: "mono",
+      fontWeight: "600",
+      color: "#475467",
+      align: "center",
+      visible: true,
+    },
+    {
+      id: "vp1Name",
+      label: "Vice President 1 Name",
+      x: 16.5,
+      y: 66,
+      fontSize: 16,
+      fontFamily: "anek-malayalam",
+      fontWeight: "700",
+      color: "#0f172a",
+      align: "center",
+      visible: true,
+    },
+    {
+      id: "vp2Name",
+      label: "Vice President 2 Name",
+      x: 38.5,
+      y: 66,
+      fontSize: 16,
+      fontFamily: "anek-malayalam",
+      fontWeight: "700",
+      color: "#0f172a",
+      align: "center",
+      visible: true,
+    },
+    {
+      id: "vp3Name",
+      label: "Vice President 3 Name",
+      x: 60.5,
+      y: 66,
+      fontSize: 16,
+      fontFamily: "anek-malayalam",
+      fontWeight: "700",
+      color: "#0f172a",
+      align: "center",
+      visible: true,
+    },
+    {
+      id: "vp4Name",
+      label: "Vice President 4 Name",
+      x: 82.5,
+      y: 66,
+      fontSize: 16,
+      fontFamily: "anek-malayalam",
+      fontWeight: "700",
+      color: "#0f172a",
+      align: "center",
+      visible: true,
+    },
+    {
+      id: "js1Name",
+      label: "Joint Secretary 1 Name",
+      x: 16.5,
+      y: 87,
+      fontSize: 16,
+      fontFamily: "anek-malayalam",
+      fontWeight: "700",
+      color: "#0f172a",
+      align: "center",
+      visible: true,
+    },
+    {
+      id: "js2Name",
+      label: "Joint Secretary 2 Name",
+      x: 38.5,
+      y: 87,
+      fontSize: 16,
+      fontFamily: "anek-malayalam",
+      fontWeight: "700",
+      color: "#0f172a",
+      align: "center",
+      visible: true,
+    },
+    {
+      id: "js3Name",
+      label: "Joint Secretary 3 Name",
+      x: 60.5,
+      y: 87,
+      fontSize: 16,
+      fontFamily: "anek-malayalam",
+      fontWeight: "700",
+      color: "#0f172a",
+      align: "center",
+      visible: true,
+    },
+    {
+      id: "js4Name",
+      label: "Joint Secretary 4 Name",
+      x: 82.5,
+      y: 87,
+      fontSize: 16,
+      fontFamily: "anek-malayalam",
+      fontWeight: "700",
+      color: "#0f172a",
+      align: "center",
+      visible: true,
+    },
+    {
+      id: "affiliationCode",
+      label: "Affiliation ID & Date",
+      x: 50,
+      y: 94,
+      fontSize: 14,
+      fontFamily: "mono",
+      fontWeight: "700",
+      color: "#056037",
+      align: "center",
+      visible: true,
+    },
+  ],
+};
+
 export const DEFAULT_CERTIFICATE_LAYOUT: CertificateLayoutConfig = {
   qrBox: { x: 82, y: 72, w: 11, h: 15.5, radius: 14, visible: true },
   fields: [
@@ -374,6 +595,38 @@ export function resolvePosterLayout(
   };
 }
 
+export function resolvePoster2Layout(
+  layout?: Poster2LayoutConfig,
+): Poster2LayoutConfig {
+  if (!layout) return structuredClone(DEFAULT_POSTER2_LAYOUT);
+  const existingMap = new Map(layout.fields.map((f) => [f.id, f]));
+  return {
+    presidentPhoto: {
+      ...DEFAULT_POSTER2_LAYOUT.presidentPhoto,
+      ...layout.presidentPhoto,
+    },
+    secretaryPhoto: {
+      ...DEFAULT_POSTER2_LAYOUT.secretaryPhoto,
+      ...layout.secretaryPhoto,
+    },
+    treasurerPhoto: {
+      ...DEFAULT_POSTER2_LAYOUT.treasurerPhoto,
+      ...layout.treasurerPhoto,
+    },
+    vp1Photo: { ...DEFAULT_POSTER2_LAYOUT.vp1Photo, ...layout.vp1Photo },
+    vp2Photo: { ...DEFAULT_POSTER2_LAYOUT.vp2Photo, ...layout.vp2Photo },
+    vp3Photo: { ...DEFAULT_POSTER2_LAYOUT.vp3Photo, ...layout.vp3Photo },
+    vp4Photo: { ...DEFAULT_POSTER2_LAYOUT.vp4Photo, ...layout.vp4Photo },
+    js1Photo: { ...DEFAULT_POSTER2_LAYOUT.js1Photo, ...layout.js1Photo },
+    js2Photo: { ...DEFAULT_POSTER2_LAYOUT.js2Photo, ...layout.js2Photo },
+    js3Photo: { ...DEFAULT_POSTER2_LAYOUT.js3Photo, ...layout.js3Photo },
+    js4Photo: { ...DEFAULT_POSTER2_LAYOUT.js4Photo, ...layout.js4Photo },
+    fields: DEFAULT_POSTER2_LAYOUT.fields.map(
+      (def) => existingMap.get(def.id) ?? { ...def },
+    ),
+  };
+}
+
 export function resolveCertificateLayout(
   layout?: CertificateLayoutConfig,
 ): CertificateLayoutConfig {
@@ -452,6 +705,20 @@ export function resolveFieldSampleOrLiveText(
         .filter(Boolean)
         .join("\n");
     }
+    case "vp1Name":
+    case "vp2Name":
+    case "vp3Name":
+    case "vp4Name": {
+      const idx = Number(fieldId.charAt(2)) - 1;
+      return conference.committee?.vicePresidents?.[idx]?.name || "";
+    }
+    case "js1Name":
+    case "js2Name":
+    case "js3Name":
+    case "js4Name": {
+      const idx = Number(fieldId.charAt(2)) - 1;
+      return conference.committee?.jointSecretaries?.[idx]?.name || "";
+    }
     case "affiliationCode":
       return `${conference.affiliationCode || conference.id.toUpperCase()} · ${conference.date}`;
     case "districtPresidentName":
@@ -485,8 +752,18 @@ export const SAMPLE_PREVIEW_CONFERENCE: UnitConferenceItem = {
     president: { name: "Mohammed Ajnas K P", phone: "9745532211" },
     generalSecretary: { name: "Aslam P", phone: "8589800545" },
     treasurer: { name: "Rashid K", phone: "9946215343" },
-    vicePresidents: [{ name: "Salman" }, { name: "Munsif" }, { name: "Fasal" }],
-    jointSecretaries: [{ name: "Shakeer" }, { name: "Anfas" }, { name: "Hazoom" }],
+    vicePresidents: [
+      { name: "Salman" },
+      { name: "Munsif" },
+      { name: "Fasal" },
+      { name: "Riyas" },
+    ],
+    jointSecretaries: [
+      { name: "Shakeer" },
+      { name: "Anfas" },
+      { name: "Hazoom" },
+      { name: "Nihal" },
+    ],
   },
 };
 
