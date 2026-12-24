@@ -25,16 +25,22 @@ import {
 export function MemberPortrait({
   member,
   className = "h-full w-full",
+  grayscale = true,
 }: {
   member: Pick<CommitteeMemberRecord, "name" | "photoSrc" | "stampColor">;
   className?: string;
+  grayscale?: boolean;
 }) {
   if (member.photoSrc) {
     return (
       <img
         src={member.photoSrc}
         alt={member.name}
-        className={`${className} object-cover object-top transition duration-300 group-hover:scale-[1.02]`}
+        className={`${className} object-cover object-top transition duration-300 ${
+          grayscale
+            ? "grayscale contrast-110 group-hover:grayscale-0"
+            : ""
+        }`}
       />
     );
   }
@@ -288,7 +294,7 @@ export function MemberProfileModal({
                   className="stamp-perforated w-full max-w-[240px] shadow-md sm:max-w-[260px]"
                 >
                   <div className="aspect-[4/4.5] w-full overflow-hidden bg-slate-200">
-                    <MemberPortrait member={member} />
+                    <MemberPortrait member={member} grayscale={false} />
                   </div>
                 </div>
               </div>

@@ -4,6 +4,7 @@ import * as React from "react";
 import {
   ArrowRight,
   Droplet,
+  Phone,
   Search,
   SlidersHorizontal,
   X,
@@ -23,6 +24,12 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
   Popover,
@@ -150,6 +157,7 @@ export function CommitteeClient({
   const [bloodFilter, setBloodFilter] = React.useState<"All" | BloodGroup>(
     "All",
   );
+  const [secretariatOpen, setSecretariatOpen] = React.useState(false);
 
   React.useEffect(() => {
     setMembers(initialMembers);
@@ -616,14 +624,10 @@ export function CommitteeClient({
                     <div className="mt-4 flex flex-wrap items-center gap-2">
                       <Button
                         type="button"
-                        onClick={() => {
-                          document
-                            .getElementById("site-footer")
-                            ?.scrollIntoView({ behavior: "smooth" });
-                        }}
+                        onClick={() => setSecretariatOpen(true)}
                         className="h-auto rounded-full bg-white px-3.5 py-1.5 text-[11px] font-bold text-[#141414] hover:bg-white/90 sm:px-4 sm:py-2 sm:text-xs"
                       >
-                        <span>Register now</span>
+                        <span>Contact Secretariat</span>
                         <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                       </Button>
                     </div>
@@ -725,6 +729,59 @@ export function CommitteeClient({
         member={selectedMember}
         onClose={() => setSelectedMember(null)}
       />
+
+      <Dialog open={secretariatOpen} onOpenChange={setSecretariatOpen}>
+        <DialogContent className="w-[calc(100%-2rem)] max-w-md rounded-3xl border-slate-200 bg-white p-6 text-[#111827]">
+          <DialogHeader>
+            <DialogTitle className="font-display text-xl font-extrabold">
+              msf Malappuram Secretariat
+            </DialogTitle>
+            <p className="text-xs text-slate-500">
+              Direct phone contact for the District President, General Secretary, and Treasurer.
+            </p>
+          </DialogHeader>
+
+          <div className="space-y-3 pt-1">
+            {executiveMembers.map((exec) => (
+              <div
+                key={exec.id}
+                className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-white">
+                    <MemberPortrait member={exec} grayscale={false} />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate font-display text-sm font-bold text-[#111827]">
+                      {exec.name}
+                    </p>
+                    <p className="truncate text-[11px] font-medium text-slate-500">
+                      {exec.role}
+                    </p>
+                  </div>
+                </div>
+
+                {exec.phone ? (
+                  <Button
+                    asChild
+                    size="sm"
+                    className="shrink-0 rounded-full bg-[#056037] px-3.5 text-xs font-bold text-white hover:bg-[#044d2b]"
+                  >
+                    <a href={`tel:${exec.phone.replace(/\s+/g, "")}`}>
+                      <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{exec.phone}</span>
+                    </a>
+                  </Button>
+                ) : (
+                  <span className="font-mono text-[11px] text-slate-400">
+                    No phone
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <JoinModal open={joinOpen} onClose={() => setJoinOpen(false)} />
     </div>
