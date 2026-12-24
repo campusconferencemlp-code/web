@@ -1124,6 +1124,7 @@ export default function AdminDashboardPage() {
         subtitle: evSubtitle,
         imageSrc: evImageSrc || undefined,
         extraPhotos: evExtraPhotos,
+        completingUpcomingId: completingUpcomingId || undefined,
         report: {
           overview: evOverview || evSubtitle,
           outcomes: outcomes.length ? outcomes : ["District unit resolution passed"],
@@ -1143,18 +1144,6 @@ export default function AdminDashboardPage() {
       setEvImageSrc("");
       setEvExtraPhotos([]);
       if (completingUpcomingId) {
-        const delRes = await fetch("/api/cms", {
-          method: "DELETE",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            type: "upcomingEvent",
-            id: completingUpcomingId,
-          }),
-        });
-        if (delRes.ok) {
-          const delPayload = (await delRes.json()) as CmsSnapshot;
-          setCms(delPayload);
-        }
         setCompletingUpcomingId(null);
       }
     }

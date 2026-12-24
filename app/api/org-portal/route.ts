@@ -282,6 +282,8 @@ export async function POST(request: Request) {
 
       case "scheduleUnit": {
         const title = String(body.data?.unitName || "").trim();
+        const unitNameMl =
+          String(body.data?.unitNameMl || "").trim() || undefined;
         const date = String(body.data?.date || "").trim();
         const venue = String(body.data?.venue || "").trim();
         const locationLink = sanitizeLocationLink(body.data?.locationLink);
@@ -319,6 +321,7 @@ export async function POST(request: Request) {
           id: itemId,
           kind: "unit",
           title,
+          unitNameMl,
           date,
           time,
           venue,

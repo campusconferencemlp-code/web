@@ -34,7 +34,7 @@ export function MemberPortrait({
       <img
         src={member.photoSrc}
         alt={member.name}
-        className={`${className} object-cover object-top grayscale contrast-110 transition duration-300 group-hover:grayscale-0`}
+        className={`${className} object-cover object-top transition duration-300 group-hover:scale-[1.02]`}
       />
     );
   }
@@ -133,34 +133,18 @@ export function MemberProfileModal({
           <div>
             {/* Top Bar */}
             <div className="flex items-start justify-between gap-4 border-b border-slate-200 bg-[#faf7ec] px-6 py-5">
-              <div className="flex items-center gap-4">
-                <div
-                  style={
-                    {
-                      "--stamp-color": member.stampColor,
-                      "--stamp-cut": "#faf7ec",
-                    } as React.CSSProperties
-                  }
-                  className="stamp-perforated h-20 w-18 shrink-0"
-                >
-                  <div className="h-full w-full overflow-hidden bg-slate-200">
-                    <MemberPortrait member={member} />
-                  </div>
-                </div>
-
-                <div>
-                  <Badge className="bg-[#161616] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#f5cf00] hover:bg-[#161616]">
-                    {member.level === "district"
-                      ? "District Committee"
-                      : "Constituency Committee"}
-                  </Badge>
-                  <DialogTitle className="mt-1.5 font-display text-2xl font-extrabold tracking-tight sm:text-3xl">
-                    {member.name}
-                  </DialogTitle>
-                  <p className="text-xs font-semibold text-slate-600 sm:text-sm">
-                    {member.role}
-                  </p>
-                </div>
+              <div>
+                <Badge className="bg-[#161616] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#f5cf00] hover:bg-[#161616]">
+                  {member.level === "district"
+                    ? "District Committee"
+                    : "Constituency Committee"}
+                </Badge>
+                <DialogTitle className="mt-1.5 font-display text-2xl font-extrabold tracking-tight sm:text-3xl">
+                  {member.name}
+                </DialogTitle>
+                <p className="text-xs font-semibold text-slate-600 sm:text-sm">
+                  {member.role}
+                </p>
               </div>
 
               <Button
@@ -175,9 +159,9 @@ export function MemberProfileModal({
               </Button>
             </div>
 
-            {/* Profile Details + Unique QR Code */}
-            <div className="grid grid-cols-1 gap-6 p-6 sm:grid-cols-12">
-              <div className="space-y-4 sm:col-span-7">
+            {/* Large Profile Photo + Details */}
+            <div className="grid grid-cols-1 items-center gap-6 p-6 sm:grid-cols-12">
+              <div className="order-2 space-y-4 sm:order-1 sm:col-span-7">
                 <dl className="space-y-3 text-sm">
                   <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
                     <dt className="inline-flex items-center gap-2 font-medium text-slate-600">
@@ -293,6 +277,21 @@ export function MemberProfileModal({
                 ) : null}
               </div>
 
+              <div className="order-1 flex justify-center sm:order-2 sm:col-span-5">
+                <div
+                  style={
+                    {
+                      "--stamp-color": member.stampColor,
+                      "--stamp-cut": "#ffffff",
+                    } as React.CSSProperties
+                  }
+                  className="stamp-perforated w-full max-w-[240px] shadow-md sm:max-w-[260px]"
+                >
+                  <div className="aspect-[4/4.5] w-full overflow-hidden bg-slate-200">
+                    <MemberPortrait member={member} />
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         )}

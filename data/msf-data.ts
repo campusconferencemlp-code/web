@@ -112,6 +112,7 @@ export interface UpcomingScheduleItem {
   id: string;
   kind: "event" | "unit";
   title: string;
+  unitNameMl?: string;
   date: string;
   time?: string;
   venue: string;

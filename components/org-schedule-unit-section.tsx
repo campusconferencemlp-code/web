@@ -63,6 +63,7 @@ export function OrgScheduleUnitSection({
   saving?: boolean;
   onScheduleUnit: (payload: {
     unitName: string;
+    unitNameMl?: string;
     wardNo?: string;
     panchayath: string;
     date: string;
@@ -76,6 +77,7 @@ export function OrgScheduleUnitSection({
 }) {
   const [open, setOpen] = React.useState(false);
   const [unitName, setUnitName] = React.useState("");
+  const [unitNameMl, setUnitNameMl] = React.useState("");
   const [wardNo, setWardNo] = React.useState("");
   const [panchayath, setPanchayath] = React.useState(
     fixedPanchayathName || panchayathOptions[0] || "",
@@ -98,7 +100,7 @@ export function OrgScheduleUnitSection({
       return;
     }
     const cleanPanchayath = fixedPanchayathName || panchayath.trim();
-    if (!unitName.trim() && !venue.trim() && !rawDate.trim()) {
+    if (!unitName.trim() && !unitNameMl.trim() && !venue.trim() && !rawDate.trim()) {
       setDraftPosterUrl(null);
       return;
     }
@@ -107,6 +109,7 @@ export function OrgScheduleUnitSection({
       const url = await renderSchedulePosterDataUrl(
         {
           unitName: unitName.trim() || "Unit Conference",
+          unitNameMl: unitNameMl.trim() || undefined,
           date: rawDate.trim() ? formatIsoToReadable(rawDate.trim()) : "",
           time: time.trim() || undefined,
           venue: venue.trim() || "",
@@ -124,6 +127,7 @@ export function OrgScheduleUnitSection({
   }, [
     open,
     unitName,
+    unitNameMl,
     panchayath,
     fixedPanchayathName,
     rawDate,
@@ -144,13 +148,14 @@ export function OrgScheduleUnitSection({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanPanchayath = fixedPanchayathName || panchayath.trim();
-    if (!unitName.trim() || !cleanPanchayath || !rawDate.trim() || !venue.trim()) {
+    if (!unitName.trim() || !unitNameMl.trim() || !cleanPanchayath || !rawDate.trim() || !venue.trim()) {
       return;
     }
     const readableDate = formatIsoToReadable(rawDate.trim());
     const cleanTime = time.trim() || undefined;
     const posterInput = {
       unitName: unitName.trim(),
+      unitNameMl: unitNameMl.trim(),
       date: readableDate,
       time: cleanTime,
       venue: venue.trim(),
@@ -165,6 +170,7 @@ export function OrgScheduleUnitSection({
 
     const ok = await onScheduleUnit({
       unitName: unitName.trim(),
+      unitNameMl: unitNameMl.trim(),
       wardNo: wardNo.trim() || undefined,
       panchayath: cleanPanchayath,
       date: readableDate,
@@ -188,6 +194,7 @@ export function OrgScheduleUnitSection({
         document.body.removeChild(a);
       }
       setUnitName("");
+      setUnitNameMl("");
       setWardNo("");
       setRawDate("");
       setVenue("");
@@ -292,6 +299,7 @@ export function OrgScheduleUnitSection({
                     const dataUrl = await renderSchedulePosterDataUrl(
                       {
                         unitName: item.title,
+                        unitNameMl: item.unitNameMl,
                         date: item.date,
                         time: item.time,
                         venue: item.venue,
@@ -347,6 +355,20 @@ export function OrgScheduleUnitSection({
                 value={unitName}
                 onChange={(e) => setUnitName(e.target.value)}
                 placeholder="e.g. Nirapp Unit Conference"
+                className="mt-1 h-auto rounded-xl border-slate-300 px-3.5 py-2 text-sm"
+              />
+            </div>
+
+            <div>
+              <Label className="text-xs font-bold">
+                Unit Name in Malayalam *
+              </Label>
+              <Input
+                type="text"
+                required
+                value={unitNameMl}
+                onChange={(e) => setUnitNameMl(e.target.value)}
+                placeholder="ഉദാ: നിറപ്പ് യൂണിറ്റ് സമ്മേളനം"
                 className="mt-1 h-auto rounded-xl border-slate-300 px-3.5 py-2 text-sm"
               />
             </div>

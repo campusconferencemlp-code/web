@@ -8,9 +8,10 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react";
-import type {
-  BloodGroup,
-  CommitteeMemberRecord,
+import {
+  STAMP_PALETTE,
+  type BloodGroup,
+  type CommitteeMemberRecord,
 } from "@/data/msf-data";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
@@ -701,10 +702,13 @@ export function CommitteeClient({
                 </div>
 
                 <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-                  {constituencyMembers.map((member) => (
+                  {constituencyMembers.map((member, idx) => (
                     <StampCard
                       key={member.id}
-                      member={member}
+                      member={{
+                        ...member,
+                        stampColor: STAMP_PALETTE[idx % STAMP_PALETTE.length],
+                      }}
                       onSelect={setSelectedMember}
                     />
                   ))}

@@ -648,6 +648,7 @@ import {
 
 export interface SchedulePosterInput {
   unitName: string;
+  unitNameMl?: string;
   date: string;
   time?: string;
   venue: string;

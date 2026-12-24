@@ -141,6 +141,7 @@ export async function POST(request: Request) {
 
       case "event": {
         const d = body.data as Partial<EventItem> & {
+          completingUpcomingId?: string;
           extraPhotos?: Array<{
             id?: string;
             src?: string;
@@ -210,6 +211,9 @@ export async function POST(request: Request) {
           photos: resolvedPhotos,
         };
         await upsertEvent(event);
+        if (d.completingUpcomingId?.trim()) {
+          await deleteUpcomingEvent(d.completingUpcomingId.trim());
+        }
         await writeAuditLog(session.email, "UPSERT", "events", event.title);
         break;
       }

@@ -898,6 +898,10 @@ export async function saveConstituencyCommitteeAndSync(
       c.name.toLowerCase() === account.constituencyName.toLowerCase(),
   );
   const zone = constMeta?.zone ?? "Central";
+  const colorOffset = Array.from(account.constituencyId).reduce(
+    (sum, ch) => sum + ch.charCodeAt(0),
+    0,
+  );
 
   const syncedBearers: Array<{
     key: string;
@@ -911,21 +915,21 @@ export async function saveConstituencyCommitteeAndSync(
       role: "President",
       member: committee.president,
       sortOrder: 100,
-      stampColor: STAMP_PALETTE[0],
+      stampColor: STAMP_PALETTE[colorOffset % STAMP_PALETTE.length],
     },
     {
       key: `const-${account.constituencyId}-secretary`,
       role: "General Secretary",
       member: committee.generalSecretary,
       sortOrder: 101,
-      stampColor: STAMP_PALETTE[2],
+      stampColor: STAMP_PALETTE[(colorOffset + 2) % STAMP_PALETTE.length],
     },
     {
       key: `const-${account.constituencyId}-treasurer`,
       role: "Treasurer",
       member: committee.treasurer,
       sortOrder: 102,
-      stampColor: STAMP_PALETTE[1],
+      stampColor: STAMP_PALETTE[(colorOffset + 4) % STAMP_PALETTE.length],
     },
   ];
 

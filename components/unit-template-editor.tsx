@@ -3,6 +3,8 @@
 import * as React from "react";
 import QRCode from "qrcode";
 import {
+  AlignCenterHorizontal,
+  AlignCenterVertical,
   Award,
   Download,
   Eye,
@@ -13,8 +15,10 @@ import {
   Move,
   Pencil,
   Pipette,
+  Plus,
   QrCode,
   RotateCcw,
+  Ruler,
   Type,
   Upload,
   X,
@@ -182,8 +186,12 @@ export function UnitTemplateEditor({
   const [customColorOpen, setCustomColorOpen] = React.useState(false);
   const customColorInputRef = React.useRef<HTMLInputElement | null>(null);
   const [showGuides, setShowGuides] = React.useState(true);
+  const [showRulers, setShowRulers] = React.useState(true);
   const [snapEnabled, setSnapEnabled] = React.useState(true);
   const [marginPct, setMarginPct] = React.useState(5);
+  const [customGuides, setCustomGuides] = React.useState<
+    Array<{ id: string; axis: "x" | "y"; pct: number }>
+  >([]);
   const [activeGuides, setActiveGuides] = React.useState<{
     x: number | null;
     y: number | null;
@@ -193,7 +201,7 @@ export function UnitTemplateEditor({
   const dragStateRef = React.useRef<{
     pointerId: number;
     action: "move" | "resize";
-    kind: "image" | "text";
+    kind: "image" | "text" | "guide";
     id: string;
     startClientX: number;
     startClientY: number;
@@ -375,6 +383,10 @@ export function UnitTemplateEditor({
       snapXTargets.push(marginPct, 100 - marginPct);
       snapYTargets.push(marginPct, 100 - marginPct);
     }
+    for (const g of customGuides) {
+      if (g.axis === "x") snapXTargets.push(g.pct);
+      else snapYTargets.push(g.pct);
+    }
     for (const f of textFields) {
       if (!f.visible || (drag.kind === "text" && f.id === drag.id)) continue;
       snapXTargets.push(f.x);
@@ -399,6 +411,19 @@ export function UnitTemplateEditor({
       }
       return snapped;
     };
+
+    if (drag.kind === "guide") {
+      const nextX = Math.max(1, Math.min(99, Math.round((drag.originX + dxPct) * 10) / 10));
+      const nextY = Math.max(1, Math.min(99, Math.round((drag.originY + dyPct) * 10) / 10));
+      setCustomGuides((prev) =>
+        prev.map((g) =>
+          g.id === drag.id
+            ? { ...g, pct: g.axis === "x" ? nextX : nextY }
+            : g,
+        ),
+      );
+      return;
+    }
 
     if (drag.kind === "image") {
       if (drag.action === "move") {
@@ -802,6 +827,21 @@ export function UnitTemplateEditor({
 
                 <Button
                   type="button"
+                  variant={showRulers ? "default" : "outline"}
+                  size="xs"
+                  onClick={() => setShowRulers((v) => !v)}
+                  className={
+                    showRulers
+                      ? "rounded-full bg-[#111827] text-white"
+                      : "rounded-full"
+                  }
+                >
+                  <Ruler className="h-3 w-3" />
+                  <span>Rulers</span>
+                </Button>
+
+                <Button
+                  type="button"
                   variant={showGuides ? "default" : "outline"}
                   size="xs"
                   onClick={() => setShowGuides((v) => !v)}
@@ -842,6 +882,112 @@ export function UnitTemplateEditor({
                   <option value={8}>Margin: 8%</option>
                   <option value={10}>Margin: 10%</option>
                 </select>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  onClick={() =>
+                    setCustomGuides((prev) => [
+                      ...prev,
+                      { id: `gx-${Date.now()}`, axis: "x", pct: 50 },
+                    ])
+                  }
+                  className="rounded-full bg-white"
+                  title="Add draggable vertical guide"
+                >
+                  <Plus className="h-3 w-3" />
+                  <span>V-Guide</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  onClick={() =>
+                    setCustomGuides((prev) => [
+                      ...prev,
+                      { id: `gy-${Date.now()}`, axis: "y", pct: 50 },
+                    ])
+                  }
+                  className="rounded-full bg-white"
+                  title="Add draggable horizontal guide"
+                >
+                  <Plus className="h-3 w-3" />
+                  <span>H-Guide</span>
+                </Button>
+
+                {selectedKind === "text" && activeTextField ? (
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={() => patchTextField(activeTextField.id, { x: 50 })}
+                      className="rounded-full bg-white"
+                      title="Center selected element horizontally"
+                    >
+                      <AlignCenterHorizontal className="h-3 w-3" />
+                      <span>Center X</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={() => patchTextField(activeTextField.id, { y: 50 })}
+                      className="rounded-full bg-white"
+                      title="Center selected element vertically"
+                    >
+                      <AlignCenterVertical className="h-3 w-3" />
+                      <span>Center Y</span>
+                    </Button>
+                  </>
+                ) : selectedKind === "image" && activeImageSlot ? (
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={() =>
+                        patchImageBox(activeImageSlot.key, {
+                          x: Math.round((50 - activeImageSlot.box.w / 2) * 10) / 10,
+                        })
+                      }
+                      className="rounded-full bg-white"
+                      title="Center image box horizontally"
+                    >
+                      <AlignCenterHorizontal className="h-3 w-3" />
+                      <span>Center X</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={() =>
+                        patchImageBox(activeImageSlot.key, {
+                          y: Math.round((50 - activeImageSlot.box.h / 2) * 10) / 10,
+                        })
+                      }
+                      className="rounded-full bg-white"
+                      title="Center image box vertically"
+                    >
+                      <AlignCenterVertical className="h-3 w-3" />
+                      <span>Center Y</span>
+                    </Button>
+                  </>
+                ) : null}
+
+                {customGuides.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    onClick={() => setCustomGuides([])}
+                    className="rounded-full text-rose-600 hover:bg-rose-50"
+                  >
+                    <X className="h-3 w-3" />
+                    <span>Clear Guides</span>
+                  </Button>
+                )}
               </div>
 
               <span className="font-mono text-[10px] text-slate-400">
@@ -856,17 +1002,91 @@ export function UnitTemplateEditor({
             )}
 
             <div className="rounded-2xl border border-slate-200 bg-slate-100/80 p-3 sm:p-4">
-              <div
-                ref={stageRef}
-                onPointerMove={handleStagePointerMove}
-                onPointerUp={stopDrag}
-                onPointerCancel={stopDrag}
-                style={{
-                  aspectRatio: `${exportW} / ${exportH}`,
-                  touchAction: "none",
-                }}
-                className="relative mx-auto w-full max-w-[540px] select-none overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm"
-              >
+              <div className="mx-auto w-full max-w-[566px]">
+                {showRulers && (
+                  <div className="mb-1 flex items-end pl-6">
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      title="Click ruler to add a vertical guide"
+                      onClick={(e) => {
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        const pct = Math.max(
+                          2,
+                          Math.min(
+                            98,
+                            Math.round(((e.clientX - rect.left) / rect.width) * 1000) /
+                              10,
+                          ),
+                        );
+                        setCustomGuides((prev) => [
+                          ...prev,
+                          { id: `gx-${Date.now()}`, axis: "x", pct },
+                        ]);
+                      }}
+                      className="relative h-5 w-full cursor-crosshair overflow-hidden rounded-t-lg border border-slate-300 bg-white font-mono text-[8px] text-slate-500"
+                    >
+                      {[0, 20, 40, 50, 60, 80, 100].map((pct) => (
+                        <div
+                          key={pct}
+                          style={{ left: `${pct}%` }}
+                          className="absolute inset-y-0 flex flex-col justify-between border-l border-slate-300 pl-0.5"
+                        >
+                          <span>{Math.round((pct / 100) * exportW)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex items-stretch">
+                  {showRulers && (
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      title="Click ruler to add a horizontal guide"
+                      onClick={(e) => {
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        const pct = Math.max(
+                          2,
+                          Math.min(
+                            98,
+                            Math.round(((e.clientY - rect.top) / rect.height) * 1000) /
+                              10,
+                          ),
+                        );
+                        setCustomGuides((prev) => [
+                          ...prev,
+                          { id: `gy-${Date.now()}`, axis: "y", pct },
+                        ]);
+                      }}
+                      className="relative mr-1 w-5 shrink-0 cursor-crosshair overflow-hidden rounded-l-lg border border-slate-300 bg-white font-mono text-[8px] text-slate-500"
+                    >
+                      {[0, 20, 40, 50, 60, 80].map((pct) => (
+                        <div
+                          key={pct}
+                          style={{ top: `${pct}%` }}
+                          className="absolute inset-x-0 border-t border-slate-300 pt-0.5 text-center leading-none"
+                        >
+                          <span className="block -rotate-90 origin-center text-[7px]">
+                            {Math.round((pct / 100) * exportH)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div
+                    ref={stageRef}
+                    onPointerMove={handleStagePointerMove}
+                    onPointerUp={stopDrag}
+                    onPointerCancel={stopDrag}
+                    style={{
+                      aspectRatio: `${exportW} / ${exportH}`,
+                      touchAction: "none",
+                    }}
+                    className="relative w-full select-none overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm"
+                  >
                 {activeBgSrc ? (
                   <img
                     src={activeBgSrc}
@@ -939,6 +1159,54 @@ export function UnitTemplateEditor({
                     className="pointer-events-none absolute inset-x-0 z-30 h-px -translate-y-1/2 bg-rose-500 shadow-[0_0_6px_rgba(244,63,94,0.65)]"
                   />
                 )}
+
+                {/* User-Added Draggable Ruler Guides */}
+                {customGuides.map((g) => (
+                  <div
+                    key={g.id}
+                    onPointerDown={(e) => {
+                      e.stopPropagation();
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                      dragStateRef.current = {
+                        pointerId: e.pointerId,
+                        action: "move",
+                        kind: "guide",
+                        id: g.id,
+                        startClientX: e.clientX,
+                        startClientY: e.clientY,
+                        originX: g.axis === "x" ? g.pct : 0,
+                        originY: g.axis === "y" ? g.pct : 0,
+                        originW: 0,
+                        originH: 0,
+                      };
+                    }}
+                    onDoubleClick={(e) => {
+                      e.stopPropagation();
+                      setCustomGuides((prev) =>
+                        prev.filter((item) => item.id !== g.id),
+                      );
+                    }}
+                    style={
+                      g.axis === "x"
+                        ? { left: `${g.pct}%` }
+                        : { top: `${g.pct}%` }
+                    }
+                    title="Drag to move guide · Double-click to remove"
+                    className={`group absolute z-20 ${
+                      g.axis === "x"
+                        ? "inset-y-0 w-2 -translate-x-1/2 cursor-ew-resize"
+                        : "inset-x-0 h-2 -translate-y-1/2 cursor-ns-resize"
+                    }`}
+                  >
+                    <div
+                      className={
+                        g.axis === "x"
+                          ? "mx-auto h-full w-px bg-cyan-500 group-hover:w-0.5"
+                          : "my-auto h-px w-full bg-cyan-500 group-hover:h-0.5"
+                      }
+                    />
+                  </div>
+                ))}
 
                 {/* Draggable & Resizable Image / QR Boxes */}
                 {imageSlots.map(({ key, box }) => {
@@ -1097,6 +1365,8 @@ export function UnitTemplateEditor({
                     </div>
                   );
                 })}
+              </div>
+              </div>
               </div>
             </div>
           </div>

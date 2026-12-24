@@ -591,6 +591,7 @@ export function resolveSchedulePosterLayout(
 
 export const SAMPLE_SCHEDULE_POSTER_PREVIEW = {
   unitName: "Kaliyala Unit Conference",
+  unitNameMl: "കളിയാല യൂണിറ്റ് സമ്മേളനം",
   panchayath: "Valanchery Municipality",
   constituency: "Kottakkal Constituency",
   date: "23 Dec 2026",
@@ -602,6 +603,7 @@ export function resolveSchedulePosterFieldText(
   fieldId: string,
   input: {
     unitName: string;
+    unitNameMl?: string;
     date: string;
     time?: string;
     venue: string;
@@ -611,7 +613,7 @@ export function resolveSchedulePosterFieldText(
 ): string {
   switch (fieldId) {
     case "unitName":
-      return input.unitName || "";
+      return input.unitNameMl?.trim() || input.unitName || "";
     case "panchayath":
       return input.panchayath || "";
     case "constituency":
