@@ -1632,6 +1632,49 @@ export function ConstituencyPortalClient() {
                         )}
                       </Card>
 
+                      {/* Pending Review Unit Conferences in Constituency */}
+                      {pendingConfs.length > 0 && (
+                        <Card className="gap-4 rounded-2xl border-amber-300 bg-amber-50/40 p-4 shadow-none sm:rounded-3xl sm:p-6">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <CalendarCheck className="h-5 w-5 text-amber-700" />
+                              <h2 className="font-display text-lg font-bold text-[#111827] sm:text-xl">
+                                Pending Admin Review ({pendingConfs.length})
+                              </h2>
+                            </div>
+                            <span className="font-mono text-[11px] text-amber-800">
+                              Awaiting District Admin approval
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                            {pendingConfs.map((uc) => (
+                              <button
+                                key={uc.id}
+                                type="button"
+                                onClick={() => setSelectedConference(uc)}
+                                className="flex items-start justify-between gap-3 rounded-2xl border border-amber-200 bg-white p-3.5 text-left text-xs transition hover:border-amber-400"
+                              >
+                                <div className="min-w-0 space-y-0.5">
+                                  <p className="truncate font-bold text-[#111827]">
+                                    {uc.unitName}
+                                  </p>
+                                  <p className="truncate text-[11px] text-slate-600">
+                                    {uc.wardNo ? `Ward ${uc.wardNo} · ` : ""}
+                                    {uc.panchayath || account.constituencyName}
+                                  </p>
+                                  <p className="truncate text-[11px] text-slate-500">
+                                    Pres: {uc.president} · {uc.date}
+                                  </p>
+                                </div>
+                                <Badge className="shrink-0 bg-amber-100 text-[10px] font-bold text-amber-900 hover:bg-amber-100">
+                                  Pending
+                                </Badge>
+                              </button>
+                            ))}
+                          </div>
+                        </Card>
+                      )}
+
                       {/* Approved Unit Conferences in Constituency */}
                       <Card className="gap-4 rounded-2xl border-slate-200 bg-white p-4 shadow-none sm:rounded-3xl sm:p-6">
                         <div className="flex flex-wrap items-center justify-between gap-3">

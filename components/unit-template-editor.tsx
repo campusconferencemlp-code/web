@@ -8,6 +8,8 @@ import {
   Eye,
   EyeOff,
   FileImage,
+  Grid3X3,
+  Magnet,
   Move,
   Pencil,
   Pipette,
@@ -179,6 +181,13 @@ export function UnitTemplateEditor({
   const [uploadError, setUploadError] = React.useState<string | null>(null);
   const [customColorOpen, setCustomColorOpen] = React.useState(false);
   const customColorInputRef = React.useRef<HTMLInputElement | null>(null);
+  const [showGuides, setShowGuides] = React.useState(true);
+  const [snapEnabled, setSnapEnabled] = React.useState(true);
+  const [marginPct, setMarginPct] = React.useState(5);
+  const [activeGuides, setActiveGuides] = React.useState<{
+    x: number | null;
+    y: number | null;
+  }>({ x: null, y: null });
 
   const stageRef = React.useRef<HTMLDivElement | null>(null);
   const dragStateRef = React.useRef<{
@@ -360,18 +369,96 @@ export function UnitTemplateEditor({
     const dxPct = ((e.clientX - drag.startClientX) / rect.width) * 100;
     const dyPct = ((e.clientY - drag.startClientY) / rect.height) * 100;
 
+    const snapXTargets: number[] = [50];
+    const snapYTargets: number[] = [50];
+    if (marginPct > 0) {
+      snapXTargets.push(marginPct, 100 - marginPct);
+      snapYTargets.push(marginPct, 100 - marginPct);
+    }
+    for (const f of textFields) {
+      if (!f.visible || (drag.kind === "text" && f.id === drag.id)) continue;
+      snapXTargets.push(f.x);
+      snapYTargets.push(f.y);
+    }
+    for (const s of imageSlots) {
+      if (s.box.visible === false || (drag.kind === "image" && s.key === drag.id))
+        continue;
+      snapXTargets.push(s.box.x, s.box.x + s.box.w / 2, s.box.x + s.box.w);
+      snapYTargets.push(s.box.y, s.box.y + s.box.h / 2, s.box.y + s.box.h);
+    }
+
+    const findNearestSnap = (val: number, targets: number[], threshold = 1.1) => {
+      let bestDist = threshold;
+      let snapped: number | null = null;
+      for (const t of targets) {
+        const d = Math.abs(val - t);
+        if (d < bestDist) {
+          bestDist = d;
+          snapped = t;
+        }
+      }
+      return snapped;
+    };
+
     if (drag.kind === "image") {
       if (drag.action === "move") {
-        const nextX = Math.max(
+        let nextX = Math.max(
           0,
           Math.min(100 - drag.originW, Math.round((drag.originX + dxPct) * 10) / 10),
         );
-        const nextY = Math.max(
+        let nextY = Math.max(
           0,
           Math.min(100 - drag.originH, Math.round((drag.originY + dyPct) * 10) / 10),
         );
+        let guideX: number | null = null;
+        let guideY: number | null = null;
+
+        if (snapEnabled) {
+          // Check left, center, and right edges of box
+          const leftSnap = findNearestSnap(nextX, snapXTargets);
+          const centerXSnap = findNearestSnap(
+            nextX + drag.originW / 2,
+            snapXTargets,
+          );
+          const rightSnap = findNearestSnap(
+            nextX + drag.originW,
+            snapXTargets,
+          );
+          if (centerXSnap !== null) {
+            nextX = Math.round((centerXSnap - drag.originW / 2) * 10) / 10;
+            guideX = centerXSnap;
+          } else if (leftSnap !== null) {
+            nextX = Math.round(leftSnap * 10) / 10;
+            guideX = leftSnap;
+          } else if (rightSnap !== null) {
+            nextX = Math.round((rightSnap - drag.originW) * 10) / 10;
+            guideX = rightSnap;
+          }
+
+          const topSnap = findNearestSnap(nextY, snapYTargets);
+          const centerYSnap = findNearestSnap(
+            nextY + drag.originH / 2,
+            snapYTargets,
+          );
+          const bottomSnap = findNearestSnap(
+            nextY + drag.originH,
+            snapYTargets,
+          );
+          if (centerYSnap !== null) {
+            nextY = Math.round((centerYSnap - drag.originH / 2) * 10) / 10;
+            guideY = centerYSnap;
+          } else if (topSnap !== null) {
+            nextY = Math.round(topSnap * 10) / 10;
+            guideY = topSnap;
+          } else if (bottomSnap !== null) {
+            nextY = Math.round((bottomSnap - drag.originH) * 10) / 10;
+            guideY = bottomSnap;
+          }
+        }
+        setActiveGuides({ x: guideX, y: guideY });
         patchImageBox(drag.id as ImageSlotKey, { x: nextX, y: nextY });
       } else {
+        setActiveGuides({ x: null, y: null });
         const nextW = Math.max(
           5,
           Math.min(80, Math.round((drag.originW + dxPct) * 10) / 10),
@@ -383,14 +470,29 @@ export function UnitTemplateEditor({
         patchImageBox(drag.id as ImageSlotKey, { w: nextW, h: nextH });
       }
     } else {
-      const nextX = Math.max(
+      let nextX = Math.max(
         2,
         Math.min(98, Math.round((drag.originX + dxPct) * 10) / 10),
       );
-      const nextY = Math.max(
+      let nextY = Math.max(
         2,
         Math.min(98, Math.round((drag.originY + dyPct) * 10) / 10),
       );
+      let guideX: number | null = null;
+      let guideY: number | null = null;
+      if (snapEnabled) {
+        const sx = findNearestSnap(nextX, snapXTargets);
+        const sy = findNearestSnap(nextY, snapYTargets);
+        if (sx !== null) {
+          nextX = Math.round(sx * 10) / 10;
+          guideX = sx;
+        }
+        if (sy !== null) {
+          nextY = Math.round(sy * 10) / 10;
+          guideY = sy;
+        }
+      }
+      setActiveGuides({ x: guideX, y: guideY });
       patchTextField(drag.id, { x: nextX, y: nextY });
     }
   };
@@ -398,6 +500,7 @@ export function UnitTemplateEditor({
   const stopDrag = (e: React.PointerEvent<HTMLDivElement>) => {
     if (dragStateRef.current?.pointerId === e.pointerId) {
       dragStateRef.current = null;
+      setActiveGuides({ x: null, y: null });
     }
   };
 
@@ -696,6 +799,49 @@ export function UnitTemplateEditor({
                   <RotateCcw className="h-3 w-3" />
                   <span>Reset Positions</span>
                 </Button>
+
+                <Button
+                  type="button"
+                  variant={showGuides ? "default" : "outline"}
+                  size="xs"
+                  onClick={() => setShowGuides((v) => !v)}
+                  className={
+                    showGuides
+                      ? "rounded-full bg-[#056037] text-white"
+                      : "rounded-full"
+                  }
+                >
+                  <Grid3X3 className="h-3 w-3" />
+                  <span>Guides</span>
+                </Button>
+
+                <Button
+                  type="button"
+                  variant={snapEnabled ? "default" : "outline"}
+                  size="xs"
+                  onClick={() => setSnapEnabled((v) => !v)}
+                  className={
+                    snapEnabled
+                      ? "rounded-full bg-slate-800 text-white"
+                      : "rounded-full"
+                  }
+                >
+                  <Magnet className="h-3 w-3" />
+                  <span>Snap</span>
+                </Button>
+
+                <select
+                  value={marginPct}
+                  onChange={(e) => setMarginPct(Number(e.target.value))}
+                  aria-label="Safe margin percentage"
+                  className="h-7 rounded-full border border-slate-300 bg-white px-2.5 font-mono text-[10.5px] font-semibold text-slate-700"
+                >
+                  <option value={0}>Margin: Off</option>
+                  <option value={4}>Margin: 4%</option>
+                  <option value={5}>Margin: 5%</option>
+                  <option value={8}>Margin: 8%</option>
+                  <option value={10}>Margin: 10%</option>
+                </select>
               </div>
 
               <span className="font-mono text-[10px] text-slate-400">
@@ -746,6 +892,52 @@ export function UnitTemplateEditor({
                       Upload custom background image or customize placeholder layout directly
                     </p>
                   </div>
+                )}
+
+                {/* Safe Margin & Alignment Guides Overlay */}
+                {showGuides && (
+                  <div className="pointer-events-none absolute inset-0 z-10">
+                    {/* Safe Margin Box */}
+                    {marginPct > 0 && (
+                      <div
+                        style={{
+                          top: `${marginPct}%`,
+                          right: `${marginPct}%`,
+                          bottom: `${marginPct}%`,
+                          left: `${marginPct}%`,
+                        }}
+                        className="absolute border border-dashed border-emerald-600/60"
+                      >
+                        <span className="absolute -top-4 left-0 rounded bg-emerald-700/80 px-1 font-mono text-[8.5px] font-bold text-white">
+                          {marginPct}% margin
+                        </span>
+                      </div>
+                    )}
+
+                    {/* Center Crosshairs */}
+                    <div className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 border-l border-dashed border-sky-500/60" />
+                    <div className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 border-t border-dashed border-sky-500/60" />
+
+                    {/* Rule-of-Thirds Guides */}
+                    <div className="absolute inset-y-0 left-1/3 w-px border-l border-dotted border-slate-400/40" />
+                    <div className="absolute inset-y-0 left-2/3 w-px border-l border-dotted border-slate-400/40" />
+                    <div className="absolute inset-x-0 top-1/3 h-px border-t border-dotted border-slate-400/40" />
+                    <div className="absolute inset-x-0 top-2/3 h-px border-t border-dotted border-slate-400/40" />
+                  </div>
+                )}
+
+                {/* Active Smart Snap Guides while dragging */}
+                {activeGuides.x !== null && (
+                  <div
+                    style={{ left: `${activeGuides.x}%` }}
+                    className="pointer-events-none absolute inset-y-0 z-30 w-px -translate-x-1/2 bg-rose-500 shadow-[0_0_6px_rgba(244,63,94,0.65)]"
+                  />
+                )}
+                {activeGuides.y !== null && (
+                  <div
+                    style={{ top: `${activeGuides.y}%` }}
+                    className="pointer-events-none absolute inset-x-0 z-30 h-px -translate-y-1/2 bg-rose-500 shadow-[0_0_6px_rgba(244,63,94,0.65)]"
+                  />
                 )}
 
                 {/* Draggable & Resizable Image / QR Boxes */}
