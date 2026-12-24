@@ -84,7 +84,7 @@ interface ConstituencySnapshot {
 interface LocalBodyDraftRow {
   name: string;
   kind: "Grama Panchayath" | "Municipality";
-  targetUnits: number;
+  targetUnits: number | "";
 }
 
 export function ConstituencyPortalClient() {
@@ -272,7 +272,12 @@ export function ConstituencyPortalClient() {
 
   const handleSaveLocalBodies = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cleaned = localBodiesDraft.filter((b) => b.name.trim().length > 0);
+    const cleaned = localBodiesDraft
+      .filter((b) => b.name.trim().length > 0)
+      .map((b) => ({
+        ...b,
+        targetUnits: Math.max(1, Number(b.targetUnits) || 1),
+      }));
     if (cleaned.length === 0) {
       notify("err", "Add at least one Panchayath or Municipality.");
       return;
@@ -608,21 +613,24 @@ export function ConstituencyPortalClient() {
                       </div>
                       <div className="col-span-3 sm:col-span-2">
                         <Input
-                          type="number"
-                          min={1}
+                          type="text"
+                          inputMode="numeric"
+                          required
                           value={row.targetUnits}
-                          onChange={(e) =>
+                          onChange={(e) => {
+                            const raw = e.target.value.replace(/[^0-9]/g, "");
                             setLocalBodiesDraft((prev) =>
                               prev.map((r, rIdx) =>
                                 rIdx === idx
                                   ? {
                                       ...r,
-                                      targetUnits: Number(e.target.value) || 10,
+                                      targetUnits:
+                                        raw === "" ? "" : Number(raw),
                                     }
                                   : r,
                               ),
-                            )
-                          }
+                            );
+                          }}
                           placeholder="Units"
                           className="h-auto rounded-xl border-slate-300 bg-white px-2.5 py-2 text-xs sm:px-3 sm:text-sm"
                           title="Target Units"
@@ -2074,22 +2082,28 @@ export function ConstituencyPortalClient() {
                               <option value="Municipality">Municipality</option>
                             </select>
                             <Input
-                              type="number"
-                              min={1}
+                              type="text"
+                              inputMode="numeric"
+                              required
                               value={row.targetUnits}
-                              onChange={(e) =>
+                              onChange={(e) => {
+                                const raw = e.target.value.replace(
+                                  /[^0-9]/g,
+                                  "",
+                                );
                                 setLocalBodiesDraft((prev) =>
                                   prev.map((r, rIdx) =>
                                     rIdx === idx
                                       ? {
                                           ...r,
                                           targetUnits:
-                                            Number(e.target.value) || 10,
+                                            raw === "" ? "" : Number(raw),
                                         }
                                       : r,
                                   ),
-                                )
-                              }
+                                );
+                              }}
+                              placeholder="Units"
                               className="col-span-3 h-auto rounded-xl border-slate-300 bg-white px-2.5 py-2 text-xs sm:col-span-2 sm:text-sm"
                             />
                             <div className="col-span-2 flex justify-end sm:col-span-1">
