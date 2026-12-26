@@ -75,6 +75,60 @@ function resizeRoster(
   return next;
 }
 
+/** Numeric count input that lets users clear the field with backspace before typing a new count (1–20). */
+function RosterCountInput({
+  id,
+  label,
+  count,
+  onCountChange,
+}: {
+  id: string;
+  label: string;
+  count: number;
+  onCountChange: (nextCount: number) => void;
+}) {
+  const [draft, setDraft] = React.useState(String(count));
+
+  React.useEffect(() => {
+    setDraft(String(count));
+  }, [count]);
+
+  return (
+    <div>
+      <Label htmlFor={id} className="text-[11px] font-bold text-slate-700">
+        {label}
+      </Label>
+      <Input
+        id={id}
+        type="text"
+        inputMode="numeric"
+        pattern="[0-9]*"
+        value={draft}
+        onChange={(e) => {
+          const digits = e.target.value.replace(/\D+/g, "");
+          setDraft(digits);
+          if (!digits) return;
+          const parsed = Number.parseInt(digits, 10);
+          if (!Number.isNaN(parsed) && parsed >= 1) {
+            onCountChange(Math.min(20, parsed));
+          }
+        }}
+        onBlur={() => {
+          const parsed = Number.parseInt(draft, 10);
+          if (Number.isNaN(parsed) || parsed < 1) {
+            setDraft(String(count));
+            return;
+          }
+          const clamped = Math.min(20, parsed);
+          setDraft(String(clamped));
+          onCountChange(clamped);
+        }}
+        className="mt-1 h-auto rounded-xl border-slate-300 bg-white px-3 py-2 text-xs font-bold"
+      />
+    </div>
+  );
+}
+
 async function compressSingleImage(file: File): Promise<string | undefined> {
   const prepared = await filesToUploadQueue([file]);
   return prepared[0]?.dataUrl;
@@ -904,56 +958,26 @@ export function ReportUnitConferenceDialog({
 
               <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2.5">
                 <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <Label
-                      htmlFor="uc-vp-count"
-                      className="text-[11px] font-bold text-slate-700"
-                    >
-                      No. of Vice Presidents *
-                    </Label>
-                    <Input
-                      id="uc-vp-count"
-                      type="number"
-                      min={1}
-                      max={20}
-                      value={vicePresidents.length}
-                      onChange={(e) =>
-                        setVicePresidents((prev) =>
-                          resizeRoster(
-                            prev,
-                            Number(e.target.value) || 1,
-                            createRow,
-                          ),
-                        )
-                      }
-                      className="mt-1 h-auto rounded-xl border-slate-300 bg-white px-3 py-2 text-xs font-bold"
-                    />
-                  </div>
-                  <div>
-                    <Label
-                      htmlFor="uc-js-count"
-                      className="text-[11px] font-bold text-slate-700"
-                    >
-                      No. of Joint Secretaries *
-                    </Label>
-                    <Input
-                      id="uc-js-count"
-                      type="number"
-                      min={1}
-                      max={20}
-                      value={jointSecretaries.length}
-                      onChange={(e) =>
-                        setJointSecretaries((prev) =>
-                          resizeRoster(
-                            prev,
-                            Number(e.target.value) || 1,
-                            createRow,
-                          ),
-                        )
-                      }
-                      className="mt-1 h-auto rounded-xl border-slate-300 bg-white px-3 py-2 text-xs font-bold"
-                    />
-                  </div>
+                  <RosterCountInput
+                    id="uc-vp-count"
+                    label="No. of Vice Presidents *"
+                    count={vicePresidents.length}
+                    onCountChange={(nextCount) =>
+                      setVicePresidents((prev) =>
+                        resizeRoster(prev, nextCount, createRow),
+                      )
+                    }
+                  />
+                  <RosterCountInput
+                    id="uc-js-count"
+                    label="No. of Joint Secretaries *"
+                    count={jointSecretaries.length}
+                    onCountChange={(nextCount) =>
+                      setJointSecretaries((prev) =>
+                        resizeRoster(prev, nextCount, createRow),
+                      )
+                    }
+                  />
                 </div>
                 <p
                   className={`text-[11px] font-semibold ${
