@@ -592,6 +592,9 @@ export default function AdminDashboardPage() {
   const [campStatusFilter, setCampStatusFilter] = React.useState<
     "all" | CampaignUnitStatus
   >("all");
+  const [constituencyLbFilter, setConstituencyLbFilter] = React.useState<
+    "all" | "completed" | "pending"
+  >("all");
 
   const notify = (kind: "ok" | "err", text: string) => {
     setToast({ kind, text });
@@ -6069,206 +6072,376 @@ export default function AdminDashboardPage() {
                     onDismiss={() => setGeneratedCreds([])}
                   />
 
-                  {/* Minimal Mobile List */}
-                  <div className="space-y-2 sm:hidden">
-                    {cms.constituencies.map((c) => {
+                  {(() => {
+                    const constituencyRows = cms.constituencies.map((c) => {
                       const acc = orgAccounts.find(
                         (a) =>
                           a.role === "constituency" &&
                           a.constituencyId === c.id,
                       );
-                      return (
-                        <div
-                          key={c.id}
-                          className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs"
-                        >
-                          <div className="min-w-0 space-y-0.5">
-                            <button
-                              type="button"
-                              onClick={() => setInspectingConstituency(c)}
-                              className="block truncate text-left font-bold text-[#111827] hover:text-[#056037] hover:underline"
-                            >
-                              {c.name}
-                            </button>
-                            <p className="font-mono text-[11px] text-slate-500">
-                              {acc ? (
-                                <span className="font-bold text-[#056037]">
-                                  @{acc.username}
-                                </span>
-                              ) : (
-                                "No account"
-                              )}{" "}
-                              ·{" "}
-                              {acc?.setupCompleted
-                                ? "Setup Complete"
-                                : acc
-                                  ? "Pending"
-                                  : "Not created"}
-                            </p>
+                      const constPanchayaths = (cms.panchayaths ?? []).filter(
+                        (p) => p.constituencyId === c.id,
+                      );
+                      const constLbAccs = orgAccounts.filter(
+                        (a) =>
+                          a.role === "localbody" && a.constituencyId === c.id,
+                      );
+                      const lbTotal = Math.max(
+                        constPanchayaths.length,
+                        constLbAccs.length,
+                      );
+                      const lbDone = constLbAccs.filter(
+                        (a) => a.setupCompleted,
+                      ).length;
+                      const lbCompleted = lbTotal > 0 && lbDone >= lbTotal;
+                      return { c, acc, lbTotal, lbDone, lbCompleted };
+                    });
+
+                    const completedLbCount = constituencyRows.filter(
+                      (r) => r.lbCompleted,
+                    ).length;
+                    const pendingLbCount =
+                      constituencyRows.length - completedLbCount;
+                    const filteredRows = constituencyRows.filter((r) => {
+                      if (constituencyLbFilter === "completed") {
+                        return r.lbCompleted;
+                      }
+                      if (constituencyLbFilter === "pending") {
+                        return !r.lbCompleted;
+                      }
+                      return true;
+                    });
+
+                    return (
+                      <>
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-2.5 text-xs">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-semibold text-slate-700">
+                              Panchayath Admin Setup:
+                            </span>
+                            <Badge className="bg-emerald-100 text-[10px] font-bold text-emerald-800 hover:bg-emerald-100">
+                              {completedLbCount} / {constituencyRows.length}{" "}
+                              Constituencies Completed
+                            </Badge>
                           </div>
-                          <div className="flex shrink-0 items-center gap-1.5">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="xs"
-                              onClick={() => setInspectingConstituency(c)}
-                              className="shrink-0 rounded-full bg-white"
-                            >
-                              <Eye className="h-3 w-3" />
-                              <span>Details</span>
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="xs"
-                              disabled={credBusy}
-                              onClick={() =>
-                                handleResetConstituencyPassword(
-                                  c.id,
-                                  c.name,
-                                  acc?.id,
-                                )
-                              }
-                              className="shrink-0 rounded-full bg-white"
-                            >
-                              <RotateCcw className="h-3 w-3" />
-                              <span>{acc ? "Reset" : "Create"}</span>
-                            </Button>
-                            {c.id === TEST_CONSTITUENCY_ID && (
-                              <Button
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {(
+                              [
+                                {
+                                  key: "all",
+                                  label: `All (${constituencyRows.length})`,
+                                },
+                                {
+                                  key: "completed",
+                                  label: `Panchayath Setup Complete (${completedLbCount})`,
+                                },
+                                {
+                                  key: "pending",
+                                  label: `Pending (${pendingLbCount})`,
+                                },
+                              ] as const
+                            ).map((opt) => (
+                              <button
+                                key={opt.key}
                                 type="button"
-                                variant="outline"
-                                size="xs"
-                                disabled={credBusy}
-                                onClick={() =>
-                                  handleClearConstituencyData(c.id, c.name)
-                                }
-                                className="shrink-0 rounded-full border-red-200 bg-white text-red-600 hover:bg-red-50 hover:text-red-700"
+                                onClick={() => setConstituencyLbFilter(opt.key)}
+                                className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+                                  constituencyLbFilter === opt.key
+                                    ? "bg-[#056037] text-white"
+                                    : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
+                                }`}
                               >
-                                <Trash2 className="h-3 w-3" />
-                                <span>Clear Data</span>
-                              </Button>
-                            )}
+                                {opt.label}
+                              </button>
+                            ))}
                           </div>
                         </div>
-                      );
-                    })}
-                  </div>
 
-                  {/* Desktop Table */}
-                  <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 sm:block">
-                    <table className="w-full text-left text-xs">
-                      <thead className="border-b border-slate-200 bg-slate-50 font-mono text-[10px] uppercase text-slate-500">
-                        <tr>
-                          <th className="px-4 py-2.5">Constituency</th>
-                          <th className="px-4 py-2.5">Username</th>
-                          <th className="px-4 py-2.5">Setup Status</th>
-                          <th className="px-4 py-2.5 text-right">Credentials</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {cms.constituencies.map((c) => {
-                          const acc = orgAccounts.find(
-                            (a) =>
-                              a.role === "constituency" &&
-                              a.constituencyId === c.id,
-                          );
-                          return (
-                            <tr key={c.id}>
-                              <td className="px-4 py-2.5 font-semibold text-[#111827]">
-                                <button
-                                  type="button"
-                                  onClick={() => setInspectingConstituency(c)}
-                                  className="text-left hover:text-[#056037] hover:underline"
+                        {/* Minimal Mobile List */}
+                        <div className="space-y-2 sm:hidden">
+                          {filteredRows.length === 0 ? (
+                            <p className="rounded-2xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-500">
+                              No constituencies match this Panchayath setup
+                              filter.
+                            </p>
+                          ) : (
+                            filteredRows.map(
+                              ({ c, acc, lbTotal, lbDone, lbCompleted }) => (
+                                <div
+                                  key={c.id}
+                                  className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs"
                                 >
-                                  {c.name}
-                                </button>
-                              </td>
-                              <td className="px-4 py-2.5 font-mono text-slate-700">
-                                {acc ? (
-                                  <span className="font-bold text-[#056037]">
-                                    {acc.username}
-                                  </span>
-                                ) : (
-                                  <span className="text-slate-400">
-                                    Not created
-                                  </span>
-                                )}
-                              </td>
-                              <td className="px-4 py-2.5">
-                                {acc ? (
-                                  acc.setupCompleted ? (
-                                    <Badge className="bg-emerald-100 text-[10px] font-bold text-emerald-800 hover:bg-emerald-100">
-                                      Setup Complete
-                                    </Badge>
-                                  ) : (
-                                    <Badge className="bg-amber-100 text-[10px] font-bold text-amber-800 hover:bg-amber-100">
-                                      Pending Onboarding
-                                    </Badge>
-                                  )
-                                ) : (
-                                  <Badge
-                                    variant="secondary"
-                                    className="text-[10px] font-semibold text-slate-500"
-                                  >
-                                    No Account
-                                  </Badge>
-                                )}
-                              </td>
-                              <td className="px-4 py-2.5 text-right">
-                                <div className="inline-flex items-center justify-end gap-1.5">
-                                  <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="xs"
-                                    onClick={() => setInspectingConstituency(c)}
-                                    className="rounded-full"
-                                  >
-                                    <Eye className="h-3 w-3" />
-                                    <span>Details</span>
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="xs"
-                                    disabled={credBusy}
-                                    onClick={() =>
-                                      handleResetConstituencyPassword(
-                                        c.id,
-                                        c.name,
-                                        acc?.id,
-                                      )
-                                    }
-                                    className="rounded-full"
-                                  >
-                                    <RotateCcw className="h-3 w-3" />
-                                    <span>
-                                      {acc ? "Reset Password" : "Create Login"}
-                                    </span>
-                                  </Button>
-                                  {c.id === TEST_CONSTITUENCY_ID && (
+                                  <div className="min-w-0 space-y-1">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setInspectingConstituency(c)
+                                      }
+                                      className="block truncate text-left font-bold text-[#111827] hover:text-[#056037] hover:underline"
+                                    >
+                                      {c.name}
+                                    </button>
+                                    <p className="font-mono text-[11px] text-slate-500">
+                                      {acc ? (
+                                        <span className="font-bold text-[#056037]">
+                                          @{acc.username}
+                                        </span>
+                                      ) : (
+                                        "No account"
+                                      )}{" "}
+                                      ·{" "}
+                                      {acc?.setupCompleted
+                                        ? "Setup Complete"
+                                        : acc
+                                          ? "Pending"
+                                          : "Not created"}
+                                    </p>
+                                    <p className="text-[11px]">
+                                      <span className="text-slate-500">
+                                        Panchayaths:{" "}
+                                      </span>
+                                      {lbTotal === 0 ? (
+                                        <span className="font-medium text-slate-400">
+                                          No Local Bodies
+                                        </span>
+                                      ) : lbCompleted ? (
+                                        <span className="font-bold text-emerald-700">
+                                          All Done ({lbDone}/{lbTotal})
+                                        </span>
+                                      ) : lbDone > 0 ? (
+                                        <span className="font-bold text-amber-700">
+                                          {lbDone} / {lbTotal} Done
+                                        </span>
+                                      ) : (
+                                        <span className="font-semibold text-slate-600">
+                                          0 / {lbTotal} Done
+                                        </span>
+                                      )}
+                                    </p>
+                                  </div>
+                                  <div className="flex shrink-0 items-center gap-1.5">
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="xs"
+                                      onClick={() =>
+                                        setInspectingConstituency(c)
+                                      }
+                                      className="shrink-0 rounded-full bg-white"
+                                    >
+                                      <Eye className="h-3 w-3" />
+                                      <span>Details</span>
+                                    </Button>
                                     <Button
                                       type="button"
                                       variant="outline"
                                       size="xs"
                                       disabled={credBusy}
                                       onClick={() =>
-                                        handleClearConstituencyData(c.id, c.name)
+                                        handleResetConstituencyPassword(
+                                          c.id,
+                                          c.name,
+                                          acc?.id,
+                                        )
                                       }
-                                      className="rounded-full border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700"
+                                      className="shrink-0 rounded-full bg-white"
                                     >
-                                      <Trash2 className="h-3 w-3" />
-                                      <span>Clear Data</span>
+                                      <RotateCcw className="h-3 w-3" />
+                                      <span>{acc ? "Reset" : "Create"}</span>
                                     </Button>
-                                  )}
+                                    {c.id === TEST_CONSTITUENCY_ID && (
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="xs"
+                                        disabled={credBusy}
+                                        onClick={() =>
+                                          handleClearConstituencyData(
+                                            c.id,
+                                            c.name,
+                                          )
+                                        }
+                                        className="shrink-0 rounded-full border-red-200 bg-white text-red-600 hover:bg-red-50 hover:text-red-700"
+                                      >
+                                        <Trash2 className="h-3 w-3" />
+                                        <span>Clear Data</span>
+                                      </Button>
+                                    )}
+                                  </div>
                                 </div>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
+                              ),
+                            )
+                          )}
+                        </div>
+
+                        {/* Desktop Table */}
+                        <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 sm:block">
+                          <table className="w-full text-left text-xs">
+                            <thead className="border-b border-slate-200 bg-slate-50 font-mono text-[10px] uppercase text-slate-500">
+                              <tr>
+                                <th className="px-4 py-2.5">Constituency</th>
+                                <th className="px-4 py-2.5">Username</th>
+                                <th className="px-4 py-2.5">
+                                  Constituency Setup
+                                </th>
+                                <th className="px-4 py-2.5">
+                                  Panchayath Setup
+                                </th>
+                                <th className="px-4 py-2.5 text-right">
+                                  Credentials
+                                </th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                              {filteredRows.length === 0 ? (
+                                <tr>
+                                  <td
+                                    colSpan={5}
+                                    className="px-4 py-6 text-center text-xs text-slate-500"
+                                  >
+                                    No constituencies match this Panchayath
+                                    setup filter.
+                                  </td>
+                                </tr>
+                              ) : (
+                                filteredRows.map(
+                                  ({
+                                    c,
+                                    acc,
+                                    lbTotal,
+                                    lbDone,
+                                    lbCompleted,
+                                  }) => (
+                                    <tr key={c.id}>
+                                      <td className="px-4 py-2.5 font-semibold text-[#111827]">
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setInspectingConstituency(c)
+                                          }
+                                          className="text-left hover:text-[#056037] hover:underline"
+                                        >
+                                          {c.name}
+                                        </button>
+                                      </td>
+                                      <td className="px-4 py-2.5 font-mono text-slate-700">
+                                        {acc ? (
+                                          <span className="font-bold text-[#056037]">
+                                            {acc.username}
+                                          </span>
+                                        ) : (
+                                          <span className="text-slate-400">
+                                            Not created
+                                          </span>
+                                        )}
+                                      </td>
+                                      <td className="px-4 py-2.5">
+                                        {acc ? (
+                                          acc.setupCompleted ? (
+                                            <Badge className="bg-emerald-100 text-[10px] font-bold text-emerald-800 hover:bg-emerald-100">
+                                              Setup Complete
+                                            </Badge>
+                                          ) : (
+                                            <Badge className="bg-amber-100 text-[10px] font-bold text-amber-800 hover:bg-amber-100">
+                                              Pending Onboarding
+                                            </Badge>
+                                          )
+                                        ) : (
+                                          <Badge
+                                            variant="secondary"
+                                            className="text-[10px] font-semibold text-slate-500"
+                                          >
+                                            No Account
+                                          </Badge>
+                                        )}
+                                      </td>
+                                      <td className="px-4 py-2.5">
+                                        {lbTotal === 0 ? (
+                                          <Badge
+                                            variant="secondary"
+                                            className="text-[10px] font-semibold text-slate-500"
+                                          >
+                                            No Local Bodies
+                                          </Badge>
+                                        ) : lbCompleted ? (
+                                          <Badge className="bg-emerald-100 text-[10px] font-bold text-emerald-800 hover:bg-emerald-100">
+                                            All Done ({lbDone}/{lbTotal})
+                                          </Badge>
+                                        ) : lbDone > 0 ? (
+                                          <Badge className="bg-amber-100 text-[10px] font-bold text-amber-800 hover:bg-amber-100">
+                                            {lbDone} / {lbTotal} Done
+                                          </Badge>
+                                        ) : (
+                                          <Badge className="bg-slate-100 text-[10px] font-semibold text-slate-600 hover:bg-slate-100">
+                                            0 / {lbTotal} Done
+                                          </Badge>
+                                        )}
+                                      </td>
+                                      <td className="px-4 py-2.5 text-right">
+                                        <div className="inline-flex items-center justify-end gap-1.5">
+                                          <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="xs"
+                                            onClick={() =>
+                                              setInspectingConstituency(c)
+                                            }
+                                            className="rounded-full"
+                                          >
+                                            <Eye className="h-3 w-3" />
+                                            <span>Details</span>
+                                          </Button>
+                                          <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="xs"
+                                            disabled={credBusy}
+                                            onClick={() =>
+                                              handleResetConstituencyPassword(
+                                                c.id,
+                                                c.name,
+                                                acc?.id,
+                                              )
+                                            }
+                                            className="rounded-full"
+                                          >
+                                            <RotateCcw className="h-3 w-3" />
+                                            <span>
+                                              {acc
+                                                ? "Reset Password"
+                                                : "Create Login"}
+                                            </span>
+                                          </Button>
+                                          {c.id === TEST_CONSTITUENCY_ID && (
+                                            <Button
+                                              type="button"
+                                              variant="outline"
+                                              size="xs"
+                                              disabled={credBusy}
+                                              onClick={() =>
+                                                handleClearConstituencyData(
+                                                  c.id,
+                                                  c.name,
+                                                )
+                                              }
+                                              className="rounded-full border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700"
+                                            >
+                                              <Trash2 className="h-3 w-3" />
+                                              <span>Clear Data</span>
+                                            </Button>
+                                          )}
+                                        </div>
+                                      </td>
+                                    </tr>
+                                  ),
+                                )
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
+                      </>
+                    );
+                  })()}
                 </Card>
 
                 {/* Panchayath & Unit Performance Monitor Table */}

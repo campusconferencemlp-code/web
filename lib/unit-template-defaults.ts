@@ -653,6 +653,7 @@ export function resolveFieldSampleOrLiveText(
   fieldId: string,
   conference: UnitConferenceItem,
   templates?: UnitTemplateSettings,
+  preferMalayalamUnitName = false,
 ): string {
   const pres = conference.committee?.president ?? {
     name: conference.president,
@@ -676,7 +677,9 @@ export function resolveFieldSampleOrLiveText(
 
   switch (fieldId) {
     case "unitName":
-      return conference.unitName;
+      return preferMalayalamUnitName
+        ? conference.unitNameMl?.trim() || conference.unitName
+        : conference.unitName;
     case "location":
       return locParts;
     case "presidentName":
@@ -735,6 +738,7 @@ export function resolveFieldSampleOrLiveText(
 export const SAMPLE_PREVIEW_CONFERENCE: UnitConferenceItem = {
   id: "uc-sample-preview",
   unitName: "Nirapp Unit",
+  unitNameMl: "നിരപ്പ് യൂണിറ്റ്",
   wardNo: "22",
   constituency: "Kottakkal",
   panchayath: "Valanchery",

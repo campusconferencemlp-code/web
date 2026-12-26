@@ -1432,6 +1432,7 @@ export function UnitTemplateEditor({
                           field.id,
                           SAMPLE_PREVIEW_CONFERENCE,
                           previewSettings,
+                          mode === "poster" || mode === "poster2",
                         );
                   const scaledFontSize = Math.max(
                     8,

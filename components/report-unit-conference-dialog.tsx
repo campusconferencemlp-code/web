@@ -874,9 +874,14 @@ export function ReportUnitConferenceDialog({
 
             {/* 7: Committee Details */}
             <div className="space-y-4">
-              <h3 className="font-mono text-xs font-bold uppercase tracking-wider text-slate-500">
-                3. Committee Office Bearers
-              </h3>
+              <div className="space-y-1.5">
+                <h3 className="font-mono text-xs font-bold uppercase tracking-wider text-slate-500">
+                  3. Committee Office Bearers
+                </h3>
+                <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">
+                  പേരുകൾ മലയാളത്തിൽ ടൈപ്പ് ചെയ്യുക
+                </p>
+              </div>
 
               <PrimaryOfficerCard
                 title="President"

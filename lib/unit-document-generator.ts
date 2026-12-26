@@ -478,7 +478,12 @@ async function renderUnitCommitteePosterCanvas(
   }
 
   for (const field of layout.fields) {
-    const value = resolveFieldSampleOrLiveText(field.id, conference, templates);
+    const value = resolveFieldSampleOrLiveText(
+      field.id,
+      conference,
+      templates,
+      true,
+    );
     drawTextField(ctx, W, H, field, value);
   }
 
